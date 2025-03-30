@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> Beta-麦高数据看板 </title>
+    <style>
+        /* 整体布局 */
+       .container {
+            display: flex;
+            min-height: 100vh;
+        }
+        /* 左侧部分 */
+       .left {
+            flex: 4;
+            background-color: #f0f0f0;
+            padding: 20px;
+            display: flex;
+            max-height: 95vh;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        /* 左侧每个区域样式 */
+       .left-area {
+            flex: 1;
+            border: 1px solid #ccc;
+            margin: 10px 0;
+            padding: 10px;
+            position: relative;
+        }
+        /* 右侧部分 */
+       .right {
+            flex: 6;
+            display: flex;
+            max-height: 95vh;
+            flex-direction: column;
+        }
+
+       .right-top-section {
+            flex: 0.7;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        /* 右侧选项卡样式 */
+       .tab {
+            display: flex;
+            background-color: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px 6px 0 0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            overflow: visible;
+        }
+
+        /* 选项卡按钮样式 */
+       .tab button {
+            flex: 1;
+            background-color: transparent;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            padding: 16px 20px;
+            font-size: 16px;
+            color: #333;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        /* 鼠标悬停时的按钮样式 */
+       .tab button:hover {
+            background-color: #e9e9e9;
+            color: #000;
+        }
+
+        /* 激活状态的按钮样式 */
+       .tab button.active {
+            background-color: #fff;
+            color: black;
+            font-weight: 600;
+            box-shadow: inset 0 -2px 0 black;
+        }
+
+        /* 选项卡内容样式 */
+       .tabcontent {
+            display: none;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-top: none;
+            border-radius: 0 0 6px 6px;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            animation: fadeEffect 0.5s;
+        }
+
+        /* 淡入动画效果 */
+        @keyframes fadeEffect {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* 响应式设计，小屏幕下的样式调整 */
+        @media (max-width: 600px) {
+           .tab {
+                flex-direction: column;
+            }
+
+           .tab button {
+                width: 100%;
+            }
+        }
+
+        /* 定义加粗样式类 */
+       .active {
+            font-weight: bold;
+        }
+
+       .right-bottom-section {
+            flex: 0.3;
+            /* max-height: 300px;  固定高度 */
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #e0e0e0;
+        }
+
+       .search-box {
+            margin-bottom: 10px;
+        }
+
+       .search-box input {
+            padding: 8px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+       .button-container {
+            display: grid;
+            /* 使用 repeat 函数结合 auto-fit 和 minmax 来实现自动分配按钮数 */
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px; /* 按钮之间的间距 */
+        }
+
+       .button-container button {
+            padding: 10px;
+            font-size: 16px;
+            color: black;
+            background-color:calc();
+            border-radius: 5px;
+            border: none; /* 去除默认边框 */
+            box-sizing: border-box; /* 确保内边距和边框不影响宽度 */
+            /* 添加阴影效果 */
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: box-shadow 0.3s ease;
+            max-width: 180px; /* 设置按钮的最大宽度 */
+        }
+
+       .button-container button:hover {
+            /* 鼠标悬停时阴影加深 */
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 遮罩层样式 */
+       .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+            z-index: 999;
+        }
+        
+        /* popup 框样式 */
+       .popup {
+            display: none;
+            position: fixed;
+            top: 10%;
+            left: 10%;
+            width: 85%;
+            bottom: 10%;
+            transform: translate(-10%, -10%);
+            background-color: white;
+            padding: 20px;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+            max-height: 80vh;
+            z-index: 1000;
+            box-sizing: border-box; /* 添加 box-sizing 属性，确保内边距和边框不影响宽度 */
+            /*overflow: hidden; /* 隐藏超出部分 */
+            overflow-y: auto;
+        }
+
+        /* popup标题样式 */
+       .popup-title-container {
+            position: sticky;
+            top: 0;
+            background-color: #fefefe;
+            padding: 20px;
+            z-index: 1;
+        }
+       .popup-title {
+            margin: 0;
+        }
+
+       .popup-close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+       .popup-close:hover {
+            color: #333;
+            /* 鼠标悬停时稍微放大 */
+            transform: scale(1.1);
+        }
+
+       .popup-close:active {
+            /* 点击时缩小 */
+            transform: scale(0.9);
+        }
+
+       .legend {
+            margin-top: 10px;
+            margin-bottom: 20px;
+            padding: 20px; /* 增加内边距 */
+            border-bottom: 1px solid #ddd;
+            border-radius: 8px; /* 添加圆角 */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 添加阴影 */
+            background-color: #f9f9f9; /* 背景颜色 */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; /* 字体 */
+            height: auto; /* 高度自适应 */
+            overflow: hidden;
+        }
+
+        /* 图例项样式 */
+       .legend-item {
+            display: inline-block;
+            margin-right: 20px; /* 增加右侧间距 */
+            transition: transform 0.2s ease; /* 过渡效果 */
+        }
+
+        /* 图例项悬停效果 */
+        .legend-item:hover {
+            transform: scale(1.05); /* 放大效果 */
+            cursor: pointer; /* 鼠标指针样式 */
+        }
+
+        /* 图例颜色块样式 */
+       .legend-color {
+            display: inline-block;
+            width: 16px; /* 增加宽度 */
+            height: 16px; /* 增加高度 */
+            margin-right: 8px; /* 增加右侧间距 */
+            vertical-align: middle;
+            border-radius: 4px; /* 添加圆角 */
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); /* 添加阴影 */
+        }
+
+        /* 新增自助添加图例输入框样式 */
+        .add-legend-container {
+            margin-top: 10px;
+            width: 100%;
+            display: flex; /* 使用 flex 布局 */
+            align-items: center; /* 垂直居中对齐 */
+            gap: 10px; /* 在输入框和按钮之间添加间距 */
+            background-color: #f5f5f5; /* 添加背景颜色 */
+            padding: 10px; /* 添加内边距 */
+            border-radius: 6px; /* 添加圆角 */
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); /* 添加阴影 */
+        }
+
+        .add-legend-container input {
+            flex: 1; /* 让输入框占据剩余空间 */
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .add-legend-container button {
+            padding: 8px 16px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s ease; /* 添加过渡效果 */
+        }
+
+        .add-legend-container button:hover {
+            background-color: #0056b3; /* 鼠标悬停时改变背景颜色 */
+        }
+
+        /* 表格容器样式 */
+       .popup-table-container {
+            max-height: calc(80vh - 120px); /* 根据popup高度和标题、图例高度调整 */
+            overflow-y: auto;
+        }
+
+       .table-container {
+            margin: 20px;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow-x: auto; /* 处理小屏幕下表格溢出问题 */
+        }
+
+        /* 表格样式 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed; /* 固定表格布局，确保表头和单元格宽度一致 */
+        }
+
+        th,
+        td {
+            border: 1px solid #e0e0e0;
+            padding: 12px; /* 增加内边距，让内容更舒展 */
+            text-align: center;
+            white-space: nowrap; /* 防止内容换行 */
+            overflow: hidden;
+            /* text-overflow: ellipsis;  /* 内容溢出显示省略号 */
+            overflow-y: auto;
+        }
+
+        th {
+            background-color: #333; /* 更改表头背景颜色为深色 */
+            color: white;           /* 表头文字颜色为白色 */
+            position: sticky;         /* 表头固定在顶部 */
+            top: 0;
+            z-index: 1;
+        }
+
+        /* 表格行悬停效果 */
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+
+        /* 偶数行背景颜色 */
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        /* 表头和单元格的圆角处理 */
+        th:first-child {
+            border-top-left-radius: 8px;
+        }
+
+        th:last-child {
+            border-top-right-radius: 8px;
+        }
+
+        tr:last-child td:first-child {
+            border-bottom-left-radius: 8px;
+        }
+
+        tr:last-child td:last-child {
+            border-bottom-right-radius: 8px;
+        }
+        
+        /* 按钮样式 */
+       .button {
+            padding: 10px 20px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-weight: bold;
+            border-radius: 5px;                 /* 圆弧 */
+            transition: background-color 0.3s ease;
+        }
+       .button:hover {
+            background-color: #0056b3;
+        }
+
+        /* 模态框样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+            /* 添加淡入动画效果 */
+            animation: fadeIn 0.3s ease;
+        }
+
+        /* 淡入动画关键帧 */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* 模态框内容样式 */
+        .modal-content {
+            background-color: #fefefe;
+            /* 减小 margin-top 的值，让模态框向上移动 */
+            margin: 5% auto;
+            width: 80%;
+            position: relative;
+            /* 添加缩放动画效果 */
+            animation: scaleIn 0.3s ease;
+            /* 响应式设计，在小屏幕上调整宽度 */
+            @media (max-width: 768px) {
+                width: 90%;
+            }
+            max-height: 70%;
+            overflow-y: auto;
+        }
+
+        /* 缩放动画关键帧 */
+        @keyframes scaleIn {
+            from {
+                transform: scale(0.8);
+            }
+            to {
+                transform: scale(1);
+            }
+        }
+
+        /* 模态框标题样式 */
+        .modal-title {
+            position: sticky;
+            top: 0;
+            background-color: #fefefe;
+            padding: 20px;
+            /* border-bottom: 1px solid #888;*/
+            z-index: 1;
+        }
+
+        /* 模态框主体内容样式 */
+        .modal-body {
+            padding: 20px;
+        }
+
+        /* 关闭按钮的样式 */
+        .close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+        .close:hover {
+            color: #333;
+            /* 鼠标悬停时稍微放大 */
+            transform: scale(1.1);
+        }
+
+        .close:active {
+            /* 点击时缩小 */
+            transform: scale(0.9);
+        }
+        
+       .highlight {
+            color: white;
+            background-color: red
+        }
+
+        /* 设置 key 列宽度占比为 20% 并加粗 */
+        .key-bold {
+            font-weight: bold;
+        }
+
+        /* 用于设置显示完整列表的容器样式 */
+        .full-list-container {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 100%; /* 修改为100% */
+            transform: translate(-100%, -50%); /* 修改为-100% */
+            border-radius: 12px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+            padding: 25px;
+            background-color: #ffffff;
+            z-index: 1000;
+            transition: all 0.3s ease;
+            min-width: 300px;
+        }
+
+        /* 当鼠标悬停在容器上时，稍微提升阴影效果 */
+        .full-list-container:hover {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        /* 列表标题样式 */
+        #list-title {
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 18px;
+            color: #555;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 10px;
+        }
+
+        /* 列表项样式 */
+        #full-list {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        #full-list li {
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.3s ease;
+        }
+
+        #full-list li:last-child {
+            border-bottom: none;
+        }
+
+        #full-list li:hover {
+            background-color: #f9f9f9;
+        }
+
+        /* 关闭按钮的样式 */
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            background-color: #e0e0e0;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            color: #777;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            background-color: #d0d0d0;
+            color: #555;
+            transform: scale(1.1);
+        }
+
+        .rise {
+            color: red;
+        }
+
+        .fall {
+            color: green;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧区域 -->
+        <div class="left">
+            {% for code in code_set %}
+            {% set name = data[code].name %}
+            <div class="left-area">
+                <h3> {{ code }} {{ name }} 50档数据 </h3>
+                <button class="button" onclick="openModal('{{ loop.index0 }}')">全息盘口</button>
+                <!-- 模态框 -->
+                <div id="myModal{{ loop.index0 }}" class="modal">
+                    <div class="modal-content">
+                        <div class="modal-title">
+                            <h3>{{ code }} {{ name }} 全息数据</h3>
+                            <span class="close" onclick="closeModal('{{ loop.index0 }}')">&times;</span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% set qx_list = data[code].qx_list %}
+                                {% set ord_list = data[code].ord_list %}
+                                {% for row in qx_list|batch(20) %}
+                                <tr>
+                                    {% for value in row %}
+                                        {% if value in ord_list %}
+                                            <td class="highlight">{{ value }}</td>
+                                        {% else %}
+                                            <td>{{ value }}</td>
+                                        {% endif %}
+                                    {% endfor %}   
+                                </tr>
+                                {% endfor %} 
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- 展示 dict 数据 -->
+                <table id="CancelableOrd">
+                    <thead>
+                        <tr>
+                            {% set max_length = 0 %}
+                            {% set data_dict = data[code].data_dict %}
+                            {% for values in data_dict.values() %}
+                                {% if values|length > max_length %}
+                                    {% set max_length = values|length %}
+                                {% endif %}
+                            {% endfor %}
+                            {% for i in range(max_length) %}
+                                <th>Value {{ i + 1 }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set data_dict = data[code].data_dict %}
+                        {% for key, values in data_dict.items() %}
+                            {% set value_list = values|list %}
+                            {% for row_start in range(0, value_list|length, 9) %}
+                                <tr>
+                                    {% if row_start == 0 %}
+                                        <td class="key-bold">{{ key }}</td>
+                                    {% else %}
+                                        <td></td>
+                                    {% endif %}
+                                    {% for i in range(9) %}
+                                        {% set index = row_start + i %}
+                                        {% if index < value_list|length %}
+                                            <td>{{ value_list[index] }}</td>
+                                        {% else %}
+                                            <td></td>
+                                        {% endif %}
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <!-- 展示 list50 数据 -->
+                <table id="List50">
+                    <h3></h3>
+                    <thead>
+                        <tr>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set list50 = data[code].list50 %}
+                        {% set ord_list = data[code].ord_list %}
+                        {% for row in list50|batch(10) %}
+                        <tr>
+                            {% for value in row %}
+                                {% if value in ord_list %}
+                                    <td class="highlight">{{ value }}</td>
+                                {% else %}
+                                    <td>{{ value }}</td>
+                                {% endif %}
+                            {% endfor %} 
+                        </tr>
+                        {% endfor %} 
+                    </tbody>
+                </table>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- 右侧区域 -->
+        <div class="right">
+            <!-- 右侧上半部分 -->
+            <div class="right-top-section">
+                <div class="tab">
+                    <button class="tablinks" onclick="openTab(event, 'pastHold')">昨持仓</button>
+                    <button class="tablinks" onclick="openTab(event, 'currentHold')">今持仓</button>
+                    <button class="tablinks" onclick="openTab(event, 'userOrder')">策略统计</button>
+                    <button class="tablinks" onclick="openTab(event, 'Upper20Close')">20日收高</button>
+                    <button class="tablinks" onclick="openTab(event, 'UpRateRank')">沪深涨幅榜</button>
+                    <button class="tablinks" onclick="openTab(event, 'JHBuy2Up')">集合买二</button>
+                    <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
+                </div>
+
+                <div id="pastHold" class="tabcontent">
+                    <select id="past-user-filter" onchange="filterPastHold()">
+                        <option value="">全部</option>
+                        <option value="SH">上海持仓</option>
+                        <option value="SZ">深圳持仓</option>
+                    </select>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>用户名称</th>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>持仓数量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in past_hold %}
+                            <tr>
+                                <td>{{ item.user}}</td>
+                                <td>{{ item.code }}</td>
+                                <td>{{ item.codename}}</td>
+                                <td>{{ item.vol }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="currentHold" class="tabcontent">
+                    <select id="current-user-filter" onchange="filterCurrentHold()">
+                        <option value="">全部</option>
+                        <option value="SH">上海持仓</option>
+                        <option value="SZ">深圳持仓</option>
+                    </select>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>用户名称</th>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>持仓数量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in hold %}
+                            <tr>
+                                <td>{{ item.user}}</td>
+                                <td>{{ item.code }}</td>
+                                <td>{{ item.codename}}</td>
+                                <td>{{ item.vol }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="userOrder" class="tabcontent">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>用户名称</th>
+                                <th>策略时间</th>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in userord %}
+                            <tr>
+                                <td>{{ item.user }}</td>
+                                <td>{{ item.time }}</td>
+                                <td>{{ item.symbol }}</td>
+                                <td>{{ item.codename }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="Upper20Close" class="tabcontent">
+                    <select id="upper-user-filter" onchange="filterUpper20Close()">
+                        <option value="">全部</option>
+                        <option value="300">深圳创业板</option>
+                        <option value="SZ">深圳主板</option>
+                        <option value="SH">上海主板</option>
+                        <option value="688">上海科创板</option>
+                    </select>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>20日收高</th>
+                                <th>当前价格</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in byd20close %}
+                            <tr>
+                                <td>{{ item.code}}</td>
+                                <td>{{ item.codename }}</td>
+                                <td>{{ item.close20 }}</td>
+                                <td>{{ item.Lastpr }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="UpRateRank" class="tabcontent">
+                    <div class="sub - tab">
+                        <button id="cybBtn" onclick="showUpRateTable('cyb')">深圳创业板</button>
+                        <button id="kcbBtn" onclick="showUpRateTable('ckb')">上海科创板</button>
+                    </div>
+                    <table id="cybTable" style="display: none;">
+                        <thead>
+                            <tr>
+                                <th>1min内涨幅排名</th>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>1分钟涨幅</th>
+                                <th>3分钟涨幅</th>
+                                <th>5分钟涨幅</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cybTableBody">
+                            {% for item in upraterank["CYB"] %}
+                            <tr>
+                                <td>{{ item.rank }}</td>
+                                <td>{{ item.code }}</td>
+                                <td>{{ item.codename }}</td>
+                                <td>{{ item.uprate_1min }}</td>
+                                <td>{{ item.uprate_3min }}</td>
+                                <td>{{ item.uprate_5min }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <table id="kcbTable" style="display: none;">
+                        <thead>
+                            <tr>
+                                <th>1min内涨幅排名</th>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>1分钟涨幅</th>
+                                <th>3分钟涨幅</th>
+                                <th>5分钟涨幅</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kcbTableBody">
+                            {% for item in upraterank["KCB"] %}
+                            <tr>
+                                <td>{{ item.rank }}</td>
+                                <td>{{ item.code }}</td>
+                                <td>{{ item.codename }}</td>
+                                <td>{{ item.uprate_1min }}</td>
+                                <td>{{ item.uprate_3min }}</td>
+                                <td>{{ item.uprate_5min }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="JHBuy2Up" class="tabcontent">
+                    <select id="jhbuy2-user-filter" onchange="filterJHBuy2Up()">
+                        <option value="">全部</option>
+                        <option value="SH">上海主板</option>
+                        <option value="300">深圳创业板</option>
+                        <option value="SZ">深圳主板</option>
+                    </select>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>更新时间</th>
+                                <th>买二金额(万)</th>
+                                <th>买二量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- 假设 jhup 是后端传递过来的股票数据列表 -->
+                            {% for item in jhup %}
+                            <tr class="{% if item.Is_Rise %}rise{% else %}fall{% endif %}">
+                                <td>{{ item.code }}</td>
+                                <td>{{ item.codename }}</td>
+                                <td>{{ item.time}}</td>
+                                <td>{{ item.buy2amt }}</td>
+                                <!-- 为买二量的单元格添加点击事件，传递数据 -->
+                                <td onclick="showFullList(this, '{{ item.code }}', '{{ item.buy2vol|join(',') }}')">{{ item.buy2vol[0] }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <!-- 用于显示完整列表的容器 -->
+                    <div id="full-list-container" class="full-list-container">
+                        <span class="close-btn" onclick="hideFullList()">&times;</span>
+                        <h3 id="list-title"></h3>
+                        <ul id="full-list"></ul>
+                    </div>
+                </div>
+
+                <div id="Rank" class="tabcontent">
+                    <div class="search-box">
+                        <input type="text" id="search-input-rank" placeholder="请输入股票代码...">
+                    </div>
+                    <table id="rank-table">
+                        <thead>
+                            <tr>
+                                <th>Symbol-Time</th>
+                                <th>UST</th>
+                                <th>REM</th>
+                                <th>LC </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in rank %}
+                                {% for symbol, values in item.items() %}
+                                <tr>
+                                    <td>{{ symbol }}</td>
+                                    <td {% if values.ust > 0 and values.ust == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
+                                    <td {% if values.rem > 0 and values.rem == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem }}</td>
+                                    <td {% if values.lc > 0 and values.lc == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.lc }}</td>
+                                </tr>
+                                {% endfor %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            
+            </div>
+        
+            <!-- 右侧下半部分 -->
+            <div class="right-bottom-section">
+                <div class="search-box">
+                    <input type="text" id="search-input-qx" placeholder="请输入股票代码...">
+                </div>
+                <div class="button-container">
+                    {% for key, value in snap_dict.items() %}
+                    <button 
+                        data-value='{{ value[0] }}'
+                        data-usr='{{ value[1] }}'
+                        onclick="console.log(this.getAttribute('data-usr')); showPopup(this)">{{ key }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- 遮罩层 -->
+            <div class="overlay" id="overlay"></div>
+            <!-- popup 框 -->
+            <div class="popup" id="popup">
+                <div class="popup-title-container">
+                    <h3 class="popup-title" id="popup-title"></h3><!-- 新增标题容器 -->
+                    <span class="popup-close" onclick="closePopup()">&times;</span><!-- 关闭按钮放在一起 -->
+                    <!-- 新增自助添加图例输入框 -->
+                    <div class="add-legend-container">
+                        <input type="text" id="add-legend-input" placeholder="输入 user: 数量，如 user1: 10">
+                        <button onclick="addLegend()">添加</button>
+                    </div>
+                    <div class="legend" id="legend"></div> <!-- 新增图例容器 -->
+                </div>
+                <div class="popup-table-container">
+                    <table id="popup-table"></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openModal(index) {
+            var modal = document.getElementById('myModal' + index);
+            modal.style.display = 'block';
+
+            // 添加键盘事件监听器
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    closeModal(index);
+                }
+            });
+        }
+        function closeModal(index) {
+            var modal = document.getElementById('myModal' + index);
+            modal.style.display = 'none';
+
+            // 移除键盘事件监听器
+            document.removeEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    closeModal(index);
+                }
+            });
+        }
+        window.onclick = function (event) {
+            var modals = document.querySelectorAll('.modal');
+            modals.forEach(function (modal) {
+                if (event.target == modal) {
+                    modal.style.display = 'none';
+                }
+            });
+        }
+
+        function openTab(evt, tabName) {
+            var i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName('tabcontent');
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = 'none';
+            }
+            tablinks = document.getElementsByClassName('tablinks');
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(' active', '');
+            }
+            document.getElementById(tabName).style.display = 'block';
+            evt.currentTarget.className += ' active';
+        }
+
+        function showUpRateTable(tableId) {
+            var gemTable = document.getElementById('cybTable');
+            var starTable = document.getElementById('kcbTable');
+            // 获取两个按钮元素
+            var cybButton = document.getElementById('cybBtn');
+            var kcbButton = document.getElementById('kcbBtn');
+
+            if (tableId === 'cyb') {
+                gemTable.style.display = 'table';
+                starTable.style.display = 'none';
+                // 给深圳创业板按钮添加 active 类，移除上海科创板按钮的 active 类
+                cybButton.classList.add('active');
+                kcbButton.classList.remove('active');
+            } else {
+                starTable.style.display = 'table';
+                gemTable.style.display = 'none';
+                // 给上海科创板按钮添加 active 类，移除深圳创业板按钮的 active 类
+                kcbButton.classList.add('active');
+                cybButton.classList.remove('active');
+            }
+        }
+
+        function showPopup(button) {
+            // 获取按钮的data-value和data-usr属性
+            const dataValue = JSON.parse(button.getAttribute('data-value'));
+            const dataUsr = JSON.parse(button.getAttribute('data-usr'));
+
+            // console.log(dataValue, dataUsr);
+
+            // 显示遮罩层和popup框
+            const overlay = document.getElementById('overlay');
+            const popup = document.getElementById('popup');
+            overlay.style.display = 'block';
+            popup.style.display = 'block';
+
+            // 设置popup框的标题
+            const popupTitle = document.getElementById('popup-title');
+            popupTitle.textContent = button.textContent;
+
+            // 清空表格内容
+            const popupTable = document.getElementById('popup-table');
+            popupTable.innerHTML = '';
+
+            // 创建数据行
+            const colors = {};                          // 存储用户颜色
+            let colorIndex = 0;                         // 颜色索引
+            const userColors = [
+                '#FF0000', // 红色
+                '#00FF00', // 绿色
+                '#0000FF', // 蓝色
+                '#FFFF00', // 黄色
+                '#FF00FF', // 品红色
+                '#00FFFF', // 青色
+                '#FF6600', // 橙色
+                '#0066FF', // 天蓝色
+                '#FF0066', // 玫瑰红
+                '#66FF00', // 鲜绿色
+                '#00FF66', // 浅绿色
+                '#6600FF', // 深紫色
+                '#FF66FF', // 浅紫色
+                '#006666', // 深青色
+                '#666600'  // 橄榄色
+            ];                                          // 颜色数组
+
+            for (let i = 0; i < dataValue.length; i += 20) {
+                const row = document.createElement('tr');
+                for (let j = 0; j < 20; j++) {
+                    const index = i + j;
+                    if (index < dataValue.length) {
+                        const value = dataValue[index];
+                        const cellValue = document.createElement('td');
+                        cellValue.textContent = value;
+
+                        // 检查用户数据并高亮单元格
+                        for (const user in dataUsr) {
+                            if (dataUsr.hasOwnProperty(user)) {
+                                const userValues = dataUsr[user];
+                                if (userValues.includes(value)) {
+                                    if (!colors[user]) {
+                                        colors[user] = userColors[colorIndex++ % userColors.length];
+                                    }
+                                    cellValue.style.backgroundColor = colors[user];
+
+                                    // 计算颜色亮度
+                                    const color = colors[user].replace('#', '');
+                                    const r = parseInt(color.slice(0, 2), 16);
+                                    const g = parseInt(color.slice(2, 4), 16);
+                                    const b = parseInt(color.slice(4, 6), 16);
+                                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+
+                                    // 根据亮度设置单元格文本颜色
+                                    cellValue.style.color = brightness > 128 ? 'black' : 'white';
+                                }
+                            }
+                        }
+
+                        row.appendChild(cellValue);
+                    } else {
+                        // 如果数据不足 20 个，填充空单元格
+                        const emptyCell = document.createElement('td');
+                        row.appendChild(emptyCell);
+                    }
+                }
+                popupTable.appendChild(row);
+            }
+
+            // 创建图例
+            const legend = document.getElementById('legend');
+            legend.innerHTML = '';
+            for (const user in colors) {
+                if (colors.hasOwnProperty(user)) {
+                    const legendItem = document.createElement('span');
+                    legendItem.style.backgroundColor = colors[user];
+                    legendItem.style.padding = '5px';
+                    legendItem.style.marginRight = '5px';
+
+                    // 显示用户和对应的数值数组
+                    const userData = `${user}: [${dataUsr[user].join(', ')}]`;
+                    legendItem.textContent = userData;
+
+                    // 计算颜色亮度
+                    const color = colors[user].replace('#', '');
+                    const r = parseInt(color.slice(0, 2), 16);
+                    const g = parseInt(color.slice(2, 4), 16);
+                    const b = parseInt(color.slice(4, 6), 16);
+                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+
+                    // 根据亮度设置字体颜色
+                    legendItem.style.color = brightness > 128 ? 'black' : 'white';
+
+                    legend.appendChild(legendItem);
+                }
+            }
+
+            // 添加键盘事件监听
+            document.addEventListener('keydown', handleKeyDown);
+        }
+
+        // 检查颜色差异的函数
+        function isColorDifferent(newColor, usedColors, minDifference = 200) {
+            const newRgb = hslToRgb(newColor);
+            for (const color of usedColors) {
+                let rgb;
+                if (typeof color === 'string' && color.startsWith('rgb')) {
+                    const [, r, g, b] = color.match(/rgb\((\d+), (\d+), (\d+)\)/);
+                    rgb = { r: parseInt(r), g: parseInt(g), b: parseInt(b) };
+                } else {
+                    rgb = color;
+                }
+                const diff = Math.sqrt(
+                    Math.pow(newRgb.r - rgb.r, 2) +
+                    Math.pow(newRgb.g - rgb.g, 2) +
+                    Math.pow(newRgb.b - rgb.b, 2)
+                );
+                if (diff < minDifference) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // 生成新颜色的函数
+        function generateNewColor(usedColors) {
+            let newColor;
+            do {
+                const hue = Math.floor(Math.random() * 360); // 随机生成色相
+                newColor = `hsl(${hue}, 100%, 50%)`;
+            } while (usedColors.includes(newColor) || !isColorDifferent(newColor, usedColors));
+            usedColors.push(newColor);
+            return newColor;
+        }
+
+        function addLegend() {
+            const input = document.getElementById('add-legend-input');
+            const inputValue = input.value;
+            const [user, value] = inputValue.split(':').map(item => item.trim());
+            if (user && value) {
+                const popupTable = document.getElementById('popup-table');
+                const legend = document.getElementById('legend');
+
+                const usedColors = [];
+
+                // 获取已使用的颜色
+                const existingLegendItems = legend.getElementsByTagName('span');
+                for (let i = 0; i < existingLegendItems.length; i++) {
+                    const item = existingLegendItems[i];
+                    let color = item.style.backgroundColor;
+                    if (color.startsWith('hsl')) {
+                        const [, h, s, l] = color.match(/hsl\((\d+), (\d+)%, (\d+)%\)/);
+                        const rgb = hslToRgb(h / 360, parseInt(s) / 100, parseInt(l) / 100);
+                        color = rgbToHex(rgb[0], rgb[1], rgb[2]);
+                    } else if (color.startsWith('#')) {
+                        color = color;
+                    }
+                    usedColors.push(color);
+                }
+
+                // 生成新颜色
+                const newColor = generateNewColor(usedColors);
+
+                const tableCells = popupTable.getElementsByTagName('td');
+                for (let i = 0; i < tableCells.length; i++) {
+                    const cell = tableCells[i];
+                    if (cell.textContent === value) {
+                        cell.style.backgroundColor = newColor;
+                        const rgbColor = hslToRgb(newColor);
+                        const brightness = (rgbColor.r * 299 + rgbColor.g * 587 + rgbColor.b * 114) / 1000;
+                        cell.style.color = brightness > 128 ? 'black' : 'white';
+                    }
+                }
+
+                const legendItem = document.createElement('span');
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = true;
+                checkbox.addEventListener('change', function () {
+                    const tableCells = popupTable.getElementsByTagName('td');
+                    for (let i = 0; i < tableCells.length; i++) {
+                        const cell = tableCells[i];
+                        if (cell.textContent === value) {
+                            if (this.checked) {
+                                cell.style.backgroundColor = newColor;
+                                const rgbColor = hslToRgb(newColor);
+                                const brightness = (rgbColor.r * 299 + rgbColor.g * 587 + rgbColor.b * 114) / 1000;
+                                cell.style.color = brightness > 128 ? 'black' : 'white';
+                            } else {
+                                cell.style.backgroundColor = '';
+                                cell.style.color = '';
+                            }
+                        }
+                    }
+                });
+                legendItem.appendChild(checkbox);
+                legendItem.style.backgroundColor = newColor;
+                legendItem.style.padding = '5px';
+                legendItem.style.marginRight = '5px';
+
+                const userData = `${user}: [${value}]`;
+                legendItem.textContent = userData;
+
+                const rgbColor = hslToRgb(newColor);
+                const brightness = (rgbColor.r * 299 + rgbColor.g * 587 + rgbColor.b * 114) / 1000;
+                legendItem.style.color = brightness > 128 ? 'black' : 'white';
+
+                legend.appendChild(legendItem);
+            }
+            input.value = '';
+        }
+
+        // 辅助函数：将 HSL 颜色转换为 RGB
+        function hslToRgb(hsl) {
+            const match = hsl.match(/hsl\((\d+), (\d+)%, (\d+)%\)/);
+            const h = parseInt(match[1], 10) / 360;
+            const s = parseInt(match[2], 10) / 100;
+            const l = parseInt(match[3], 10) / 100;
+
+            let r, g, b;
+
+            if (s === 0) {
+                r = g = b = l; // 灰度
+            } else {
+                const hue2rgb = function hue2rgb(p, q, t) {
+                    if (t < 0) t += 1;
+                    if (t > 1) t -= 1;
+                    if (t < 1 / 6) return p + (q - p) * 6 * t;
+                    if (t < 1 / 2) return q;
+                    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+                    return p;
+                };
+
+                const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                const p = 2 * l - q;
+                r = hue2rgb(p, q, h + 1 / 3);
+                g = hue2rgb(p, q, h);
+                b = hue2rgb(p, q, h - 1 / 3);
+            }
+
+            return {
+                r: Math.round(r * 255),
+                g: Math.round(g * 255),
+                b: Math.round(b * 255)
+            };
+        }    
+
+        function closePopup() {
+            const overlay = document.getElementById('overlay');
+            const popup = document.getElementById('popup');
+            overlay.style.display = 'none';
+            popup.style.display = 'none';
+
+            // 移除键盘事件监听
+            document.removeEventListener('keydown', handleKeyDown);
+        }
+        
+        // 点击遮罩层关闭 popup 框
+        document.getElementById('overlay').addEventListener('click', function () {
+            closePopup();
+        });
+
+        // 处理键盘事件
+        function handleKeyDown(event) {
+            if (event.key === 'Escape') {
+                closePopup();
+            }
+            if (event.key === 'Enter') {
+                addLegend();
+            }
+        }
+
+        // 页面加载完成后清空搜索框
+        window.addEventListener('DOMContentLoaded', function () {
+            const searchInput_rank = document.getElementById('search-input-rank');
+            const searchInput_qx = document.getElementById('search-input-qx');
+            searchInput_rank.value = '';
+            searchInput_qx.value = '';
+        });
+
+        function getRandomColor() {
+            var letters = '0123456789ABCDEF';
+            var color = '#';
+            for (var i = 0; i < 6; i++) {
+                color += letters[Math.floor(Math.random() * 16)];
+            }
+            return color;
+        }
+        
+        // Rank部分搜索功能 获取搜索输入框和表格元素
+        const searchInput = document.getElementById('search-input-rank');
+        const table = document.getElementById('rank-table');
+        const rows = table.getElementsByTagName('tr');
+
+        // 为搜索输入框绑定输入事件
+        searchInput.addEventListener('input', function () {
+            const searchTerm = this.value.trim().toLowerCase();
+
+            // 遍历表格的每一行，从第二行开始（跳过表头）
+            for (let i = 1; i < rows.length; i++) {
+                const firstCell = rows[i].getElementsByTagName('td')[0];
+                if (firstCell) {
+                    const cellText = firstCell.textContent.slice(0, 6).toLowerCase();
+                    // 根据匹配结果显示或隐藏行
+                    if (cellText.includes(searchTerm)) {
+                        rows[i].style.display = '';
+                    } else {
+                        rows[i].style.display = 'none';
+                    }
+                }
+            }
+        });
+
+        // 统计每列标黄单元格的数量
+        function countYellowCells() {
+            const table = document.getElementById('rank-table');
+            const rows = table.getElementsByTagName('tr');
+            let ustCount = 0;
+            let remCount = 0;
+            let lcCount = 0;
+
+            // 从第二行开始遍历，跳过表头
+            for (let i = 1; i < rows.length; i++) {
+                const cells = rows[i].getElementsByTagName('td');
+                if (cells.length >= 3) {
+                    const ustCell = cells[1];
+                    const remCell = cells[2];
+                    const lcCell = cells[3];
+
+                    if (ustCell.style.backgroundColor === 'yellow') {
+                        ustCount++;
+                    }
+                    if (remCell.style.backgroundColor === 'yellow') {
+                        remCount++;
+                    }
+                    if (lcCell.style.backgroundColor === 'yellow') {
+                        lcCount++;
+                    }
+                }
+            }
+
+            return { ust: ustCount, rem: remCount, lc: lcCount };
+        }
+
+        // 在表头上方插入统计行
+        function insertStatRow() {
+            const table = document.getElementById('rank-table');
+            const thead = table.getElementsByTagName('thead')[0];
+            // 先移除已有的统计行
+            const existingStatRow = thead.querySelector('tr:first-child');
+            if (existingStatRow && existingStatRow.cells[0].colSpan === 4) {
+                thead.removeChild(existingStatRow);
+            }
+            const statRow = document.createElement('tr');
+            const statCell = document.createElement('th');
+            statCell.colSpan = 4;
+
+            const counts = countYellowCells();
+            const total = counts.ust + counts.rem + counts.lc;
+            statCell.textContent = `Total = ${total}   UST: REM: LC =  ${counts.ust}: ${counts.rem}: ${counts.lc}`;
+
+            statRow.appendChild(statCell);
+            thead.insertBefore(statRow, thead.firstChild);
+        }
+
+        // 全息部分搜索功能
+        document.getElementById('search-input-qx').addEventListener('input', function () {
+            var searchText = this.value.toLowerCase();
+            var buttons = document.querySelectorAll('.button-container button');
+            buttons.forEach(function (button) {
+                var buttonText = button.textContent.slice(0, 6).toLowerCase();
+                if (buttonText.includes(searchText)) {
+                    button.style.display = 'block';
+                } else {
+                    button.style.display = 'none';
+                }
+            });
+        });
+
+        // 筛选昨仓
+        function filterPastHold() {
+            var filter = document.getElementById('past-user-filter').value;
+            var table = document.getElementById('pastHold');
+            var rows = table.getElementsByTagName('tr');
+            for (var i = 1; i < rows.length; i++) {
+                // var userCell = rows[i].getElementsByTagName('td')[0];
+                var marketCell = rows[i].getElementsByTagName('td')[1];
+                // 检查当前行是否存在第一个单元格和第一个单元格
+                if (marketCell) {
+                    // var userTxt = userCell.textContent || userCell.innerText;
+                    var marketTxt = marketCell.textContent || marketCell.innerText;
+                    if (filter === "" || (filter === 'SH' && marketTxt[0] === '6') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === 'SZ' && (marketTxt[0] === '3' || marketTxt[0] === '0')) ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else {
+                        // 隐藏当前行
+                        rows[i].style.display = "none";
+                    }
+                }
+            }
+        }
+
+        // 筛选今仓
+        function filterCurrentHold() {
+            var filter = document.getElementById('current-user-filter').value;
+            var table = document.getElementById('currentHold');
+            var rows = table.getElementsByTagName('tr');
+            for (var i = 1; i < rows.length; i++) {
+                // var userCell = rows[i].getElementsByTagName('td')[0];
+                var marketCell = rows[i].getElementsByTagName('td')[1];
+                // 检查当前行是否存在第一个单元格和第一个单元格
+                if (marketCell) {
+                    // var userTxt = userCell.textContent || userCell.innerText;
+                    var marketTxt = marketCell.textContent || marketCell.innerText;
+                    if (filter === "" || (filter === 'SH' && marketTxt[0] === '6') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === 'SZ' && (marketTxt[0] === '3' || marketTxt[0] === '0')) ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else {
+                        // 隐藏当前行
+                        rows[i].style.display = "none";
+                    }
+                }
+            }
+        }
+
+        // 筛选大于20日收盘高价
+        function filterUpper20Close() {
+            var filter = document.getElementById('upper-user-filter').value;
+            var table = document.getElementById('Upper20Close');
+            var rows = table.getElementsByTagName('tr');
+            for (var i = 1; i < rows.length; i++) {
+                var marketCell = rows[i].getElementsByTagName('td')[0];
+                // 检查当前行是否存在第一个单元格和第一个单元格
+                if (marketCell) {
+                    var marketTxt = marketCell.textContent || marketCell.innerText;
+                    if (filter === "" || (filter === 'SH' && marketTxt[0] === '6' && marketTxt[1] === '0') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === '688' && marketTxt[0] === '6' && marketTxt[1] === '8') ){
+
+                    } else if (filter === "" || (filter === 'SZ' && marketTxt[0] === '0')  ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === '300' && marketTxt[0] === '3') ){
+                        // 显示当前行0
+                        rows[i].style.display = "";
+                    } else {
+                        // 隐藏当前行
+                        rows[i].style.display = "none";
+                    }
+                }
+            }
+        }
+
+        // 筛选集合买二
+        function filterJHBuy2Up() {
+            var filter = document.getElementById('jhbuy2-user-filter').value;
+            var table = document.getElementById('JHBuy2Up');
+            var rows = table.getElementsByTagName('tr');
+            for (var i = 1; i < rows.length; i++) {
+                var marketCell = rows[i].getElementsByTagName('td')[0];
+                // 检查当前行是否存在第一个单元格和第一个单元格
+                if (marketCell) {
+                    var marketTxt = marketCell.textContent || marketCell.innerText;
+                    if (filter === "" || (filter === 'SH' && marketTxt[0] === '6') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === 'SZ' && marketTxt[0] === '0')  ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === '300' && marketTxt[0] === '3') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else {
+                        // 隐藏当前行
+                        rows[i].style.display = "none";
+                    }
+                }
+            }
+        }
+
+        // 展示完整列表
+        function showFullList(cell, code, data) {
+            var fullListContainer = document.getElementById('full-list-container');
+            var listTitle = document.getElementById('list-title');
+            var fullList = document.getElementById('full-list');
+
+            // 设置列表标题
+            listTitle.textContent = code + " Buy2VolList";
+
+            // 清空现有列表
+            fullList.innerHTML = '';
+
+            // 解析数据并添加到列表中
+            var dataArray = data.split(',');
+            dataArray.forEach(function (item) {
+                var listItem = document.createElement('li');
+                listItem.textContent = item;
+                fullList.appendChild(listItem);
+            });
+
+            // 显示完整列表容器
+            fullListContainer.style.display = 'block';
+        }
+
+        function hideFullList() {
+            const fullListContainer = document.getElementById('full-list-container');
+            fullListContainer.style.display = 'none';
+        }
+
+
+        // 通用的表格更新函数
+        function updateTable(url, tableSelector, columns, filterFunction, filterValue) {
+            fetch(url)
+              .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    const tbody = document.querySelector(`${tableSelector} table tbody`);
+                    tbody.innerHTML = '';
+                    if (Array.isArray(data) && data.length > 0) {
+                        data.forEach(item => {
+                            const row = document.createElement('tr');
+                            // 检查 item 是否有 Is_Rise 属性
+                            if (item.hasOwnProperty('Is_Rise')) {
+                                row.className = item.Is_Rise ? 'rise' : 'fall';
+                            }
+                            columns.forEach(column => {
+                                const cell = document.createElement('td');
+                                if (column === 'buy2vol') {
+                                    cell.textContent = item[column][0];
+                                    cell.onclick = function () {
+                                        showFullList(this, item['code'], item[column].join(','));
+                                    };
+                                } else {
+                                    cell.textContent = item[column];
+                                }
+                                row.appendChild(cell);
+                            });
+                            tbody.appendChild(row);
+                        });
+                    } else {
+                        const emptyElement = document.createElement('p');
+                        emptyElement.textContent = 'No Data';
+                        tbody.appendChild(emptyElement);
+                    }
+
+                    // 重新应用筛选项
+                    if (filterFunction) {
+                        if (filterFunction === filterPastHold) {
+                            document.getElementById('past-user-filter').value = filterValue;
+                        } else if (filterFunction === filterCurrentHold) {
+                            document.getElementById('current-user-filter').value = filterValue;
+                        }
+                        else if (filterFunction === filterUpper20Close) {
+                            document.getElementById('upper-user-filter').value = filterValue;
+                        }
+                        else if (filterFunction === filterJHBuy2Up) {
+                            document.getElementById('jhbuy2-user-filter').value = filterValue;
+                        }
+                        filterFunction();
+                    }
+                })
+
+                .catch(error => {
+                    console.error('更新表格数据时出错:', error);
+                    const errorElement = document.createElement('p');
+                    errorElement.textContent = `更新表格数据时出错: ${error.message}`;
+                    const tableContainer = document.querySelector(tableSelector);
+                    if (tableContainer) {
+                        tableContainer.appendChild(errorElement);
+                    }
+                });
+        }
+
+        function updatePastHold() {
+            const filterValue = document.getElementById('past-user-filter').value;
+            updateTable('/get_past_hold', '#pastHold', ['user', 'code', 'codename', 'vol'], filterPastHold, filterValue);
+        }
+
+        function updateCurrentHold() {
+            const filterValue = document.getElementById('current-user-filter').value;
+            updateTable('/get_current_hold', '#currentHold', ['user', 'code', 'codename', 'vol'], filterCurrentHold, filterValue);
+        }
+
+        function updateUpper20Close() {
+            const filterValue = document.getElementById('upper-user-filter').value;
+            updateTable('/get_last_20_high', '#Upper20Close', ['code', 'codename', 'close20', 'Lastpr'], filterUpper20Close, filterValue);
+        }
+
+        function updateJHbuy2Up() {
+            const filterValue = document.getElementById('jhbuy2-user-filter').value;
+            updateTable('/get_jhbuy2_up', '#JHBuy2Up', ['code', 'codename', 'time', 'buy2amt', 'buy2vol'], filterJHBuy2Up, filterValue);
+        }
+
+        function updateUserOrder() {
+            updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename'], null, null)
+        }
+
+        function updateRank() {
+            // 发送请求获取最新数据
+            fetch('/get_rank')
+               .then(response => response.json())
+               .then(data => {
+                    const table = document.getElementById('rank-table');
+                    const tableBody = table.getElementsByTagName('tbody')[0]; // 直接获取表格的 tbody 元素
+                    // 清空表格内容
+                    tableBody.innerHTML = '';
+
+                    // 重新填充表格数据
+                    data.forEach(item => {
+                        for (const [symbol, values] of Object.entries(item)) {
+                            const row = document.createElement('tr');
+
+                            const symbolCell = document.createElement('td');
+                            symbolCell.textContent = symbol;
+                            row.appendChild(symbolCell);
+
+                            const ustCell = document.createElement('td');
+                            ustCell.textContent = values.ust;
+                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.rem, values.lc].filter(val => val > 0))) {
+                                ustCell.style.backgroundColor = 'yellow';
+                            }
+                            row.appendChild(ustCell);
+
+                            const remCell = document.createElement('td');
+                            remCell.textContent = values.rem;
+                            if (values.rem > 0 && values.rem === Math.min(...[values.ust, values.rem, values.lc].filter(val => val > 0))) {
+                                remCell.style.backgroundColor = 'yellow';
+                            }
+                            row.appendChild(remCell);
+
+                            const lcCell = document.createElement('td');
+                            lcCell.textContent = values.lc;
+                            if (values.lc > 0 && values.lc === Math.min(...[values.ust, values.rem, values.lc].filter(val => val > 0))) {
+                                lcCell.style.backgroundColor = 'yellow';
+                            }
+                            row.appendChild(lcCell);
+
+                            tableBody.appendChild(row);
+                        }
+                    });
+                    // 更新统计行
+                    insertStatRow();
+                })
+               .catch(error => console.error('Error fetching Rank data:', error));
+        }
+
+        function updateUpRateRank() {
+            fetch('/get_upraterank')
+              .then(response => response.json())
+              .then(data => {
+                    const cybTableBody = document.getElementById('cybTableBody');
+                    const kcbTableBody = document.getElementById('kcbTableBody');
+
+                    // 清空表格内容
+                    cybTableBody.innerHTML = '';
+                    kcbTableBody.innerHTML = '';
+
+                    // 更新创业板表格
+                    data.CYB.forEach(item => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${item.rank}</td>
+                            <td>${item.code}</td>
+                            <td>${item.codename}</td>
+                            <td>${item.uprate_1min}</td>
+                            <td>${item.uprate_3min}</td>
+                            <td>${item.uprate_5min}</td>
+                        `;
+                        cybTableBody.appendChild(row);
+                    });
+
+                    // 更新科创板表格
+                    data.KCB.forEach(item => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${item.rank}</td>
+                            <td>${item.code}</td>
+                            <td>${item.codename}</td>
+                            <td>${item.uprate_1min}</td>
+                            <td>${item.uprate_3min}</td>
+                            <td>${item.uprate_5min}</td>
+                        `;
+                        kcbTableBody.appendChild(row);
+                    });
+                });
+        }
+
+        // function updateMainMsg() {
+        //     fetch('/get_main_msg')
+        //       .then(response => {
+        //             if (!response.ok) {
+        //                 throw new Error(`HTTP error! status: ${response.status}`);
+        //             }
+        //             return response.json();
+        //         })
+        //       .then(data => {
+        //             // 更新 CancelableOrd 表
+        //             const cancelableOrdTable = document.getElementById('CancelableOrd');
+        //             const cancelableOrdThead = cancelableOrdTable.getElementsByTagName('thead')[0];
+        //             const cancelableOrdTbody = cancelableOrdTable.getElementsByTagName('tbody')[0];
+
+        //             cancelableOrdThead.innerHTML = '';
+        //             cancelableOrdTbody.innerHTML = '';
+
+        //             let max_length = 0;
+        //             const data_dict = data.data_dict;
+        //             for (const values of Object.values(data_dict)) {
+        //                 if (values.length > max_length) {
+        //                     max_length = values.length;
+        //                 }
+        //             }
+        //             const header_row = document.createElement('tr');
+        //             for (let i = 0; i < max_length; i++) {
+        //                 const th = document.createElement('th');
+        //                 th.textContent = `Value ${i + 1}`;
+        //                 header_row.appendChild(th);
+        //             }
+        //             cancelableOrdThead.appendChild(header_row);
+
+        //             for (const [key, values] of Object.entries(data_dict)) {
+        //                 const value_list = Array.from(values);
+        //                 for (let row_start = 0; row_start < value_list.length; row_start += 9) {
+        //                     const row = document.createElement('tr');
+        //                     if (row_start === 0) {
+        //                         const key_cell = document.createElement('td');
+        //                         key_cell.classList.add('key-bold');
+        //                         key_cell.textContent = key;
+        //                         row.appendChild(key_cell);
+        //                     } else {
+        //                         const empty_cell = document.createElement('td');
+        //                         row.appendChild(empty_cell);
+        //                     }
+        //                     for (let i = 0; i < 9; i++) {
+        //                         const index = row_start + i;
+        //                         const cell = document.createElement('td');
+        //                         if (index < value_list.length) {
+        //                             cell.textContent = value_list[index];
+        //                         }
+        //                         row.appendChild(cell);
+        //                     }
+        //                     cancelableOrdTbody.appendChild(row);
+        //                 }
+        //             }
+
+        //             // 更新 List50 表
+        //             const list50Table = document.getElementById('List50');
+        //             const list50Tbody = list50Table.getElementsByTagName('tbody')[0];
+        //             list50Tbody.innerHTML = '';
+
+        //             const list50 = data.list50;
+        //             const ord_set = new Set(data.ord_list);
+        //             for (let i = 0; i < list50.length; i += 10) {
+        //                 const row = document.createElement('tr');
+        //                 const batch = list50.slice(i, i + 10);
+        //                 for (const value of batch) {
+        //                     const cell = document.createElement('td');
+        //                     if (ord_set.has(value)) {
+        //                         cell.classList.add('highlight');
+        //                     }
+        //                     cell.textContent = value;
+        //                     row.appendChild(cell);
+        //                 }
+        //                 list50Tbody.appendChild(row);
+        //             }
+
+        //             // 更新模态框 ListQX
+        //             const modal = document.getElementById('myModal0');
+        //             const modalTbody = modal.querySelector('table tbody');
+        //             modalTbody.innerHTML = '';
+
+        //             const qx_list = data.qx_list;
+        //             for (let i = 0; i < qx_list.length; i += 20) {
+        //                 const row = document.createElement('tr');
+        //                 const batch = qx_list.slice(i, i + 20);
+        //                 for (const value of batch) {
+        //                     const cell = document.createElement('td');
+        //                     if (ord_set.has(value)) {
+        //                         cell.classList.add('highlight');
+        //                     }
+        //                     cell.textContent = value;
+        //                     row.appendChild(cell);
+        //                 }
+        //                 modalTbody.appendChild(row);
+        //             }
+        //         })
+        //       .catch(error => {
+        //             console.error('更新 MainMsg 数据时出错:', error);
+        //         });
+        // }
+
+        function updateAllGroups() {
+            updatePastHold();                   // 更新昨仓
+            updateCurrentHold();                // 更新今仓
+            updateUpper20Close();               // 更新大于20日收高
+            updateJHbuy2Up();                   // 更新集合买二数据
+            updateUserOrder();                  // 更新用户策略启动数据
+            updateRank();                       // 更新报单排名数据
+            updateUpRateRank();                 // 更新涨幅排名数据
+            // updateMainMsg();
+        }
+
+        // 页面加载时更新所有数据
+        window.onload = updateAllGroups;
+        // 页面加载完成后执行插入统计行的操作
+        window.onload = insertStatRow;
+
+        console.log('页面已完成加载');
+
+        // 每 1.5 秒检查一次数据是否更新
+        setInterval(updateAllGroups, 3000);
+
+        // 为刷新按钮添加点击事件监听器
+        const refreshButton = document.getElementById('refreshButton');
+        refreshButton.addEventListener('click', updateAllGroups);
+    </script>
+</body>
+</html>     

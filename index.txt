@@ -1,0 +1,508 @@
+=<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flask Web Page</title>
+    <style>
+        /* 整体布局 */
+       .container {
+            display: flex;
+            min-height: 100vh;
+        }
+        /* 左侧部分 */
+       .left {
+            flex: 7;
+            background-color: #f0f0f0;
+            padding: 20px;
+            display: flex;
+            max-height: 100vh;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        /* 左侧每个区域样式 */
+       .left-area {
+            flex: 1;
+            border: 1px solid #ccc;
+            margin: 10px 0;
+            padding: 10px;
+            position: relative;
+        }
+        /* 右侧部分 */
+       .right {
+            flex: 4;
+            background-color: #e0e0e0;
+            padding: 20px;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        /* 按钮样式 */
+       .button {
+            padding: 10px 20px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-weight: bold;
+            border-radius: 5px;                 /* 圆弧 */
+            transition: background-color 0.3s ease;
+        }
+        .button:hover {
+            background-color: #0056b3;
+        }
+        /* 模态框样式 */
+       .modal {
+            display: none;
+            position: fixed;
+            z-index: 1;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+        /* 模态框内容样式 */
+       .modal-content {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+        }
+        /* 关闭按钮样式 */
+       .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+        }
+       .close:hover,
+       .close:focus {
+            color: black;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        /* 表格样式 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+        /* 右侧选项卡样式 */
+       .tab {
+            overflow: hidden;
+            border: 1px solid #ccc;
+            background-color: #f1f1f1;
+        }
+       .tab button {
+            background-color: inherit;
+            float: center;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            padding: 14px 16px;
+            transition: 0.3s;
+        }
+       .tab button:hover {
+            background-color: #ddd;
+        }
+       .tab button.active {
+            background-color: #ccc;
+        }
+       .tabcontent {
+            display: none;
+            padding: 6px 12px;
+            border: 1px solid #ccc;
+            border-top: none;
+        }
+       .highlight {
+            color: white;
+            background-color: red
+        }
+
+        /* 设置 key 列宽度占比为 20% 并加粗 */
+        .key-bold {
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧区域 -->
+        <div class="left">
+            {% for code in code_set %}
+            {% set name = data[code].name %}
+            <div class="left-area">
+                <h3>{{ code }} {{ name }} 50档信息</h3>
+                <button class="button" onclick="openModal('{{ loop.index0 }}')">全息盘口</button>
+                <!-- 模态框 -->
+                <div id="myModal{{ loop.index0 }}" class="modal">
+                    <div class="modal-content">
+                        <h3>{{ code }} {{ name }} 全息数据 </h3>
+                        <span class="close" onclick="closeModal('{{ loop.index0 }}')">&times;</span>
+                        <table>
+                            <thead>
+                                <tr>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% set qx_list = data[code].qx_list %}
+                                {% set ord_set = data[code].ord_set %}
+                                {% for row in qx_list|batch(20) %}
+                                <tr>
+                                    {% for value in row %}
+                                        {% if value in ord_set %}
+                                            <td class="highlight">{{ value }}</td>
+                                        {% else %}
+                                            <td>{{ value }}</td>
+                                        {% endif %}
+                                    {% endfor %}   
+                                </tr>
+                                {% endfor %} 
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- 展示 dict 数据 -->
+                <table id="CancelableOrd">
+                    <thead>
+                        <tr>
+                            {% set max_length = 0 %}
+                            {% set data_dict = data[code].data_dict %}
+                            {% for values in data_dict.values() %}
+                                {% if values|length > max_length %}
+                                    {% set max_length = values|length %}
+                                {% endif %}
+                            {% endfor %}
+                            {% for i in range(max_length) %}
+                                <th>Value {{ i + 1 }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set data_dict = data[code].data_dict %}
+                        {% for key, values in data_dict.items() %}
+                            {% set value_list = values|list %}
+                            {% for row_start in range(0, value_list|length, 9) %}
+                                <tr>
+                                    {% if row_start == 0 %}
+                                        <td class="key-bold">{{ key }}</td>
+                                    {% else %}
+                                        <td></td>
+                                    {% endif %}
+                                    {% for i in range(9) %}
+                                        {% set index = row_start + i %}
+                                        {% if index < value_list|length %}
+                                            <td>{{ value_list[index] }}</td>
+                                        {% else %}
+                                            <td></td>
+                                        {% endif %}
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <!-- 展示 list50 数据 -->
+                <table>
+                    <thead>
+                        <tr>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set list50 = data[code].list50 %}
+                        {% set ord_set = data[code].ord_set %}
+                        {% for row in list50|batch(10) %}
+                        <tr>
+                            {% for value in row %}
+                                {% if value in ord_set %}
+                                    <td class="highlight">{{ value }}</td>
+                                {% else %}
+                                    <td>{{ value }}</td>
+                                {% endif %}
+                            {% endfor %} 
+                        </tr>
+                        {% endfor %} 
+                    </tbody>
+                </table>
+            </div>
+            {% endfor %}
+        </div>
+        <!-- 右侧区域 -->
+        <div class="right">
+            <div class="tab">
+                <button class="tablinks" onclick="openTab(event, 'pastHold')">昨持仓</button>
+                <button class="tablinks" onclick="openTab(event, 'currentHold')">今持仓</button>
+                <button class="tablinks" onclick="openTab(event, 'userOrder')">策略统计</button>
+                <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
+            </div>
+
+            <div id="pastHold" class="tabcontent">
+                <select id="past-user-filter" onchange="filterPastHold()">
+                    <option value="">全部</option>
+                    <option value="SH">上海持仓</option>
+                    <option value="SZ">深圳持仓</option>
+                </select>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>用户名称</th>
+                            <th>股票代码</th>
+                            <th>股票名称</th>
+                            <th>持仓数量</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in past_hold %}
+                        <tr>
+                            <td>{{ item.user}}</td>
+                            <td>{{ item.code }}</td>
+                            <td>{{ item.codename}}</td>
+                            <td>{{ item.vol }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="currentHold" class="tabcontent">
+                <select id="current-user-filter" onchange="filterCurrentHold()">
+                    <option value="">全部</option>
+                    <option value="SH">上海持仓</option>
+                    <option value="SZ">深圳持仓</option>
+                </select>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>用户名称</th>
+                            <th>股票代码</th>
+                            <th>股票名称</th>
+                            <th>持仓数量</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in hold %}
+                        <tr>
+                            <td>{{ item.user}}</td>
+                            <td>{{ item.code }}</td>
+                            <td>{{ item.codename}}</td>
+                            <td>{{ item.vol }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="userOrder" class="tabcontent">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>用户名称</th>
+                            <th>策略时间</th>
+                            <th>股票代码</th>
+                            <th>股票名称</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in userord %}
+                        <tr>
+                            <td>{{ item.user}}</td>
+                            <td>{{ item.time }}</td>
+                            <td>{{ item.symbol }}</td>
+                            <td>{{ item.codename }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="Rank" class="tabcontent">
+                <table id="rank-table">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>ust</th>
+                            <th>rem</th>
+                            <th>lc</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in rank %}
+                            {% for symbol, values in item.items() %}
+                            <tr>
+                                <td>{{ symbol }}</td>
+                                <td {% if values.ust > 0 and values.ust == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
+                                <td {% if values.rem > 0 and values.rem == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem }}</td>
+                                <td {% if values.lc > 0 and values.lc == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.lc }}</td>
+                            </tr>
+                            {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+    <script>
+        function openModal(index) {
+            var modal = document.getElementById('myModal' + index);
+            modal.style.display = 'block';
+        }
+        function closeModal(index) {
+            var modal = document.getElementById('myModal' + index);
+            modal.style.display = 'none';
+        }
+        window.onclick = function (event) {
+            var modals = document.querySelectorAll('.modal');
+            modals.forEach(function (modal) {
+                if (event.target == modal) {
+                    modal.style.display = 'none';
+                }
+            });
+        }
+        function openTab(evt, tabName) {
+            var i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName('tabcontent');
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = 'none';
+            }
+            tablinks = document.getElementsByClassName('tablinks');
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(' active', '');
+            }
+            document.getElementById(tabName).style.display = 'block';
+            evt.currentTarget.className += ' active';
+        }
+
+        // 筛选昨仓
+        function filterPastHold() {
+            var filter = document.getElementById('past-user-filter').value;
+            var table = document.getElementById('pastHold');
+            var rows = table.getElementsByTagName('tr');
+            for (var i = 1; i < rows.length; i++) {
+                // var userCell = rows[i].getElementsByTagName('td')[0];
+                var marketCell = rows[i].getElementsByTagName('td')[1];
+                // 检查当前行是否存在第一个单元格和第一个单元格
+                if (marketCell) {
+                    // var userTxt = userCell.textContent || userCell.innerText;
+                    var marketTxt = marketCell.textContent || marketCell.innerText;
+                    if (filter === "" || (filter === 'SH' && marketTxt[0] === '6') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === 'SZ' && (marketTxt[0] === '3' || marketTxt[0] === '0')) ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else {
+                        // 隐藏当前行
+                        rows[i].style.display = "none";
+                    }
+                }
+            }
+        }
+
+        // 筛选今仓
+        function filterCurrentHold() {
+            var filter = document.getElementById('current-user-filter').value;
+            var table = document.getElementById('currentHold');
+            var rows = table.getElementsByTagName('tr');
+            for (var i = 1; i < rows.length; i++) {
+                // var userCell = rows[i].getElementsByTagName('td')[0];
+                var marketCell = rows[i].getElementsByTagName('td')[1];
+                // 检查当前行是否存在第一个单元格和第一个单元格
+                if (marketCell) {
+                    // var userTxt = userCell.textContent || userCell.innerText;
+                    var marketTxt = marketCell.textContent || marketCell.innerText;
+                    if (filter === "" || (filter === 'SH' && marketTxt[0] === '6') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === 'SZ' && (marketTxt[0] === '3' || marketTxt[0] === '0')) ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else {
+                        // 隐藏当前行
+                        rows[i].style.display = "none";
+                    }
+                }
+            }
+        }
+
+        function updateCurrentHold(tableId) {
+            fetch('/update_current_hold')
+              .then(response => response.text())
+              .then(html => {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const newTable = doc.getElementById('currentHold');
+                    const oldTable = document.getElementById('currentHold');
+                    oldTable.parentNode.replaceChild(newTable, oldTable);
+                });
+        }
+
+        // 每 20 秒更新一次今仓数据
+        setInterval(updateCurrentHold, 20000);
+
+        function updateUsrOrd(tableId) {
+            fetch('/update_usr_ord')
+              .then(response => response.text())
+              .then(html => {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const newTable = doc.getElementById('userOrder');
+                    const oldTable = document.getElementById('userOrder');
+                    oldTable.parentNode.replaceChild(newTable, oldTable);
+                });
+        }
+
+        // 每 3 秒更新一次用户报单数据
+        setInterval(updateUsrOrd, 3000);
+        
+        function updateDict() {
+            fetch('/update_send_dict')
+               .then(response => response.json())
+               .then(data => {
+                    const tableBody = document.querySelector('#CancelableOrd tbody');
+                    tableBody.innerHTML = '';
+                    for (const [key, values] of Object.entries(data)) {
+                        const valueList = Array.from(values);
+                        for (let rowStart = 0; rowStart < valueList.length; rowStart += 9) {
+                            const row = document.createElement('tr');
+                            if (rowStart === 0) {
+                                const keyCell = document.createElement('td');
+                                keyCell.classList.add('key-bold');
+                                keyCell.textContent = key;
+                                row.appendChild(keyCell);
+                            } else {
+                                const emptyCell = document.createElement('td');
+                                row.appendChild(emptyCell);
+                            }
+                            for (let i = 0; i < 9; i++) {
+                                const index = rowStart + i;
+                                const cell = document.createElement('td');
+                                if (index < valueList.length) {
+                                    cell.textContent = valueList[index];
+                                }
+                                row.appendChild(cell);
+                            }
+                            tableBody.appendChild(row);
+                        }
+                    }
+                    // 更新 qx_list 和 list50 中高亮单元格
+                    updateHighlights(data);
+                });
+        }
+        // 初始加载时更新一次数据
+        updateDict();
+        // 每 3 秒更新一次数据
+        setInterval(updateDict, 3000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+        /* 用于设置显示完整列表的容器样式 */
+        .full-list-container {
+            display: none;
+            float: right;
+            /* 添加圆角 */
+            border-radius: 8px;
+            /* 添加边框和阴影效果 */
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+            background-color: #ffffff;
+            position: relative;
+            /* 添加过渡动画，使显示和隐藏更平滑 */
+            transition: all 0.3s ease;
+            /* 设置字体样式 */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
+            min-width: 200px;
+        }
+
+        /* 当鼠标悬停在容器上时，稍微提升阴影效果 */
+        .full-list-container:hover {
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        /* 关闭按钮的样式 */
+       .close-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            cursor: pointer;
+        }
+
+
+        <div id="JHBuy2Up" class="tabcontent">
+            <select id="jhbuy2-user-filter" onchange="filterJHBuy2Up()">
+                <option value="">全部</option>
+                <option value="SH">上海主板</option>
+                <option value="300">深圳创业板</option>
+                <option value="SZ">深圳主板</option>
+            </select>
+            <table>
+                <thead>
+                    <tr>
+                        <th>股票代码</th>
+                        <th>股票名称</th>
+                        <th>买二金额(万)</th>
+                        <th>买二量</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in jhup %}
+                    <tr>
+                        <td>{{ item.code}}</td>
+                        <td>{{ item.codename }}</td>
+                        <td>{{ item.buy2amt }}</td>
+                        <!-- 为买二量的单元格添加点击事件，传递数据 -->
+                        <td onclick="showFullList(this, '{{ item.code }}', '{{ item.buy2vol|join(',') }}')">{{ item.buy2vol[0] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <!-- 用于显示完整列表的容器 -->
+            <div id="full-list-container" class="full-list-container">
+                <span class="close-btn" onclick="hideFullList()"></span>
+                <h3 id="list-title"></h3>
+                <ul id="full-list"></ul>
+            </div>
+        </div>
+
+
+        // 展示完整列表
+        function showFullList(cell, code, data) {
+            var fullListContainer = document.getElementById('full-list-container');
+            var listTitle = document.getElementById('list-title');
+            var fullList = document.getElementById('full-list');
+
+            // 设置列表标题
+            listTitle.textContent = code + " Buy2VolList";
+
+            // 清空现有列表
+            fullList.innerHTML = '';
+
+            // 解析数据并添加到列表中
+            var dataArray = data.split(',');
+            dataArray.forEach(function (item) {
+                var listItem = document.createElement('li');
+                listItem.textContent = item;
+                fullList.appendChild(listItem);
+            });
+
+            // 显示完整列表容器
+            fullListContainer.style.display = 'block';
+        }
+
+        function hideFullList() {
+            const fullListContainer = document.getElementById('full-list-container');
+            fullListContainer.style.display = 'none';
+        }

@@ -1,0 +1,72 @@
+<!-- 右侧区域 -->
+<div class="right">
+    <!-- 右侧上半部分 -->
+    <div class="right-top-section">
+    </div>
+
+    <!-- 右侧下半部分 -->
+    <div class="right-bottom-section">
+        <div class="search-box">
+            <input type="text" id="search-input-qx" placeholder="请输入股票代码...">
+        </div>
+        <div class="button-container">
+            {% for key, value in snap_dict.items() %}
+            <button data-value="{{ value[0]|tojson }}" onclick="showPopup(this)">{{ key }}</button>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 遮罩层 -->
+    <div class="overlay" id="overlay"></div>
+    <!-- popup 框 -->
+    <div class="popup" id="popup">
+        <span class="popup-close" onclick="closePopup()">&times;</span>
+        <ul id="popup-content"></ul>
+    </div>
+</div>
+
+function showPopup(button) {
+    var value = JSON.parse(button.dataset.value);
+    var popup = document.getElementById('popup');
+    var overlay = document.getElementById('overlay');
+    popup.style.display = 'block';
+    overlay.style.display = 'block';
+    var popupContent = document.getElementById('popup-content');
+    popupContent.innerHTML = '';
+
+    if (Array.isArray(value)) {
+        var table = document.createElement('table');
+        var row;
+        for (var i = 0; i < value.length; i++) {
+            if (i % 20 === 0) {
+                row = table.insertRow();
+            }
+            var cell = row.insertCell();
+            cell.textContent = value[i];
+        }
+        popupContent.appendChild(table);
+    } else {
+        console.error('Received value is not an array:', value);
+    }
+    popup.style.display = 'block';
+}
+
+function closePopup() {
+    var popup = document.getElementById('popup');
+    var overlay = document.getElementById('overlay');
+    popup.style.display = 'none';
+    overlay.style.display = 'none';
+}
+
+// 点击遮罩层关闭 popup 框
+document.getElementById('overlay').addEventListener('click', function () {
+    closePopup();
+});
+
+// 页面加载完成后清空搜索框
+window.addEventListener('DOMContentLoaded', function () {
+    const searchInput_rank = document.getElementById('search-input-rank');
+    const searchInput_qx = document.getElementById('search-input-qx');
+    searchInput_rank.value = '';
+    searchInput_qx.value = '';
+});
