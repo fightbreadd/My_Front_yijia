@@ -317,6 +317,12 @@
             color: inherit;
         }
 
+       .new-legend {
+            margin-top: 10px;
+            padding: 10px;
+            border-top: 1px solid #ccc;
+        }
+
         /* 表格容器样式 */
        .popup-table-container {
             max-height: calc(80vh - 120px); /* 根据popup高度和标题、图例高度调整 */
@@ -968,8 +974,10 @@
                         <div class="add-legend-container">
                             <input type="text" id="add-legend-input" placeholder="输入 usr-数量，如 usr1-10,20,...">
                             <button onclick="addLegend()">添加</button>
+                            <button onclick="generateNewLegend()">生成</button>
                         </div>
                         <div class="legend" id="legend"></div>
+                        <div class="new-legend" id="new-legend"></div>
                     </div>
                 </div>
                 <div class="popup-table-container">
@@ -1047,9 +1055,12 @@
             }
         }
 
+        let currentDataUsr = {};
+        let currentColors = {};
+
         function showPopup(button) {
             const dataValue = JSON.parse(button.getAttribute('data-value'));
-            const dataUsr = JSON.parse(button.getAttribute('data-usr'));
+            currentDataUsr = JSON.parse(button.getAttribute('data-usr'));
 
             const overlay = document.getElementById('overlay');
             const popup = document.getElementById('popup');
@@ -1062,7 +1073,7 @@
             const popupTable = document.getElementById('popup-table');
             popupTable.innerHTML = '';
 
-            const colors = {};
+            currentColors = {};
             let colorIndex = 0;
             const userColors = [
                 '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#FF6600', '#0066FF', '#FF0066',
@@ -1078,16 +1089,16 @@
                         const cellValue = document.createElement('td');
                         cellValue.textContent = value;
 
-                        for (const user in dataUsr) {
-                            if (dataUsr.hasOwnProperty(user)) {
-                                const userValues = dataUsr[user];
+                        for (const user in currentDataUsr) {
+                            if (currentDataUsr.hasOwnProperty(user)) {
+                                const userValues = currentDataUsr[user];
                                 if (userValues.includes(value)) {
-                                    if (!colors[user]) {
-                                        colors[user] = userColors[colorIndex++ % userColors.length];
+                                    if (!currentColors[user]) {
+                                        currentColors[user] = userColors[colorIndex++ % userColors.length];
                                     }
-                                    cellValue.style.backgroundColor = colors[user];
+                                    cellValue.style.backgroundColor = currentColors[user];
 
-                                    const color = colors[user].replace('#', '');
+                                    const color = currentColors[user].replace('#', '');
                                     const r = parseInt(color.slice(0, 2), 16);
                                     const g = parseInt(color.slice(2, 4), 16);
                                     const b = parseInt(color.slice(4, 6), 16);
@@ -1107,62 +1118,7 @@
                 popupTable.appendChild(row);
             }
 
-            const legend = document.getElementById('legend');
-            legend.innerHTML = '';
-            for (const user in colors) {
-                if (colors.hasOwnProperty(user)) {
-                    const legendItem = document.createElement('span');
-                    legendItem.classList.add('legend-item', 'checked');
-                    const checkbox = document.createElement('input');
-                    checkbox.type = 'checkbox';
-                    checkbox.checked = true;
-                    checkbox.addEventListener('change', function () {
-                        const tableCells = popupTable.getElementsByTagName('td');
-                        const userValues = dataUsr[user];
-                        for (let i = 0; i < tableCells.length; i++) {
-                            const cell = tableCells[i];
-                            const cellValue = parseInt(cell.textContent);
-                            if (userValues.includes(cellValue)) {
-                                if (this.checked) {
-                                    cell.style.backgroundColor = colors[user];
-                                    const color = colors[user].replace('#', '');
-                                    const r = parseInt(color.slice(0, 2), 16);
-                                    const g = parseInt(color.slice(2, 4), 16);
-                                    const b = parseInt(color.slice(4, 6), 16);
-                                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-                                    cell.style.color = brightness > 128 ? 'black' : 'white';
-                                    legendItem.classList.add('checked');
-                                    legendItem.classList.remove('unchecked');
-                                } else {
-                                    cell.style.backgroundColor = '';
-                                    cell.style.color = '';
-                                    legendItem.classList.add('unchecked');
-                                    legendItem.classList.remove('checked');
-                                }
-                            }
-                        }
-                    });
-                    legendItem.appendChild(checkbox);
-                    legendItem.style.backgroundColor = colors[user];
-                    legendItem.style.padding = '5px';
-                    legendItem.style.marginRight = '5px';
-
-                    const userData = `${user}: [${dataUsr[user].join(', ')}]`;
-                    const textSpan = document.createElement('span');
-                    textSpan.textContent = userData;
-                    legendItem.appendChild(textSpan);
-
-                    const color = colors[user].replace('#', '');
-                    const r = parseInt(color.slice(0, 2), 16);
-                    const g = parseInt(color.slice(2, 4), 16);
-                    const b = parseInt(color.slice(4, 6), 16);
-                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-
-                    legendItem.style.color = brightness > 128 ? 'black' : 'white';
-
-                    legend.appendChild(legendItem);
-                }
-            }
+            updateLegend();
 
             document.addEventListener('keydown', handleKeyDown);
         }
@@ -1176,7 +1132,6 @@
             if (user && valuesStr) {
                 const values = valuesStr.split(',').map(item => parseInt(item.trim()));
                 const popupTable = document.getElementById('popup-table');
-                const legend = document.getElementById('legend');
 
                 const newUserColors = [
                     '#FFA500', // 橙色
@@ -1199,6 +1154,8 @@
                 let colorIndex = usedColors.length % newUserColors.length;
                 let newColor = newUserColors[colorIndex];
                 usedColors.push(newColor);
+                currentColors[user] = newColor;
+                currentDataUsr[user] = values;
 
                 const tableCells = popupTable.getElementsByTagName('td');
                 for (let i = 0; i < tableCells.length; i++) {
@@ -1212,50 +1169,100 @@
                     }
                 }
 
-                const legendItem = document.createElement('span');
-                legendItem.classList.add('legend-item', 'checked');
-                const checkbox = document.createElement('input');
-                checkbox.type = 'checkbox';
-                checkbox.checked = true;
-                checkbox.addEventListener('change', function () {
-                    const tableCells = popupTable.getElementsByTagName('td');
-                    for (let i = 0; i < tableCells.length; i++) {
-                        const cell = tableCells[i];
-                        const cellValue = parseInt(cell.textContent);
-                        if (values.includes(cellValue)) {
-                            if (this.checked) {
-                                cell.style.backgroundColor = newColor;
-                                const rgbColor = hexToRgb(newColor);
-                                const brightness = (rgbColor.r * 299 + rgbColor.g * 587 + rgbColor.b * 114) / 1000;
-                                cell.style.color = brightness > 128 ? 'black' : 'white';
-                                legendItem.classList.add('checked');
-                                legendItem.classList.remove('unchecked');
-                            } else {
-                                cell.style.backgroundColor = '';
-                                cell.style.color = '';
-                                legendItem.classList.add('unchecked');
-                                legendItem.classList.remove('checked');
-                            }
-                        }
-                    }
-                });
-                legendItem.appendChild(checkbox);
-                legendItem.style.backgroundColor = newColor;
-                legendItem.style.padding = '5px';
-                legendItem.style.marginRight = '5px';
-
-                const userData = `${user}: [${values.join(', ')}]`;
-                const textSpan = document.createElement('span');
-                textSpan.textContent = userData;
-                legendItem.appendChild(textSpan);
-
-                const rgbColor = hexToRgb(newColor);
-                const brightness = (rgbColor.r * 299 + rgbColor.g * 587 + rgbColor.b * 114) / 1000;
-                legendItem.style.color = brightness > 128 ? 'black' : 'white';
-
-                legend.appendChild(legendItem);
+                updateLegend();
             }
             input.value = '';
+        }
+
+        function updateLegend() {
+            const legend = document.getElementById('legend');
+            legend.innerHTML = '';
+            const popupTable = document.getElementById('popup-table');
+
+            for (const user in currentColors) {
+                if (currentColors.hasOwnProperty(user)) {
+                    const legendItem = document.createElement('span');
+                    legendItem.classList.add('legend-item', 'checked');
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.checked = true;
+                    checkbox.addEventListener('change', function () {
+                        const tableCells = popupTable.getElementsByTagName('td');
+                        const userValues = currentDataUsr[user];
+                        for (let i = 0; i < tableCells.length; i++) {
+                            const cell = tableCells[i];
+                            const cellValue = parseInt(cell.textContent);
+                            if (userValues.includes(cellValue)) {
+                                if (this.checked) {
+                                    cell.style.backgroundColor = currentColors[user];
+                                    const color = currentColors[user].replace('#', '');
+                                    const r = parseInt(color.slice(0, 2), 16);
+                                    const g = parseInt(color.slice(2, 4), 16);
+                                    const b = parseInt(color.slice(4, 6), 16);
+                                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                                    cell.style.color = brightness > 128 ? 'black' : 'white';
+                                    legendItem.classList.add('checked');
+                                    legendItem.classList.remove('unchecked');
+                                } else {
+                                    cell.style.backgroundColor = '';
+                                    cell.style.color = '';
+                                    legendItem.classList.remove('checked');
+                                    legendItem.classList.add('unchecked');
+                                }
+                            }
+                        }
+                    });
+                    legendItem.appendChild(checkbox);
+                    legendItem.style.backgroundColor = currentColors[user];
+                    legendItem.style.padding = '5px';
+                    legendItem.style.marginRight = '5px';
+
+                    const userData = `${user}: [${currentDataUsr[user].join(', ')}]`;
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = userData;
+                    legendItem.appendChild(textSpan);
+
+                    const color = currentColors[user].replace('#', '');
+                    const r = parseInt(color.slice(0, 2), 16);
+                    const g = parseInt(color.slice(2, 4), 16);
+                    const b = parseInt(color.slice(4, 6), 16);
+                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+
+                    legendItem.style.color = brightness > 128 ? 'black' : 'white';
+
+                    legend.appendChild(legendItem);
+                }
+            }
+        }
+
+        function generateNewLegend() {
+            const newLegend = document.getElementById('new-legend');
+            newLegend.innerHTML = '';
+            const legendItems = document.querySelectorAll('.legend-item');
+
+            legendItems.forEach((item) => {
+                const checkbox = item.querySelector('input[type="checkbox"]');
+                if (checkbox.checked) {
+                    const user = item.textContent.split(':')[0].trim();
+                    const legendItem = document.createElement('span');
+                    legendItem.style.backgroundColor = currentColors[user];
+                    legendItem.style.padding = '5px';
+                    legendItem.style.marginRight = '5px';
+
+                    const userData = `${user}: [${currentDataUsr[user].join(', ')}]`;
+                    legendItem.textContent = userData;
+
+                    const color = currentColors[user].replace('#', '');
+                    const r = parseInt(color.slice(0, 2), 16);
+                    const g = parseInt(color.slice(2, 4), 16);
+                    const b = parseInt(color.slice(4, 6), 16);
+                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+
+                    legendItem.style.color = brightness > 128 ? 'black' : 'white';
+
+                    newLegend.appendChild(legendItem);
+                }
+            });
         }
 
         // 设置hexToRgb
