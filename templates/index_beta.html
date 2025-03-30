@@ -321,6 +321,7 @@
             margin-top: 10px;
             padding: 10px;
             border-top: 1px solid #ccc;
+            display: none;
         }
 
         /* 表格容器样式 */
@@ -1119,6 +1120,8 @@
             }
 
             updateLegend();
+            const newLegend = document.getElementById('new-legend');
+            newLegend.style.display = 'none';
 
             document.addEventListener('keydown', handleKeyDown);
         }
@@ -1263,6 +1266,7 @@
                     newLegend.appendChild(legendItem);
                 }
             });
+            newLegend.style.display = 'block';
         }
 
         // 设置hexToRgb
