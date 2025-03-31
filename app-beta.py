@@ -17,7 +17,7 @@ Ord_Interval_Ahead        = 5                                     # 盘前获取
 Ord_Interval_Ing          = 1.5                                   # 盘中获取用户可撤单的间隔
 JH_Buy2_Interval          = 3                                     # 集合买二量期间更新频率
 LastPr_Interval           = 5                                     # 查询当前价格的间隔
-NotTrade_Interval         = 60                                    # 不在交易时间的更新间隔
+NotTrade_Interval         = 60                                    # 不在交易时间的更新间隔(单位s)
 
 
 def MongoLogin(config: str, sec: str):
@@ -878,6 +878,28 @@ basename   = "REM_Cloud"
 tablename  = "CustomList"
 NameDict   = GetNameDict(client_120, basename, tablename)
 
+# 更新股票列表/20日收高以及用户name
+def update_basedata():
+    global SymbolDict
+    global NameDict
+    now = datetime.now()
+    while True:
+        basename   = "Stock_Info"
+        tablename  = "StockFactor"
+        SymbolDict = GetSymbolDict(client_47, basename, tablename)
+        basename   = "REM_Cloud"
+        tablename  = "CustomList"
+        NameDict   = GetNameDict(client_120, basename, tablename)
+
+        _start = datetime(now.year, now.month, now.day, 9,  10)         # 设置交易时间
+        _end   = datetime(now.year, now.month, now.day, 15, 35)
+        if now > _start and now < _end:
+            time.sleep(120)
+        else:
+            time.sleep(30 * 60)
+
+        now = datetime.now()
+
 
 '''
     开始更新数据 更新频率如下
@@ -919,7 +941,7 @@ def update_past_hold():
             LastQueryPastHoldDate = Today
             Past_Hold = GetPastHold()
 
-        _start = datetime(now.year, now.month, now.day, 9,  15)         # 设置交易时间
+        _start = datetime(now.year, now.month, now.day, 9,  10)         # 设置交易时间
         _end   = datetime(now.year, now.month, now.day, 15, 35)
         if now > _start and now < _end:
             time.sleep(120)
@@ -1186,7 +1208,9 @@ def update_snapshot():
     页面上需要更新的数据,分多个线程进行更新
 '''
 threads = [
-    # 线程1  昨持仓线程
+    # 线程1 更新基础数据(股票名称字典/20日收高/用户名称字典)
+    threading.Thread(target=update_basedata),
+    # 线程1 昨持仓线程
     threading.Thread(target=update_past_hold),
     # 线程2 今持仓线程
     threading.Thread(target=update_hold),
