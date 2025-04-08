@@ -17,6 +17,7 @@ Ord_Interval_Ahead        = 5                                     # 盘前获取
 Ord_Interval_Ing          = 1.5                                   # 盘中获取用户可撤单的间隔
 JH_Buy2_Interval          = 3                                     # 集合买二量期间更新频率
 LastPr_Interval           = 5                                     # 查询当前价格的间隔
+Rank_Inerval              = 30                                    # 更新各系统报单排名数据
 NotTrade_Interval         = 60                                    # 不在交易时间的更新间隔(单位s)
 
 
@@ -853,23 +854,26 @@ app = Flask(__name__)
                                      ]
                             }
 
-    涨停次数统计     -> list [
+    涨停次数统计     -> dict [  code      : code
                                {code     : code                 -> str
                                 codename : name                 -> str
-                                uptimes  : time }               -> int
+                                uptimes  : num                  -> int
+                                last_pr  : pr                   -> double
+                                time     : hhmmss }             -> int
                             ]
 
 '''
-NameDict        = {}
-Past_Hold       = []
-Current_Hold    = []
-User_StrOrd     = []
-MainMsg         = {}
-Upper20Close    = []
-JHBuy2up        = {}
-UplimitSnapShot = {}
-Rank            = []
-UpRateRank      = {}
+NameDict          = {}
+Past_Hold         = []
+Current_Hold      = []
+User_StrOrd       = []
+MainMsg           = {}
+Upper20Close      = []
+JHBuy2up          = {}
+UplimitSnapShot   = {}
+Rank              = []
+UpRateRank        = {}
+FilterUptimeDict  = {}
 
 
 '''
@@ -1000,9 +1004,11 @@ def update_UsrOrd():
     # 获取当前时间
     now = datetime.now()
     User_StrOrd = []
-    _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
-    _end   = datetime(now.year, now.month, now.day, 17, 35)
+    
     while True:
+        _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
+        _end   = datetime(now.year, now.month, now.day, 17, 35)
+
         User_StrOrd = GetUsrBuyStr()
         # 判断是否在交易时间
         if now > _start and now < _end:
@@ -1095,7 +1101,7 @@ def update_upper20close():
     global UpRateRank
     global FilterUptimeDict
     # 获取当前时间
-    now = datetime.now()
+    now = int(datetime.now().strftime("%H%M%S"))
     Upper20Close = []
 
     # 数据结构见"涨幅排名输出"
@@ -1114,10 +1120,12 @@ def update_upper20close():
 
     # 涨停次数dict
     UpTimesDict      = {}
-    FilterUptimeDict = {}
+    FilterUptimeDict = {
+        # '300803':{"code": '300803', 'codename': "指南针", "uptimes": 5, 'time': 135710, 'last_pr': 53.53}
+    }
 
-    _start = datetime(now.year, now.month, now.day, 9,  12)         # 设置交易时间
-    _end   = datetime(now.year, now.month, now.day, 17, 35)
+    _start = int('091200')        # 设置交易时间
+    _end   = int('173500')
     
     while True:
         Upper20Close, CYB_PriceDict, KCB_PriceDict, UpTimesDict = GetTickLevel(CYB_PriceDict, KCB_PriceDict, UpTimesDict)
@@ -1149,7 +1157,7 @@ def update_upper20close():
         else:
             time.sleep(NotTrade_Interval)
 
-        now = datetime.now()
+        now = int(datetime.now().strftime("%H%M%S"))
 
 
 # 更新集合买二价递增股票
@@ -1159,13 +1167,14 @@ def update_jhbuy2():
     now = datetime.now()
     JHBuy2up = []
     _Cache_Dict = {}
-    _start   = datetime(now.year, now.month, now.day,  9, 12)        # 设置交易时间
-    _end     = datetime(now.year, now.month, now.day,  9, 35)
-
-    _Cache   = datetime(now.year, now.month, now.day,  9, 16, 29)    # 设置缓存时间
-    _Refresh = datetime(now.year, now.month, now.day, 23, 45)        # 设置清除缓存时间
 
     while True:
+        _start   = datetime(now.year, now.month, now.day,  9, 12)        # 设置交易时间
+        _end     = datetime(now.year, now.month, now.day,  9, 35)
+
+        _Cache   = datetime(now.year, now.month, now.day,  9, 16, 29)    # 设置缓存时间
+        _Refresh = datetime(now.year, now.month, now.day, 23, 45)        # 设置清除缓存时间
+
         JHBuy2up, _Cache_Dict = GetJHBuy2(_Cache, _Cache_Dict)
 
         # 判断是否在交易时间
@@ -1184,11 +1193,10 @@ def update_jhbuy2():
 def update_rank():
     global Rank
     # # 模拟Rank
-    # Rank = [
-    #     {"002436-093541": {"ust":3356256, 'rem': 3356248, "lc":3356259}},
-    #     {"002622-102135": {"ust":8356211, 'rem': 8356261, "lc":8356235}}
-    # ]
-    Rank       = []
+    Rank = [
+        # {"002436-093541": {"ust":3356256, 'rem': 3356248, "lc":3356259}},
+        # {"002622-102135": {"ust":8356211, 'rem': 8356261, "lc":8356235}}
+    ]
 
     # 程序运行时缓存当天已报单dict,避免重启导致数据丢失
     UST_OrdDict = {}
@@ -1199,9 +1207,10 @@ def update_rank():
     
     # 获取当前时间
     now = datetime.now()
-    _Refresh = datetime(now.year, now.month, now.day, 23, 45)        # 设置清除缓存时间
 
     while True:
+        _Refresh = datetime(now.year, now.month, now.day, 23, 45)        # 设置清除缓存时间
+
         # 更新2期用户报单
         UsrOrdList_2 = GetUsrSendOrd()
         # 更新排名函数,并缓存各用户报单
@@ -1213,7 +1222,7 @@ def update_rank():
             REM_OrdDict = {}
             LC_OrdDict  = {}
         
-        time.sleep(NotTrade_Interval)
+        time.sleep(Rank_Inerval)
         now = datetime.now()                                # 刷新时间
 
 
