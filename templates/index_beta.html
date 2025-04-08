@@ -842,11 +842,11 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {% for item in UplimitNum %}
+                            {% for key, value in UplimitNum.items() %}
                             <tr>
-                                <td>{{ item.code}}</td>
-                                <td>{{ item.codename }}</td>
-                                <td>{{ item.uptimes }}</td>
+                                <td>{{ value.code}}</td>
+                                <td>{{ value.codename }}</td>
+                                <td>{{ value.uptimes }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>

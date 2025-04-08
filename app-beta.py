@@ -1093,14 +1093,10 @@ def Update_MainMsg():
 def update_upper20close():
     global Upper20Close
     global UpRateRank
-    global UplimitNumList
+    global FilterUptimeDict
     # 获取当前时间
     now = datetime.now()
     Upper20Close = []
-
-    UplimitNumList = [
-        # {'code': '300803', 'codename': '指南针', 'uptimes': 5, 'last_pr': 75.21, 'datatime': 135704}
-    ]
 
     # 数据结构见"涨幅排名输出"
     UpRateRank_CYB = [
@@ -1117,7 +1113,8 @@ def update_upper20close():
     KCB_PriceDict = {}
 
     # 涨停次数dict
-    UpTimesDict = {}
+    UpTimesDict      = {}
+    FilterUptimeDict = {}
 
     _start = datetime(now.year, now.month, now.day, 9,  12)         # 设置交易时间
     _end   = datetime(now.year, now.month, now.day, 17, 35)
@@ -1134,20 +1131,20 @@ def update_upper20close():
         }
 
         # 判断是否在交易时间
-        if now > _start and now < _end:
+        if now > _start and now < _end: 
             for key, value in UpTimesDict.items():
-                if value['uptimes'] > 2:
-                    UplimitNumList.append(value)
-                
+                if value['uptimes'] >= 3:
+                    FilterUptimeDict[key] = value
+
             time.sleep(LastPr_Interval)
         elif now < _start:
             # 清除前一天的缓存
-            CYB_PriceDict  = {}
-            KCB_PriceDict  = {}
-            UpRateRank_CYB = []
-            UpRateRank_KCB = []
-            UpTimesDict    = {}
-            UplimitNumList = []
+            CYB_PriceDict    = {}
+            KCB_PriceDict    = {}
+            UpRateRank_CYB   = []
+            UpRateRank_KCB   = []
+            UpTimesDict      = {}
+            FilterUptimeDict = {}
             time.sleep(NotTrade_Interval)
         else:
             time.sleep(NotTrade_Interval)
@@ -1287,7 +1284,7 @@ def index():
                            rank         = Rank,
                            snap_dict    = UplimitSnapShot,
                            upraterank   = UpRateRank,
-                           UplimitNum   = UplimitNumList,
+                           UplimitNum   = FilterUptimeDict,
                         )
 
 '''
@@ -1343,7 +1340,7 @@ def get_upraterank():
 # 路由10 更新涨停次数
 @app.route('/get_uplimit_num')
 def get_uplimit_num():
-    return jsonify(UplimitNumList)
+    return jsonify(FilterUptimeDict)
 
 
 if __name__ == '__main__':
