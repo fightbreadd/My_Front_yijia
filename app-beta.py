@@ -276,7 +276,7 @@ def Get_PriceDict(data: dict, PriceDict: dict):
     return PriceDict
 
 
-def Get_TickLevel(client, basename, tablename, SymbolDict, cyb_PrDict, kcb_PrDict):
+def Get_TickLevel(client, basename, tablename, SymbolDict: dict, cyb_PrDict: dict, kcb_PrDict: dict, UpTimeDict: dict):
     db = client.get_database(basename)
     table = db.get_collection(tablename)
 
@@ -286,14 +286,32 @@ def Get_TickLevel(client, basename, tablename, SymbolDict, cyb_PrDict, kcb_PrDic
 
     for data in table.find():
         # 构建 超过20日收高list
-        if data['code'] in SymbolDict.keys():
-            if data['last_pr'] > SymbolDict[data['code']][1] - MIN_Price:
-                Name = SymbolDict[data['code']][0]
-                # 剔除ST股票
-                if "ST" in Name:
-                    continue
-                Close20 = SymbolDict[data['code']][1]
-                close20_list.append({"code": data['code'], "codename": Name, "close20": Close20, "Lastpr": data['last_pr']})
+        if data['code'] in SymbolDict.keys() and data['last_pr'] > SymbolDict[data['code']][1] - MIN_Price:
+            Name = SymbolDict[data['code']][0]
+            # 剔除ST股票
+            if "ST" in Name:
+                continue
+            Close20 = SymbolDict[data['code']][1]
+            close20_list.append({"code": data['code'], "codename": Name, "close20": Close20, "Lastpr": data['last_pr']})
+
+        # 构建涨停次数dict
+        if data['code'] in UpTimeDict.keys():
+            # 非首次涨停,更新时间/成交价/涨停次数
+            if int(data['datatime'].strftime("%H%M%S")) != UpTimeDict[data['code']]['time']:
+                UpTimeDict[data['code']]['time'] = int(data['datatime'].strftime("%H%M%S"))
+                # 如果当前是涨停价且上一次成交价低于涨停价
+                if UpTimeDict[data['code']]['last_pr'] < data['uplimit_pr'] - MIN_Price and data['last_pr'] > data['uplimit_pr'] - MIN_Price:
+                    UpTimeDict[data['code']]['uptimes'] += 1
+                UpTimeDict[data['code']]['last_pr'] = data['last_pr']
+        else:
+            # 首次涨停
+            if data['last_pr'] > data['uplimit_pr'] - MIN_Price:
+                if data['code'] in SymbolDict.keys():
+                    Name = SymbolDict[data['code']][0]
+                else:
+                    Name = data['code']
+                UpTimeDict[data['code']] = {'code': data['code'], 'codename': Name, 'time': int(data['datatime'].strftime("%H%M%S")), 
+                                             'last_pr': data['last_pr'], 'uptimes': 1}
         
         # 判断刷新时间(剔除停牌股票)
         if int(data['datatime'].strftime("%H%M%S")) < 93000:
@@ -308,7 +326,7 @@ def Get_TickLevel(client, basename, tablename, SymbolDict, cyb_PrDict, kcb_PrDic
         if data['code'][0] == '6' and data['code'][1] == '8':
             kcb_PrDict = Get_PriceDict(data, kcb_PrDict)
 
-    return close20_list, cyb_PrDict, kcb_PrDict
+    return close20_list, cyb_PrDict, kcb_PrDict, UpTimeDict
 
 
 def is_decrease(lst: list):
@@ -676,14 +694,14 @@ def GetUsrBuyStr():
     return Buy_StrCode
     
 
-def GetTickLevel(CYB_Dict, KCB_Dict):
+def GetTickLevel(CYB_Dict, KCB_Dict, UpTimeDict):
     # 获取盘中价格高于20日收盘价高价 
     # 获取盘中价格dict
     basename  = "REM_Cloud"
     tablename = "ticklevel"
 
-    Upper20, CYB_Dict, KCB_Dict = Get_TickLevel(client_120, basename, tablename, SymbolDict, CYB_Dict, KCB_Dict)
-    return Upper20, CYB_Dict, KCB_Dict
+    Upper20, CYB_Dict, KCB_Dict, UpTimeDict = Get_TickLevel(client_120, basename, tablename, SymbolDict, CYB_Dict, KCB_Dict, UpTimeDict)
+    return Upper20, CYB_Dict, KCB_Dict, UpTimeDict
 
 
 def GetJHBuy2(_Cache, Cache_dict: dict):
@@ -834,6 +852,12 @@ app = Flask(__name__)
                                        uprate_5min: n%          -> str}
                                      ]
                             }
+
+    涨停次数统计     -> list [
+                               {code     : code                 -> str
+                                codename : name                 -> str
+                                uptimes  : time }               -> int
+                            ]
 
 '''
 NameDict        = {}
@@ -1065,13 +1089,18 @@ def Update_MainMsg():
         now = datetime.now()
 
 
-# 更新高于20日收盘高价价股票以及沪深涨幅排名
+# 更新高于20日收盘高价价股票\沪深涨幅排名\涨停次数
 def update_upper20close():
     global Upper20Close
     global UpRateRank
+    global UplimitNumList
     # 获取当前时间
     now = datetime.now()
     Upper20Close = []
+
+    UplimitNumList = [
+        # {'code': '300803', 'codename': '指南针', 'uptimes': 5, 'last_pr': 75.21, 'datatime': 135704}
+    ]
 
     # 数据结构见"涨幅排名输出"
     UpRateRank_CYB = [
@@ -1087,11 +1116,14 @@ def update_upper20close():
     CYB_PriceDict = {}
     KCB_PriceDict = {}
 
+    # 涨停次数dict
+    UpTimesDict = {}
+
     _start = datetime(now.year, now.month, now.day, 9,  12)         # 设置交易时间
     _end   = datetime(now.year, now.month, now.day, 17, 35)
     
     while True:
-        Upper20Close, CYB_PriceDict, KCB_PriceDict = GetTickLevel(CYB_PriceDict, KCB_PriceDict)
+        Upper20Close, CYB_PriceDict, KCB_PriceDict, UpTimesDict = GetTickLevel(CYB_PriceDict, KCB_PriceDict, UpTimesDict)
 
         UpRateRank_CYB = GetUpRateRank(CYB_PriceDict, SymbolDict)
         UpRateRank_KCB = GetUpRateRank(KCB_PriceDict, SymbolDict)
@@ -1103,6 +1135,10 @@ def update_upper20close():
 
         # 判断是否在交易时间
         if now > _start and now < _end:
+            for key, value in UpTimesDict.items():
+                if value['uptimes'] > 2:
+                    UplimitNumList.append(value)
+                
             time.sleep(LastPr_Interval)
         elif now < _start:
             # 清除前一天的缓存
@@ -1110,6 +1146,8 @@ def update_upper20close():
             KCB_PriceDict  = {}
             UpRateRank_CYB = []
             UpRateRank_KCB = []
+            UpTimesDict    = {}
+            UplimitNumList = []
             time.sleep(NotTrade_Interval)
         else:
             time.sleep(NotTrade_Interval)
@@ -1249,6 +1287,7 @@ def index():
                            rank         = Rank,
                            snap_dict    = UplimitSnapShot,
                            upraterank   = UpRateRank,
+                           UplimitNum   = UplimitNumList,
                         )
 
 '''
@@ -1300,6 +1339,11 @@ def get_rank():
 @app.route('/get_upraterank')
 def get_upraterank():
     return jsonify(UpRateRank)
+
+# 路由10 更新涨停次数
+@app.route('/get_uplimit_num')
+def get_uplimit_num():
+    return jsonify(UplimitNumList)
 
 
 if __name__ == '__main__':

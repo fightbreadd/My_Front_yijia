@@ -713,6 +713,7 @@
                     <button class="tablinks" onclick="openTab(event, 'UpRateRank')">沪深涨幅榜</button>
                     <button class="tablinks" onclick="openTab(event, 'JHBuy2Up')">集合买二</button>
                     <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
+                    <button class="tablinks" onclick="openTab(event, 'UplimitTimes')">涨停次数统计</button>
                 </div>
 
                 <div id="pastHold" class="tabcontent">
@@ -818,6 +819,34 @@
                                 <td>{{ item.codename }}</td>
                                 <td>{{ item.close20 }}</td>
                                 <td>{{ item.Lastpr }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="UplimitTimes" class="tabcontent">
+                    <select id="times-user-filter" onchange="filterUplimitTimes()">
+                        <option value="">全部</option>
+                        <option value="300">深圳创业板</option>
+                        <option value="SZ">深圳主板</option>
+                        <option value="SH">上海主板</option>
+                        <option value="688">上海科创板</option>
+                    </select>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>涨停次数</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in UplimitNum %}
+                            <tr>
+                                <td>{{ item.code}}</td>
+                                <td>{{ item.codename }}</td>
+                                <td>{{ item.uptimes }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -1493,6 +1522,35 @@
             }
         }
 
+        // 筛选涨停次数
+        function filterUplimitTimes() {
+            var filter = document.getElementById('times-user-filter').value;
+            var table = document.getElementById('UplimitTimes');
+            var rows = table.getElementsByTagName('tr');
+            for (var i = 1; i < rows.length; i++) {
+                var marketCell = rows[i].getElementsByTagName('td')[0];
+                // 检查当前行是否存在第一个单元格和第一个单元格
+                if (marketCell) {
+                    var marketTxt = marketCell.textContent || marketCell.innerText;
+                    if (filter === "" || (filter === 'SH' && marketTxt[0] === '6' && marketTxt[1] === '0') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === '688' && marketTxt[0] === '6' && marketTxt[1] === '8') ){
+
+                    } else if (filter === "" || (filter === 'SZ' && marketTxt[0] === '0')  ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === '300' && marketTxt[0] === '3') ){
+                        // 显示当前行0
+                        rows[i].style.display = "";
+                    } else {
+                        // 隐藏当前行
+                        rows[i].style.display = "none";
+                    }
+                }
+            }
+        }
+
         // 筛选集合买二
         function filterJHBuy2Up() {
             var filter = document.getElementById('jhbuy2-user-filter').value;
@@ -1602,6 +1660,9 @@
                         else if (filterFunction === filterJHBuy2Up) {
                             document.getElementById('jhbuy2-user-filter').value = filterValue;
                         }
+                        else if (filterFunction === filterUplimitTimes) {
+                            document.getElementById('times-user-filter').value = filterValue;
+                        }
                         filterFunction();
                     }
                 })
@@ -1635,6 +1696,11 @@
         function updateJHbuy2Up() {
             const filterValue = document.getElementById('jhbuy2-user-filter').value;
             updateTable('/get_jhbuy2_up', '#JHBuy2Up', ['code', 'codename', 'time', 'buy2amt', 'buy2vol'], filterJHBuy2Up, filterValue);
+        }
+
+        function updateUplimitNUm() {
+            const filterValue = document.getElementById('times-user-filter').value;
+            updateTable('/get_uplimit_num', '#UplimitTimes', ['code', 'codename', 'uptimes'], filterCurrentHold, filterValue);
         }
 
         function updateUserOrder() {
@@ -1842,6 +1908,7 @@
             updateUserOrder();                  // 更新用户策略启动数据
             updateRank();                       // 更新报单排名数据
             updateUpRateRank();                 // 更新涨幅排名数据
+            updateUplimitNUm();                 // 更新涨停次数数据
             // updateMainMsg();
         }
 

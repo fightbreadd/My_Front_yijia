@@ -23,6 +23,7 @@ NameDict = {
     13: "黄云松",
     14: "天源汇通昊阳2号",
     15: "天源汇通昊阳1号",
+    16: "杨寿聪",
 }
 
 def PrintLog(context: str, flush=False):
