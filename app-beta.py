@@ -471,22 +471,24 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
     LC_ACC  = '10708888'
     test_symbol = ['000001', '600000']
 
+    # 遍历用户已报单list
     for item in OrdList:
-        if len(item['account_no']) <= 0 or 'buy_times' not in item.keys() or 'seq' not in item.keys():
+        # 没有acc_no\买入次数\当前报单位次\SeqNum
+        if len(item['account_no']) <= 0 or 'buy_times' not in item.keys() or 'seq' not in item.keys() or 'Idx' not in item.keys():
             continue
-        if 'Idx' in item.keys() and item['Idx'] != 0:
-            continue
+        # 如果是测试股票
         if item['code'] in test_symbol:
             continue
+        # 股票代码 + 报单轮次
         key = item['code'] + str(item['buy_times'])
-        if item['account_no'] == UST_ACC:
+        if item['account_no'] == UST_ACC and item['Idx'] == 0:
             if key not in UST_OrdDict.keys():
                 # 新增
                 UST_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             elif item['seq'] != 0:
                 # 如果key已在缓存队列,但seq变为0,说明重启,不更新数据
                 UST_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
-        elif item['account_no'] == REM_ACC:
+        elif item['account_no'] == REM_ACC and item['Idx'] == 0:
             if key not in REM_OrdDict.keys():
                 REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             elif item['seq'] != 0:
@@ -495,7 +497,9 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
         elif item['account_no'] == LC_ACC:
             if key not in LC_OrdDict.keys():
                 LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
-            elif item['seq'] != 0:
+            # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
+            # 若重启,已存seq为最小seq,逻辑相同
+            elif item['seq'] != 0 and (item['seq'] < LC_OrdDict[key][1] or LC_OrdDict[key][1] == 0):
                 LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
 
     # print(len(UST_OrdDict), len(REM_OrdDict), len(LC_OrdDict))
