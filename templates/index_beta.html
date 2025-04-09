@@ -713,7 +713,7 @@
                     <button class="tablinks" onclick="openTab(event, 'UpRateRank')">沪深涨幅榜</button>
                     <button class="tablinks" onclick="openTab(event, 'JHBuy2Up')">集合买二</button>
                     <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
-                    <button class="tablinks" onclick="openTab(event, 'UplimitTimes')">涨停次数统计</button>
+                    <button class="tablinks" onclick="openTab(event, 'UplimitTimes')">涨停次数</button>
                 </div>
 
                 <div id="pastHold" class="tabcontent">
@@ -1641,7 +1641,21 @@
                             });
                             tbody.appendChild(row);
                         });
-                    } else {
+                    }
+                    else if (typeof data === 'object' && data!== null) {
+                        console.log(tableSelector, data)
+                        // 假设数据是一个字典，值为数组，遍历字典的值（数组）
+                        Object.values(data).forEach(item => {
+                            const row = document.createElement('tr'); 
+                            columns.forEach(column => {
+                                const cell = document.createElement('td');
+                                cell.textContent = item[column];
+                                row.appendChild(cell);
+                            });
+                            tbody.appendChild(row);
+                        }); 
+                    }
+                    else {
                         const emptyElement = document.createElement('p');
                         emptyElement.textContent = 'No Data';
                         tbody.appendChild(emptyElement);
@@ -1651,7 +1665,8 @@
                     if (filterFunction) {
                         if (filterFunction === filterPastHold) {
                             document.getElementById('past-user-filter').value = filterValue;
-                        } else if (filterFunction === filterCurrentHold) {
+                        } 
+                        else if (filterFunction === filterCurrentHold) {
                             document.getElementById('current-user-filter').value = filterValue;
                         }
                         else if (filterFunction === filterUpper20Close) {
@@ -1698,9 +1713,9 @@
             updateTable('/get_jhbuy2_up', '#JHBuy2Up', ['code', 'codename', 'time', 'buy2amt', 'buy2vol'], filterJHBuy2Up, filterValue);
         }
 
-        function updateUplimitNUm() {
+        function updateUplimitNum() {
             const filterValue = document.getElementById('times-user-filter').value;
-            updateTable('/get_uplimit_num', '#UplimitTimes', ['code', 'codename', 'uptimes'], filterCurrentHold, filterValue);
+            updateTable('/get_uplimitnum', '#UplimitTimes', ['code', 'codename', 'uptimes'], filterUplimitTimes, filterValue);
         }
 
         function updateUserOrder() {
@@ -1923,7 +1938,7 @@
             updateUserOrder();                  // 更新用户策略启动数据
             updateRank();                       // 更新报单排名数据
             updateUpRateRank();                 // 更新涨幅排名数据
-            updateUplimitNUm();                 // 更新涨停次数数据
+            updateUplimitNum();                 // 更新涨停次数数据
             // updateMainMsg();
         }
 

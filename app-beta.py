@@ -1028,9 +1028,10 @@ def Update_MainMsg():
     global MainMsg
     # 获取当前时间
     now = datetime.now()
-    _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
-    _end   = datetime(now.year, now.month, now.day, 17, 35)
     while True:
+        _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
+        _end   = datetime(now.year, now.month, now.day, 17, 35)
+
         # 获取已报单dict(为字典的字典)
         SendDict = GetUsrOrd()
         if len(SendDict) == 0:
@@ -1125,7 +1126,8 @@ def update_upper20close():
     # 涨停次数dict
     UpTimesDict      = {}
     FilterUptimeDict = {
-        # '300803':{"code": '300803', 'codename': "指南针", "uptimes": 5, 'time': 135710, 'last_pr': 53.53}
+        # '300803':{"code": '300803', 'codename': "指南针", "uptimes": 5, 'time': 135710, 'last_pr': 53.53},
+        # '600598':{"code": '600598', 'codename': "北大荒", "uptimes": 7, 'time': 135710, 'last_pr': 18.98}
     }
 
     _start = int('091200')        # 设置交易时间
@@ -1147,7 +1149,6 @@ def update_upper20close():
             for key, value in UpTimesDict.items():
                 if value['uptimes'] >= 3:
                     FilterUptimeDict[key] = value
-
             time.sleep(LastPr_Interval)
         elif now < _start:
             # 清除前一天的缓存
@@ -1266,14 +1267,14 @@ threads = [
     threading.Thread(target=update_UsrOrd),
     # 线程4 统计主要信息线程(可撤订单列表\全息\50档)
     threading.Thread(target=Update_MainMsg),
-    # 线程5 更新高于20日收
+    # 线程5 更新高于20日收/涨幅排名/涨停次数
     threading.Thread(target=update_upper20close),
     # 线程6 更新集合买二量
     threading.Thread(target=update_jhbuy2),
     # 线程7 更新二期用户报单&排名线程
     threading.Thread(target=update_rank),
     # 线程8 更新所有用户排单及涨停队列
-    threading.Thread(target=update_snapshot)
+    threading.Thread(target=update_snapshot),
 ]
 
 
@@ -1351,8 +1352,8 @@ def get_upraterank():
     return jsonify(UpRateRank)
 
 # 路由10 更新涨停次数
-@app.route('/get_uplimit_num')
-def get_uplimit_num():
+@app.route('/get_uplimitnum')
+def get_uplimitnum():
     return jsonify(FilterUptimeDict)
 
 
