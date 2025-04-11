@@ -1124,10 +1124,13 @@ def update_upper20close():
     KCB_PriceDict = {}
 
     # 涨停次数dict
-    UpTimesDict      = {}
+    UpTimesDict      = {
+    }
     FilterUptimeDict = {
-        # '300803':{"code": '300803', 'codename': "指南针", "uptimes": 5, 'time': 135710, 'last_pr': 53.53},
-        # '600598':{"code": '600598', 'codename': "北大荒", "uptimes": 7, 'time': 135710, 'last_pr': 18.98}
+        # '300803':{"code": '300803', 'codename': "指南针", "uptimes": 5, 'time': 135710, 'last_pr': 53.53},7
+        # '600598':{"code": '600598', 'codename': "北大荒", "uptimes": 7, 'time': 135710, 'last_pr': 18.98},
+        # '600358':{"code": '600358', 'codename': "ST联合", "uptimes": 10, 'time': 135710, 'last_pr': 4.30},
+        # '002141':{"code": '002141', 'codename': "*ST贤丰", "uptimes": 8, 'time': 135710, 'last_pr': 1.75}
     }
 
     _start = int('091200')        # 设置交易时间
@@ -1147,7 +1150,7 @@ def update_upper20close():
         # 判断是否在交易时间
         if now > _start and now < _end: 
             for key, value in UpTimesDict.items():
-                if value['uptimes'] >= 3:
+                if value['uptimes'] >= 3 and 'ST' not in value['codename']:
                     FilterUptimeDict[key] = value
             time.sleep(LastPr_Interval)
         elif now < _start:
