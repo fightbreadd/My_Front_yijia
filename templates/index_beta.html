@@ -12,7 +12,7 @@
         }
         /* 左侧部分 */
        .left {
-            flex: 4;
+            flex: 2.8;
             background-color: #f0f0f0;
             padding: 20px;
             display: flex;
@@ -28,19 +28,80 @@
             padding: 10px;
             position: relative;
         }
+
+        /* 分隔条样式 */
+       .resizer {
+            background-color: #ccc;
+            cursor: ew-resize;
+            width: 5px;
+        }
+
         /* 右侧部分 */
        .right {
-            flex: 6;
+            flex: 7.2;
             display: flex;
-            max-height: 95vh;
+            max-height: 98vh;
             flex-direction: column;
         }
 
-       .right-top-section {
-            flex: 0.7;
+        .right-top {
+            flex: 7;
+            display: flex;
+            /* max-height: 70vh; */
+            overflow-y: auto;
+        }
+
+        .right-top-left {
+            flex: 3;
             display: flex;
             flex-direction: column;
             overflow-y: auto;
+        }
+
+        .right-top-right {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        /* 右侧底部部分 */
+        .right-bottom {
+            flex: 3;
+            display: flex;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #e0e0e0;
+        }
+
+        /* 右侧底部左侧区域 */
+        .right-bottom-left {
+            flex: 7;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #e0e0e0;
+        }
+
+        /* 右侧底部右侧区域 */
+        .right-bottom-right {
+            flex: 3;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #e0e0e0;
+        }
+
+        /* 垂直分隔条样式 */
+        .resizer-vertical {
+            background-color: #ccc;
+            cursor: ns-resize;
+            height: 5px;
+        }
+
+        /* 水平分隔条样式 */
+        .resizer-horizontal {
+            background-color: #ccc;
+            cursor: ew-resize;
+            width: 5px;
         }
 
         /* 右侧选项卡样式 */
@@ -50,7 +111,9 @@
             border: 1px solid #e0e0e0;
             border-radius: 6px 6px 0 0;
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-            overflow: visible;
+            white-space: nowrap; /* 不换行 */
+            overflow: visible; /* 隐藏超出部分 */
+            text-overflow: ellipsis; /* 显示省略号 */
         }
 
         /* 选项卡按钮样式 */
@@ -61,7 +124,7 @@
             outline: none;
             cursor: pointer;
             padding: 16px 20px;
-            font-size: 16px;
+            font-size: 14px;
             color: #333;
             transition: all 0.3s ease;
             position: relative;
@@ -81,16 +144,30 @@
             box-shadow: inset 0 -2px 0 black;
         }
 
-        /* 选项卡内容样式 */
+        /* 左侧选项卡内容样式 */
        .tabcontent {
             display: none;
-            padding: 20px;
+            padding: 5px;
             border: 1px solid #e0e0e0;
             border-top: none;
             border-radius: 0 0 6px 6px;
             background-color: #fff;
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
             animation: fadeEffect 0.5s;
+            overflow-x: auto; /* 处理小屏幕下表格溢出问题 */
+        }
+
+        /* 右侧侧选项卡内容样式 */
+       .tabcontent_2 {
+            display: none;
+            padding: 5px;
+            border: 1px solid #e0e0e0;
+            border-top: none;
+            border-radius: 0 0 6px 6px;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            animation: fadeEffect 0.5s;
+            overflow-x: auto; /* 处理小屏幕下表格溢出问题 */
         }
 
         /* 淡入动画效果 */
@@ -120,23 +197,37 @@
             font-weight: bold;
         }
 
-       .right-bottom-section {
-            flex: 0.3;
-            /* max-height: 300px;  固定高度 */
-            overflow-y: auto;
-            padding: 10px;
-            background-color: #e0e0e0;
-        }
-
        .search-box {
-            margin-bottom: 10px;
+            margin-bottom: 6px;
         }
 
        .search-box input {
-            padding: 8px;
-            font-size: 16px;
+            padding: 6px;
+            font-size: 14px;
             border: 1px solid #ccc;
             border-radius: 4px;
+        }
+
+        /* Rank区域搜索框和统计行 */
+       .search-and-stat-container {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+       .search-and-stat-container > * {
+            margin-right: 30px; /* 给每个子元素添加右侧外边距 */
+        }
+
+       .search-and-stat-container > *:last-child {
+            margin-right: 0; /* 最后一个子元素不添加右侧外边距 */
+        }
+
+       #stat-container {
+            font-weight: bold;
+            white-space: nowrap; /* 不换行 */
+            overflow: hidden; /* 隐藏超出部分 */
+            text-overflow: ellipsis; /* 显示省略号 */
         }
 
        .button-container {
@@ -184,13 +275,13 @@
             top: 10%;
             left: 10%;
             width: 85%;
-            bottom: 10%;
+            bottom: 3%;
             transform: translate(-10%, -10%);
             background-color: white;
             padding: 20px;
             border: 1px solid #ccc;
             box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
-            max-height: 80vh;
+            max-height: 95vh;
             z-index: 1000;
             box-sizing: border-box; /* 添加 box-sizing 属性，确保内边距和边框不影响宽度 */
             /*overflow: hidden; /* 隐藏超出部分 */
@@ -352,7 +443,7 @@
             text-align: center;
             white-space: nowrap; /* 防止内容换行 */
             overflow: hidden;
-            /* text-overflow: ellipsis;  /* 内容溢出显示省略号 */
+            text-overflow: ellipsis;  /* 内容溢出显示省略号 */
             overflow-y: auto;
         }
 
@@ -701,295 +792,330 @@
             {% endfor %}
         </div>
 
+        <!-- 左右分隔 -->
+        <div class="resizer" id="left-resizer"></div>
+
         <!-- 右侧区域 -->
         <div class="right">
             <!-- 右侧上半部分 -->
-            <div class="right-top-section">
-                <div class="tab">
-                    <button class="tablinks" onclick="openTab(event, 'pastHold')">昨持仓</button>
-                    <button class="tablinks" onclick="openTab(event, 'currentHold')">今持仓</button>
-                    <button class="tablinks" onclick="openTab(event, 'userOrder')">策略统计</button>
-                    <button class="tablinks" onclick="openTab(event, 'Upper20Close')">20日收高</button>
-                    <button class="tablinks" onclick="openTab(event, 'UpRateRank')">沪深涨幅榜</button>
-                    <button class="tablinks" onclick="openTab(event, 'JHBuy2Up')">集合买二</button>
-                    <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
-                    <button class="tablinks" onclick="openTab(event, 'UplimitTimes')">涨停次数</button>
-                </div>
-
-                <div id="pastHold" class="tabcontent">
-                    <select id="past-user-filter" onchange="filterPastHold()">
-                        <option value="">全部</option>
-                        <option value="SH">上海持仓</option>
-                        <option value="SZ">深圳持仓</option>
-                    </select>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>用户名称</th>
-                                <th>股票代码</th>
-                                <th>股票名称</th>
-                                <th>持仓数量</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in past_hold %}
-                            <tr>
-                                <td>{{ item.user}}</td>
-                                <td>{{ item.code }}</td>
-                                <td>{{ item.codename}}</td>
-                                <td>{{ item.vol }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div id="currentHold" class="tabcontent">
-                    <select id="current-user-filter" onchange="filterCurrentHold()">
-                        <option value="">全部</option>
-                        <option value="SH">上海持仓</option>
-                        <option value="SZ">深圳持仓</option>
-                    </select>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>用户名称</th>
-                                <th>股票代码</th>
-                                <th>股票名称</th>
-                                <th>持仓数量</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in hold %}
-                            <tr>
-                                <td>{{ item.user}}</td>
-                                <td>{{ item.code }}</td>
-                                <td>{{ item.codename}}</td>
-                                <td>{{ item.vol }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div id="userOrder" class="tabcontent">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>用户名称</th>
-                                <th>策略时间</th>
-                                <th>股票代码</th>
-                                <th>股票名称</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in userord %}
-                            <tr>
-                                <td>{{ item.user }}</td>
-                                <td>{{ item.time }}</td>
-                                <td>{{ item.symbol }}</td>
-                                <td>{{ item.codename }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div id="Upper20Close" class="tabcontent">
-                    <select id="upper-user-filter" onchange="filterUpper20Close()">
-                        <option value="">全部</option>
-                        <option value="300">深圳创业板</option>
-                        <option value="SZ">深圳主板</option>
-                        <option value="SH">上海主板</option>
-                        <option value="688">上海科创板</option>
-                    </select>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>股票代码</th>
-                                <th>股票名称</th>
-                                <th>20日收高</th>
-                                <th>当前价格</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in byd20close %}
-                            <tr>
-                                <td>{{ item.code}}</td>
-                                <td>{{ item.codename }}</td>
-                                <td>{{ item.close20 }}</td>
-                                <td>{{ item.Lastpr }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div id="UplimitTimes" class="tabcontent">
-                    <select id="times-user-filter" onchange="filterUplimitTimes()">
-                        <option value="">全部</option>
-                        <option value="300">深圳创业板</option>
-                        <option value="SZ">深圳主板</option>
-                        <option value="SH">上海主板</option>
-                        <option value="688">上海科创板</option>
-                    </select>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>股票代码</th>
-                                <th>股票名称</th>
-                                <th>涨停次数</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for key, value in UplimitNum.items() %}
-                            <tr>
-                                <td>{{ value.code}}</td>
-                                <td>{{ value.codename }}</td>
-                                <td>{{ value.uptimes }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div id="UpRateRank" class="tabcontent">
-                    <div class="sub - tab">
-                        <button id="cybBtn" onclick="showUpRateTable('cyb')">深圳创业板</button>
-                        <button id="kcbBtn" onclick="showUpRateTable('ckb')">上海科创板</button>
+            <div class="right-top">
+                <div class="right-top-left">
+                    <div class="tab">
+                        <button class="tablinks" onclick="openTab(event, 'pastHold')">昨持仓</button>
+                        <button class="tablinks" onclick="openTab(event, 'currentHold')">今持仓</button>
+                        <button class="tablinks" onclick="openTab(event, 'userOrder')">策略统计</button>
+                        <button class="tablinks" onclick="openTab(event, 'Upper20Close')">20日收高</button>
+                        <button class="tablinks" onclick="openTab(event, 'UpRateRank')">沪深涨幅榜</button>
+                        <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
                     </div>
-                    <table id="cybTable" style="display: none;">
-                        <thead>
-                            <tr>
-                                <th>1min内涨幅排名</th>
-                                <th>股票代码</th>
-                                <th>股票名称</th>
-                                <th>1分钟涨幅</th>
-                                <th>3分钟涨幅</th>
-                                <th>5分钟涨幅</th>
-                            </tr>
-                        </thead>
-                        <tbody id="cybTableBody">
-                            {% for item in upraterank["CYB"] %}
-                            <tr>
-                                <td>{{ item.rank }}</td>
-                                <td>{{ item.code }}</td>
-                                <td>{{ item.codename }}</td>
-                                <td>{{ item.uprate_1min }}</td>
-                                <td>{{ item.uprate_3min }}</td>
-                                <td>{{ item.uprate_5min }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    <table id="kcbTable" style="display: none;">
-                        <thead>
-                            <tr>
-                                <th>1min内涨幅排名</th>
-                                <th>股票代码</th>
-                                <th>股票名称</th>
-                                <th>1分钟涨幅</th>
-                                <th>3分钟涨幅</th>
-                                <th>5分钟涨幅</th>
-                            </tr>
-                        </thead>
-                        <tbody id="kcbTableBody">
-                            {% for item in upraterank["KCB"] %}
-                            <tr>
-                                <td>{{ item.rank }}</td>
-                                <td>{{ item.code }}</td>
-                                <td>{{ item.codename }}</td>
-                                <td>{{ item.uprate_1min }}</td>
-                                <td>{{ item.uprate_3min }}</td>
-                                <td>{{ item.uprate_5min }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div id="JHBuy2Up" class="tabcontent">
-                    <select id="jhbuy2-user-filter" onchange="filterJHBuy2Up()">
-                        <option value="">全部</option>
-                        <option value="SH">上海主板</option>
-                        <option value="300">深圳创业板</option>
-                        <option value="SZ">深圳主板</option>
-                    </select>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>股票代码</th>
-                                <th>股票名称</th>
-                                <th>更新时间</th>
-                                <th>买二金额(万)</th>
-                                <th>买二量</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <!-- 假设 jhup 是后端传递过来的股票数据列表 -->
-                            {% for item in jhup %}
-                            <tr class="{% if item.Is_Rise %}rise{% else %}fall{% endif %}">
-                                <td>{{ item.code }}</td>
-                                <td>{{ item.codename }}</td>
-                                <td>{{ item.time}}</td>
-                                <td>{{ item.buy2amt }}</td>
-                                <!-- 为买二量的单元格添加点击事件，传递数据 -->
-                                <td onclick="showFullList(this, '{{ item.code }}', '{{ item.buy2vol|join(',') }}')">{{ item.buy2vol[0] }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    <!-- 用于显示完整列表的容器 -->
-                    <div id="full-list-container" class="full-list-container">
-                        <span class="close-btn" onclick="hideFullList()">&times;</span>
-                        <h3 id="list-title"></h3>
-                        <ul id="full-list"></ul>
-                    </div>
-                </div>
-
-                <div id="Rank" class="tabcontent">
-                    <div class="search-box">
-                        <input type="text" id="search-input-rank" placeholder="请输入股票代码...">
-                    </div>
-                    <table id="rank-table">
-                        <thead>
-                            <tr>
-                                <th>Symbol-Time</th>
-                                <th>UST</th>
-                                <th>REM</th>
-                                <th>LC </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in rank %}
-                                {% for symbol, values in item.items() %}
+    
+                    <div id="pastHold" class="tabcontent">
+                        <select id="past-user-filter" onchange="filterPastHold()">
+                            <option value="">全部</option>
+                            <option value="SH">上海持仓</option>
+                            <option value="SZ">深圳持仓</option>
+                        </select>
+                        <table>
+                            <thead>
                                 <tr>
-                                    <td>{{ symbol }}</td>
-                                    <td {% if values.ust > 0 and values.ust == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
-                                    <td {% if values.rem > 0 and values.rem == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem }}</td>
-                                    <td {% if values.lc > 0 and values.lc == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.lc }}</td>
+                                    <th>用户名称</th>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>持仓数量</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in past_hold %}
+                                <tr>
+                                    <td>{{ item.user}}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename}}</td>
+                                    <td>{{ item.vol }}</td>
                                 </tr>
                                 {% endfor %}
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                            </tbody>
+                        </table>
+                    </div>
+    
+                    <div id="currentHold" class="tabcontent">
+                        <select id="current-user-filter" onchange="filterCurrentHold()">
+                            <option value="">全部</option>
+                            <option value="SH">上海持仓</option>
+                            <option value="SZ">深圳持仓</option>
+                        </select>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>用户名称</th>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>持仓数量</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in hold %}
+                                <tr>
+                                    <td>{{ item.user}}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename}}</td>
+                                    <td>{{ item.vol }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+    
+                    <div id="userOrder" class="tabcontent">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>用户名称</th>
+                                    <th>策略时间</th>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in userord %}
+                                <tr>
+                                    <td>{{ item.user }}</td>
+                                    <td>{{ item.time }}</td>
+                                    <td>{{ item.symbol }}</td>
+                                    <td>{{ item.codename }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+    
+                    <div id="Upper20Close" class="tabcontent">
+                        <select id="upper-user-filter" onchange="filterUpper20Close()">
+                            <option value="">全部</option>
+                            <option value="300">深圳创业板</option>
+                            <option value="SZ">深圳主板</option>
+                            <option value="SH">上海主板</option>
+                            <option value="688">上海科创板</option>
+                        </select>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>20日收高</th>
+                                    <th>当前价格</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in byd20close %}
+                                <tr>
+                                    <td>{{ item.code}}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.close20 }}</td>
+                                    <td>{{ item.Lastpr }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+    
+                    <div id="UpRateRank" class="tabcontent">
+                        <div class="sub - tab">
+                            <button id="cybBtn" onclick="showUpRateTable('cyb')">深圳创业板</button>
+                            <button id="kcbBtn" onclick="showUpRateTable('ckb')">上海科创板</button>
+                        </div>
+                        <table id="cybTable" style="display: none;">
+                            <thead>
+                                <tr>
+                                    <th>1min内涨幅排名</th>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>1分钟涨幅</th>
+                                    <th>3分钟涨幅</th>
+                                    <th>5分钟涨幅</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cybTableBody">
+                                {% for item in upraterank["CYB"] %}
+                                <tr>
+                                    <td>{{ item.rank }}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.uprate_1min }}</td>
+                                    <td>{{ item.uprate_3min }}</td>
+                                    <td>{{ item.uprate_5min }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        <table id="kcbTable" style="display: none;">
+                            <thead>
+                                <tr>
+                                    <th>1min内涨幅排名</th>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>1分钟涨幅</th>
+                                    <th>3分钟涨幅</th>
+                                    <th>5分钟涨幅</th>
+                                </tr>
+                            </thead>
+                            <tbody id="kcbTableBody">
+                                {% for item in upraterank["KCB"] %}
+                                <tr>
+                                    <td>{{ item.rank }}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.uprate_1min }}</td>
+                                    <td>{{ item.uprate_3min }}</td>
+                                    <td>{{ item.uprate_5min }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+    
+                    <div id="Rank" class="tabcontent">
+                        <div class="search-and-stat-container">
+                            <div class="search-box">
+                                <input type="text" id="search-input-rank" placeholder="请输入股票代码...">
+                            </div>
+                            <div id="stat-container"></div>
+                        </div>
+                        <table id="rank-table">
+                            <thead>
+                                <tr>
+                                    <th>Symbol-Time</th>
+                                    <th>UST</th>
+                                    <th>REM</th>
+                                    <th>LC </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in rank %}
+                                    {% for symbol, values in item.items() %}
+                                    <tr>
+                                        <td>{{ symbol }}</td>
+                                        <td {% if values.ust > 0 and values.ust == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
+                                        <td {% if values.rem > 0 and values.rem == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem }}</td>
+                                        <td {% if values.lc > 0 and values.lc == [values.ust, values.rem, values.lc]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.lc }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- 右侧上半左右分隔 -->
+                <div class="resizer-horizontal" id="top-left-right-resizer"></div>
+                    
+                <div class="right-top-right">
+                    <div class="tab">
+                        <button class="tablinks_2" onclick="openTab_2(event, 'UplimitTimes')">涨停次数</button>
+                        <button class="tablinks_2" onclick="openTab_2(event, 'JHBuy2Up')">集合买二</button>
+                    </div>
+
+                    <div id="UplimitTimes" class="tabcontent_2">
+                        <select id="times-user-filter" onchange="filterUplimitTimes()">
+                            <option value="">全部</option>
+                            <option value="300">深圳创业板</option>
+                            <option value="SZ">深圳主板</option>
+                            <option value="SH">上海主板</option>
+                            <option value="688">上海科创板</option>
+                        </select>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>涨停次数</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for key, value in UplimitNum.items() %}
+                                <tr>
+                                    <td>{{ value.code}}</td>
+                                    <td>{{ value.codename }}</td>
+                                    <td>{{ value.uptimes }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="JHBuy2Up" class="tabcontent_2">
+                        <select id="jhbuy2-user-filter" onchange="filterJHBuy2Up()">
+                            <option value="">全部</option>
+                            <option value="SH">上海主板</option>
+                            <option value="300">深圳创业板</option>
+                            <option value="SZ">深圳主板</option>
+                        </select>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>更新时间</th>
+                                    <th>买二金额(万)</th>
+                                    <th>买二量</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- 假设 jhup 是后端传递过来的股票数据列表 -->
+                                {% for item in jhup %}
+                                <tr class="{% if item.Is_Rise %}rise{% else %}fall{% endif %}">
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.time}}</td>
+                                    <td>{{ item.buy2amt }}</td>
+                                    <!-- 为买二量的单元格添加点击事件，传递数据 -->
+                                    <td onclick="showFullList(this, '{{ item.code }}', '{{ item.buy2vol|join(',') }}')">{{ item.buy2vol[0] }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        <!-- 用于显示完整列表的容器 -->
+                        <div id="full-list-container" class="full-list-container">
+                            <span class="close-btn" onclick="hideFullList()">&times;</span>
+                            <h3 id="list-title"></h3>
+                            <ul id="full-list"></ul>
+                        </div>
+                    </div>
                 </div>
             
             </div>
+
+            <!-- 右侧上下半分隔 -->
+            <div class="resizer-vertical" id="top-bottom-resizer"></div>
         
             <!-- 右侧下半部分 -->
-            <div class="right-bottom-section">
-                <div class="search-box">
-                    <input type="text" id="search-input-qx" placeholder="请输入股票代码...">
+            <div class="right-bottom">
+                <!-- 右侧下半左 -->
+                <div class="right-bottom-left">
+                    <div class="search-box">
+                        <input type="text" id="search-input-qx" placeholder="请输入股票代码...">
+                    </div>
+                    <div class="button-container">
+                        {% for key, value in snap_dict.items() %}
+                        <button 
+                            data-value='{{ value[0] }}'
+                            data-usr='{{ value[1] }}'
+                            onclick="this.getAttribute('data-usr'); showPopup(this)">{{ key }}
+                        </button>
+                        {% endfor %}
+                    </div>
                 </div>
-                <div class="button-container">
-                    {% for key, value in snap_dict.items() %}
-                    <button 
-                        data-value='{{ value[0] }}'
-                        data-usr='{{ value[1] }}'
-                        onclick="this.getAttribute('data-usr'); showPopup(this)">{{ key }}
-                    </button>
-                    {% endfor %}
+
+                <!-- 右侧下半左右分隔 -->
+                <div class="resizer-horizontal" id="bottom-left-right-resizer"></div>
+
+                <!-- 右侧下半右 -->
+                <div class="right-bottom-right">
+                    <h3>20250416 柜台数据统计</h3>
+                    <div class="button-container">
+                        <button onclick = > 全天数据统计 </button>
+                        <button onclick = > 按客户统计 </button>
+                        <button onclick = > 按股票代码统计 </button>
+                    </div>
                 </div>
             </div>
 
@@ -997,18 +1123,18 @@
             <div class="overlay" id="overlay"></div>
             <!-- popup 框 -->
             <div class="popup" id="popup">
+                <div class="legend-area">
+                    <div class="add-legend-container">
+                        <input type="text" id="add-legend-input" placeholder="输入 usr-数量，如 usr1-10,20,...">
+                        <button onclick="addLegend()">添加</button>
+                        <button onclick="generateNewLegend()">生成</button>
+                    </div>
+                    <div class="legend" id="legend"></div>
+                    <div class="new-legend" id="new-legend"></div>
+                </div>
                 <div class="popup-title-container">
                     <h3 class="popup-title" id="popup-title"></h3><!-- 新增标题容器 -->
                     <span class="popup-close" onclick="closePopup()">&times;</span><!-- 关闭按钮放在一起 -->
-                    <div class="legend-area">
-                        <div class="add-legend-container">
-                            <input type="text" id="add-legend-input" placeholder="输入 usr-数量，如 usr1-10,20,...">
-                            <button onclick="addLegend()">添加</button>
-                            <button onclick="generateNewLegend()">生成</button>
-                        </div>
-                        <div class="legend" id="legend"></div>
-                        <div class="new-legend" id="new-legend"></div>
-                    </div>
                 </div>
                 <div class="popup-table-container">
                     <table id="popup-table"></table>
@@ -1062,6 +1188,144 @@
             document.getElementById(tabName).style.display = 'block';
             evt.currentTarget.className += ' active';
         }
+
+        function openTab_2(evt, tabName) {
+            var i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName('tabcontent_2');
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = 'none';
+            }
+            tablinks = document.getElementsByClassName('tablinks_2');
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(' active', '');
+            }
+            document.getElementById(tabName).style.display = 'block';
+            evt.currentTarget.className += ' active';
+        }
+
+        // 左右宽度可拉动
+        const leftResizer = document.getElementById('left-resizer');
+        const left = document.querySelector('.left');
+        const right = document.querySelector('.right');
+
+        leftResizer.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            const startX = e.clientX;
+            const startLeftWidth = left.offsetWidth;
+            const startRightWidth = right.offsetWidth;
+
+            function onMouseMove(e) {
+                const dx = e.clientX - startX;
+                const newLeftWidth = startLeftWidth + dx;
+                const newRightWidth = startRightWidth - dx;
+
+                if (newLeftWidth > 100 && newRightWidth > 100) {
+                    left.style.flex = newLeftWidth;
+                    right.style.flex = newRightWidth;
+                }
+            }
+
+            function onMouseUp() {
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+            }
+
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        });
+
+        // 右侧上下高度可拉动
+        const topBottomResizer = document.getElementById('top-bottom-resizer');
+        const rightTop = document.querySelector('.right-top');
+        const rightBottom = document.querySelector('.right-bottom');
+
+        topBottomResizer.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            const startY = e.clientY;
+            const startTopHeight = rightTop.offsetHeight;
+            const startBottomHeight = rightBottom.offsetHeight;
+
+            function onMouseMove(e) {
+                const dy = e.clientY - startY;
+                const newTopHeight = startTopHeight + dy;
+                const newBottomHeight = startBottomHeight - dy;
+
+                if (newTopHeight > 100 && newBottomHeight > 100) {
+                    rightTop.style.flex = newTopHeight;
+                    rightBottom.style.flex = newBottomHeight;
+                }
+            }
+
+            function onMouseUp() {
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+            }
+
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        });
+
+        // 右侧底部左右宽度可拉动
+        const bottomLeftRightResizer = document.getElementById('bottom-left-right-resizer');
+        const rightBottomLeft = document.querySelector('.right-bottom-left');
+        const rightBottomRight = document.querySelector('.right-bottom-right');
+
+        bottomLeftRightResizer.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            const startX = e.clientX;
+            const startLeftWidth = rightBottomLeft.offsetWidth;
+            const startRightWidth = rightBottomRight.offsetWidth;
+
+            function onMouseMove(e) {
+                const dx = e.clientX - startX;
+                const newLeftWidth = startLeftWidth + dx;
+                const newRightWidth = startRightWidth - dx;
+
+                if (newLeftWidth > 100 && newRightWidth > 100) {
+                    rightBottomLeft.style.flex = newLeftWidth;
+                    rightBottomRight.style.flex = newRightWidth;
+                }
+            }
+
+            function onMouseUp() {
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+            }
+
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        });
+
+        // 右侧上半部分左右宽度可拉动
+        const topLeftRightResizer = document.getElementById('top-left-right-resizer');
+        const rightTopLeft = document.querySelector('.right-top-left');
+        const rightTopRight = document.querySelector('.right-top-right');
+
+        topLeftRightResizer.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            const startX = e.clientX;
+            const startLeftWidth = rightTopLeft.offsetWidth;
+            const startRightWidth = rightTopRight.offsetWidth;
+
+            function onMouseMove(e) {
+                const dx = e.clientX - startX;
+                const newLeftWidth = startLeftWidth + dx;
+                const newRightWidth = startRightWidth - dx;
+
+                if (newLeftWidth > 100 && newRightWidth > 100) {
+                    rightTopLeft.style.flex = newLeftWidth;
+                    rightTopRight.style.flex = newRightWidth;
+                }
+            }
+
+            function onMouseUp() {
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+            }
+
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        });
 
         function showUpRateTable(tableId) {
             var gemTable = document.getElementById('cybTable');
@@ -1354,15 +1618,6 @@
             searchInput_rank.value = '';
             searchInput_qx.value = '';
         });
-
-        function getRandomColor() {
-            var letters = '0123456789ABCDEF';
-            var color = '#';
-            for (var i = 0; i < 6; i++) {
-                color += letters[Math.floor(Math.random() * 16)];
-            }
-            return color;
-        }
         
         // Rank部分搜索功能 获取搜索输入框和表格元素
         const searchInput = document.getElementById('search-input-rank');
@@ -1421,23 +1676,11 @@
 
         // 在表头上方插入统计行
         function insertStatRow() {
-            const table = document.getElementById('rank-table');
-            const thead = table.getElementsByTagName('thead')[0];
-            // 先移除已有的统计行
-            const existingStatRow = thead.querySelector('tr:first-child');
-            if (existingStatRow && existingStatRow.cells[0].colSpan === 4) {
-                thead.removeChild(existingStatRow);
-            }
-            const statRow = document.createElement('tr');
-            const statCell = document.createElement('th');
-            statCell.colSpan = 4;
-
+            const statContainer = document.getElementById('stat-container');
             const counts = countYellowCells();
             const total = counts.ust + counts.rem + counts.lc;
-            statCell.textContent = `Total = ${total}   UST: REM: LC =  ${counts.ust}: ${counts.rem}: ${counts.lc}`;
-
-            statRow.appendChild(statCell);
-            thead.insertBefore(statRow, thead.firstChild);
+            const statText = `Total = ${total}   UST: REM: LC =  ${counts.ust}: ${counts.rem}: ${counts.lc}`;
+            statContainer.textContent = statText;
         }
 
         // 全息部分搜索功能
@@ -1656,7 +1899,6 @@
                         });
                     }
                     else if (typeof data === 'object' && data!== null) {
-                        console.log(tableSelector, data)
                         // 假设数据是一个字典，值为数组，遍历字典的值（数组）
                         Object.values(data).forEach(item => {
                             const row = document.createElement('tr'); 
@@ -1959,8 +2201,6 @@
         window.onload = updateAllGroups;
         // 页面加载完成后执行插入统计行的操作
         window.onload = insertStatRow;
-
-        console.log('页面已完成加载');
 
         // 每 1.5 秒检查一次数据是否更新
         setInterval(updateAllGroups, 3000);

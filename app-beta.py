@@ -1,4 +1,4 @@
-from flask import Flask, render_template, jsonify
+from flask import Flask, request, render_template, jsonify
 from pymongo import MongoClient as mc
 from datetime import datetime, timedelta
 import threading
@@ -1255,6 +1255,10 @@ def update_snapshot():
         time.sleep(NotTrade_Interval)
 
 
+def update_GTdata(date: int):
+    pass
+
+
 '''
     启动更新数据的线程
     页面上需要更新的数据,分多个线程进行更新
@@ -1278,6 +1282,8 @@ threads = [
     threading.Thread(target=update_rank),
     # 线程8 更新所有用户排单及涨停队列
     threading.Thread(target=update_snapshot),
+    # 线程9 更新柜台数据
+    # threading.Thread(target=update_GTdata),
 ]
 
 
@@ -1358,6 +1364,21 @@ def get_upraterank():
 @app.route('/get_uplimitnum')
 def get_uplimitnum():
     return jsonify(FilterUptimeDict)
+
+# # 路由11 
+# @app.route('/GT_data', methods=['POST'])
+# def GT_data():
+#     data = request.get_json()
+#     year = data.get('year')
+#     month = data.get('month')
+#     day = data.get('day')
+#     # 这里可以进行实际的查询逻辑
+#     if year and month and day:
+#         date = int(f"{year}{month:02d}{day:02d}")
+#     else:
+#         date = None
+#     GTResult = update_GTdata(date)
+#     return jsonify(GTResult)
 
 
 if __name__ == '__main__':
