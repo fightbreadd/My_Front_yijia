@@ -1023,83 +1023,6 @@ def update_UsrOrd():
         now = datetime.now()
 
 
-def Update_MainMsg():
-    global CodeSet
-    global MainMsg
-    # 获取当前时间
-    now = datetime.now()
-    while True:
-        _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
-        _end   = datetime(now.year, now.month, now.day, 17, 35)
-
-        # 获取已报单dict(为字典的字典)
-        SendDict = GetUsrOrd()
-        if len(SendDict) == 0:
-            # 如果没有已报单
-            CodeSet = set()
-            MainMsg ={}
-            if now < _start:
-                time.sleep(Ord_Interval_Ahead)
-            elif now < _end:
-                time.sleep(Ord_Interval_Ing)
-            else:
-                time.sleep(NotTrade_Interval)
-            
-            # 休眠后再次发起查询
-            SendDict = GetUsrOrd()
-            # 更新时间,继续进入循环
-            now = datetime.now()
-            continue
-        else:
-            # 如果当前已存在可撤单
-            # 构建可撤单set
-            CodeSet = GetOrdSet(SendDict)
-            # 获取50档/全息数据的dict
-            List50_Dic, ListQx_Dic = GetRedisMsg(CodeSet)
-
-            # 为每个 code 生成对应的数据
-            for code in CodeSet:
-                # 构造自己报单的set
-                ord_set = set()
-                for key, value in SendDict[code].items():
-                    ord_set.update(value)
-                # 股票名称
-                if code in SymbolDict.keys():
-                    CodeName = SymbolDict[code][0]
-                else:
-                    CodeName = code
-                # 50档队列
-                if code in List50_Dic.keys():
-                    List50 = List50_Dic[code]
-                else:
-                    List50 = [] 
-                # 全息队列
-                if code in ListQx_Dic.keys():
-                    ListQx = ListQx_Dic[code]
-                else:
-                    ListQx = []
-                # ListQx = [1,2,3,4,5,6,7]
-                # List50 = [1,2,3,4,5]
-                # 构造数据
-                MainMsg[code] = {
-                        "name"      : CodeName,
-                        "qx_list"   : ListQx,
-                        "list50"    : List50,
-                        "data_dict" : SendDict[code],
-                        "ord_list"  : list(ord_set)
-                    }
-        
-        # 判断是否在交易时间
-        if now < _start:
-            time.sleep(Ord_Interval_Ahead)
-        elif now < _end:
-            time.sleep(Ord_Interval_Ing)
-        else:
-            time.sleep(NotTrade_Interval)  
-
-        now = datetime.now()
-
-
 # 更新高于20日收盘高价价股票\沪深涨幅排名\涨停次数
 def update_upper20close():
     global Upper20Close
@@ -1273,7 +1196,7 @@ threads = [
     # 线程3 统计用户启动策略线程
     threading.Thread(target=update_UsrOrd),
     # 线程4 统计主要信息线程(可撤订单列表\全息\50档)
-    threading.Thread(target=Update_MainMsg),
+    # threading.Thread(target=Update_MainMsg),
     # 线程5 更新高于20日收/涨幅排名/涨停次数
     threading.Thread(target=update_upper20close),
     # 线程6 更新集合买二量
@@ -1297,8 +1220,6 @@ for thread in threads:
 @app.route('/')
 def index():
     return render_template('index_beta.html', 
-                           code_set     = CodeSet,
-                           data         = MainMsg,
                            past_hold    = Past_Hold,
                            hold         = Current_Hold,
                            userord      = User_StrOrd,

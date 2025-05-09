@@ -500,72 +500,6 @@
             background-color: #0056b3;
         }
 
-        /* 模态框样式 */
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 100;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.4);
-            /* 添加淡入动画效果 */
-            animation: fadeIn 0.3s ease;
-        }
-
-        /* 淡入动画关键帧 */
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-            }
-            to {
-                opacity: 1;
-            }
-        }
-
-        /* 模态框内容样式 */
-        .modal-content {
-            background-color: #fefefe;
-            /* 减小 margin-top 的值，让模态框向上移动 */
-            margin: 5% auto;
-            width: 80%;
-            position: relative;
-            /* 添加缩放动画效果 */
-            animation: scaleIn 0.3s ease;
-            /* 响应式设计，在小屏幕上调整宽度 */
-            @media (max-width: 768px) {
-                width: 90%;
-            }
-            max-height: 70%;
-            overflow-y: auto;
-        }
-
-        /* 缩放动画关键帧 */
-        @keyframes scaleIn {
-            from {
-                transform: scale(0.8);
-            }
-            to {
-                transform: scale(1);
-            }
-        }
-
-        /* 模态框标题样式 */
-        .modal-title {
-            position: sticky;
-            top: 0;
-            background-color: #fefefe;
-            padding: 20px;
-            /* border-bottom: 1px solid #888;*/
-            z-index: 1;
-        }
-
-        /* 模态框主体内容样式 */
-        .modal-body {
-            padding: 20px;
-        }
-
         /* 关闭按钮的样式 */
         .close {
             position: absolute;
@@ -690,106 +624,7 @@
     <div class="container">
         <!-- 左侧区域 -->
         <div class="left">
-            {% for code in code_set %}
-            {% set name = data[code].name %}
-            <div class="left-area">
-                <h3> {{ code }} {{ name }} 50档数据 </h3>
-                <button class="button" onclick="openModal('{{ loop.index0 }}')">全息盘口</button>
-                <!-- 模态框 -->
-                <div id="myModal{{ loop.index0 }}" class="modal">
-                    <div class="modal-content">
-                        <div class="modal-title">
-                            <h3>{{ code }} {{ name }} 全息数据</h3>
-                            <span class="close" onclick="closeModal('{{ loop.index0 }}')">&times;</span>
-                        </div>
-                        <table>
-                            <thead>
-                                <tr>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% set qx_list = data[code].qx_list %}
-                                {% set ord_list = data[code].ord_list %}
-                                {% for row in qx_list|batch(20) %}
-                                <tr>
-                                    {% for value in row %}
-                                        {% if value in ord_list %}
-                                            <td class="highlight">{{ value }}</td>
-                                        {% else %}
-                                            <td>{{ value }}</td>
-                                        {% endif %}
-                                    {% endfor %}   
-                                </tr>
-                                {% endfor %} 
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <!-- 展示 dict 数据 -->
-                <table id="CancelableOrd">
-                    <thead>
-                        <tr>
-                            {% set max_length = 0 %}
-                            {% set data_dict = data[code].data_dict %}
-                            {% for values in data_dict.values() %}
-                                {% if values|length > max_length %}
-                                    {% set max_length = values|length %}
-                                {% endif %}
-                            {% endfor %}
-                            {% for i in range(max_length) %}
-                                <th>Value {{ i + 1 }}</th>
-                            {% endfor %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% set data_dict = data[code].data_dict %}
-                        {% for key, values in data_dict.items() %}
-                            {% set value_list = values|list %}
-                            {% for row_start in range(0, value_list|length, 9) %}
-                                <tr>
-                                    {% if row_start == 0 %}
-                                        <td class="key-bold">{{ key }}</td>
-                                    {% else %}
-                                        <td></td>
-                                    {% endif %}
-                                    {% for i in range(9) %}
-                                        {% set index = row_start + i %}
-                                        {% if index < value_list|length %}
-                                            <td>{{ value_list[index] }}</td>
-                                        {% else %}
-                                            <td></td>
-                                        {% endif %}
-                                    {% endfor %}
-                                </tr>
-                            {% endfor %}
-                        {% endfor %}
-                    </tbody>
-                </table>
-                <!-- 展示 list50 数据 -->
-                <table id="List50">
-                    <h3></h3>
-                    <thead>
-                        <tr>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% set list50 = data[code].list50 %}
-                        {% set ord_list = data[code].ord_list %}
-                        {% for row in list50|batch(10) %}
-                        <tr>
-                            {% for value in row %}
-                                {% if value in ord_list %}
-                                    <td class="highlight">{{ value }}</td>
-                                {% else %}
-                                    <td>{{ value }}</td>
-                                {% endif %}
-                            {% endfor %} 
-                        </tr>
-                        {% endfor %} 
-                    </tbody>
-                </table>
-            </div>
-            {% endfor %}
+            
         </div>
 
         <!-- 左右分隔 -->
@@ -805,7 +640,7 @@
                         <button class="tablinks" onclick="openTab(event, 'currentHold')">今持仓</button>
                         <button class="tablinks" onclick="openTab(event, 'userOrder')">策略统计</button>
                         <button class="tablinks" onclick="openTab(event, 'Upper20Close')">20日收高</button>
-                        <button class="tablinks" onclick="openTab(event, 'UpRateRank')">沪深涨幅榜</button>
+                        <button class="tablinks" onclick="openTab(event, 'UpRateRank')">涨幅榜</button>
                         <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
                     </div>
     
@@ -922,6 +757,7 @@
                         <div class="sub - tab">
                             <button id="cybBtn" onclick="showUpRateTable('cyb')">深圳创业板</button>
                             <button id="kcbBtn" onclick="showUpRateTable('ckb')">上海科创板</button>
+                            <button id="SecBtn" onclick="showUpRateTable('sec')">板块涨幅</button>
                         </div>
                         <table id="cybTable" style="display: none;">
                             <thead>
@@ -947,6 +783,7 @@
                                 {% endfor %}
                             </tbody>
                         </table>
+
                         <table id="kcbTable" style="display: none;">
                             <thead>
                                 <tr>
@@ -969,6 +806,32 @@
                                     <td>{{ item.uprate_5min }}</td>
                                 </tr>
                                 {% endfor %}
+                            </tbody>
+                        </table>
+
+                        <table id="secTable" style="display: none;">
+                            <thead>
+                                <tr>
+                                    <th>涨幅排名</th>
+                                    <th>板块名称</th>
+                                    <th>板块涨幅</th>
+                                    <th>上涨家数</th>
+                                    <th>下跌家数</th>
+                                    <th>领涨股票</th>
+                                    <th>个股涨幅</th>
+                                </tr>
+                            </thead>
+                            <tbody id="secTableBody">
+                                <!-- {% for item in upraterank["KCB"] %}
+                                <tr>
+                                    <td>{{ item.rank }}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.uprate_1min }}</td>
+                                    <td>{{ item.uprate_3min }}</td>
+                                    <td>{{ item.uprate_5min }}</td>
+                                </tr>
+                                {% endfor %} -->
                             </tbody>
                         </table>
                     </div>
@@ -1144,37 +1007,6 @@
     </div>
 
     <script>
-        function openModal(index) {
-            var modal = document.getElementById('myModal' + index);
-            modal.style.display = 'block';
-
-            // 添加键盘事件监听器
-            document.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape') {
-                    closeModal(index);
-                }
-            });
-        }
-        function closeModal(index) {
-            var modal = document.getElementById('myModal' + index);
-            modal.style.display = 'none';
-
-            // 移除键盘事件监听器
-            document.removeEventListener('keydown', function (event) {
-                if (event.key === 'Escape') {
-                    closeModal(index);
-                }
-            });
-        }
-        window.onclick = function (event) {
-            var modals = document.querySelectorAll('.modal');
-            modals.forEach(function (modal) {
-                if (event.target == modal) {
-                    modal.style.display = 'none';
-                }
-            });
-        }
-
         function openTab(evt, tabName) {
             var i, tabcontent, tablinks;
             tabcontent = document.getElementsByClassName('tabcontent');
@@ -1330,22 +1162,32 @@
         function showUpRateTable(tableId) {
             var gemTable = document.getElementById('cybTable');
             var starTable = document.getElementById('kcbTable');
-            // 获取两个按钮元素
+            var secTable = document.getElementById('secTable');
+
+            // 获取三个按钮元素
             var cybButton = document.getElementById('cybBtn');
             var kcbButton = document.getElementById('kcbBtn');
+            var secButton = document.getElementById('SecBtn');
+
+            // 隐藏所有表格
+            gemTable.style.display = 'none';
+            starTable.style.display = 'none';
+            secTable.style.display = 'none';
+
+            // 移除所有按钮的 active 类
+            cybButton.classList.remove('active');
+            kcbButton.classList.remove('active');
+            secButton.classList.remove('active');
 
             if (tableId === 'cyb') {
                 gemTable.style.display = 'table';
-                starTable.style.display = 'none';
-                // 给深圳创业板按钮添加 active 类，移除上海科创板按钮的 active 类
                 cybButton.classList.add('active');
-                kcbButton.classList.remove('active');
-            } else {
+            } else if (tableId === 'ckb') {
                 starTable.style.display = 'table';
-                gemTable.style.display = 'none';
-                // 给上海科创板按钮添加 active 类，移除深圳创业板按钮的 active 类
                 kcbButton.classList.add('active');
-                cybButton.classList.remove('active');
+            } else if (tableId === 'sec') {
+                secTable.style.display = 'table';
+                secButton.classList.add('active');
             }
         }
 
@@ -2081,109 +1923,6 @@
                     });
                 });
         }
-
-        // function updateMainMsg() {
-        //     fetch('/get_main_msg')
-        //       .then(response => {
-        //             if (!response.ok) {
-        //                 throw new Error(`HTTP error! status: ${response.status}`);
-        //             }
-        //             return response.json();
-        //         })
-        //       .then(data => {
-        //             // 更新 CancelableOrd 表
-        //             const cancelableOrdTable = document.getElementById('CancelableOrd');
-        //             const cancelableOrdThead = cancelableOrdTable.getElementsByTagName('thead')[0];
-        //             const cancelableOrdTbody = cancelableOrdTable.getElementsByTagName('tbody')[0];
-
-        //             cancelableOrdThead.innerHTML = '';
-        //             cancelableOrdTbody.innerHTML = '';
-
-        //             let max_length = 0;
-        //             const data_dict = data.data_dict;
-        //             for (const values of Object.values(data_dict)) {
-        //                 if (values.length > max_length) {
-        //                     max_length = values.length;
-        //                 }
-        //             }
-        //             const header_row = document.createElement('tr');
-        //             for (let i = 0; i < max_length; i++) {
-        //                 const th = document.createElement('th');
-        //                 th.textContent = `Value ${i + 1}`;
-        //                 header_row.appendChild(th);
-        //             }
-        //             cancelableOrdThead.appendChild(header_row);
-
-        //             for (const [key, values] of Object.entries(data_dict)) {
-        //                 const value_list = Array.from(values);
-        //                 for (let row_start = 0; row_start < value_list.length; row_start += 9) {
-        //                     const row = document.createElement('tr');
-        //                     if (row_start === 0) {
-        //                         const key_cell = document.createElement('td');
-        //                         key_cell.classList.add('key-bold');
-        //                         key_cell.textContent = key;
-        //                         row.appendChild(key_cell);
-        //                     } else {
-        //                         const empty_cell = document.createElement('td');
-        //                         row.appendChild(empty_cell);
-        //                     }
-        //                     for (let i = 0; i < 9; i++) {
-        //                         const index = row_start + i;
-        //                         const cell = document.createElement('td');
-        //                         if (index < value_list.length) {
-        //                             cell.textContent = value_list[index];
-        //                         }
-        //                         row.appendChild(cell);
-        //                     }
-        //                     cancelableOrdTbody.appendChild(row);
-        //                 }
-        //             }
-
-        //             // 更新 List50 表
-        //             const list50Table = document.getElementById('List50');
-        //             const list50Tbody = list50Table.getElementsByTagName('tbody')[0];
-        //             list50Tbody.innerHTML = '';
-
-        //             const list50 = data.list50;
-        //             const ord_set = new Set(data.ord_list);
-        //             for (let i = 0; i < list50.length; i += 10) {
-        //                 const row = document.createElement('tr');
-        //                 const batch = list50.slice(i, i + 10);
-        //                 for (const value of batch) {
-        //                     const cell = document.createElement('td');
-        //                     if (ord_set.has(value)) {
-        //                         cell.classList.add('highlight');
-        //                     }
-        //                     cell.textContent = value;
-        //                     row.appendChild(cell);
-        //                 }
-        //                 list50Tbody.appendChild(row);
-        //             }
-
-        //             // 更新模态框 ListQX
-        //             const modal = document.getElementById('myModal0');
-        //             const modalTbody = modal.querySelector('table tbody');
-        //             modalTbody.innerHTML = '';
-
-        //             const qx_list = data.qx_list;
-        //             for (let i = 0; i < qx_list.length; i += 20) {
-        //                 const row = document.createElement('tr');
-        //                 const batch = qx_list.slice(i, i + 20);
-        //                 for (const value of batch) {
-        //                     const cell = document.createElement('td');
-        //                     if (ord_set.has(value)) {
-        //                         cell.classList.add('highlight');
-        //                     }
-        //                     cell.textContent = value;
-        //                     row.appendChild(cell);
-        //                 }
-        //                 modalTbody.appendChild(row);
-        //             }
-        //         })
-        //       .catch(error => {
-        //             console.error('更新 MainMsg 数据时出错:', error);
-        //         });
-        // }
 
         function updateAllGroups() {
             updatePastHold();                   // 更新昨仓

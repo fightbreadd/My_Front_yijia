@@ -56,9 +56,14 @@ def GetSendList(table):
     data_list = []
     # 方向为买入
     for data in table.find({"side": 1}):
+        # 剔除测试订单
         if data['code'] in TestSymbolList:
             continue
+        # 剔除acc_no不正确的订单
         if len(data['account_no']) <= 0:
+            continue
+        # 剔除拒绝单
+        if data['order_state'] == 6:
             continue
         OrdTime = data['order_time'].strftime('%H%M%S')
         data_list.append({'code': data['code'], 'account_no': data['account_no'], 'order_time': int(OrdTime), 'vol': data['vol']})
