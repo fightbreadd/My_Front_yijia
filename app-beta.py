@@ -463,12 +463,13 @@ def SortByTime(item):
     return int(key.split('-')[1])
 
 
-def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dict):
+def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dict, REM_A5Dict: dict):
     Rank_List = []
 
-    UST_ACC = '1600001039'
-    REM_ACC = '02709900326501'
-    LC_ACC  = '10708888'
+    UST_ACC    = '1600001039'
+    REM_ACC    = '02709900326501'
+    LC_ACC     = '10708888'
+    REM_A5_ACC = '02709900326201'
     test_symbol = ['000001', '600000']
 
     # 遍历用户已报单list
@@ -501,13 +502,21 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             # 若重启,已存seq为最小seq,逻辑相同
             elif item['seq'] != 0 and (item['seq'] < LC_OrdDict[key][1] or LC_OrdDict[key][1] == 0):
                 LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+        elif item['account_no'] == REM_A5_ACC:
+            if key not in REM_A5Dict.keys():
+                REM_A5Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
+            # 若重启,已存seq为最小seq,逻辑相同
+            elif item['seq'] != 0 and (item['seq'] < REM_A5Dict[key][1] or REM_A5Dict[key][1] == 0):
+                REM_A5Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
 
     # print(len(UST_OrdDict), len(REM_OrdDict), len(LC_OrdDict))
-    _ust = set(UST_OrdDict.keys())
-    _rem = set(REM_OrdDict.keys())
-    _lc  = set(LC_OrdDict.keys())
+    _ust   = set(UST_OrdDict.keys())
+    _rem   = set(REM_OrdDict.keys())
+    _lc    = set(LC_OrdDict.keys())
+    _remA5 = set(REM_A5Dict.keys())
     # 合并key
-    all_keys = list(_ust | _rem | _lc)
+    all_keys = list(_ust | _rem | _lc | _remA5)
 
     for item in all_keys:
         if item in UST_OrdDict.keys():
@@ -523,6 +532,11 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
                 LC_Seq = LC_OrdDict[item][1]
             else:
                 LC_Seq = 0
+
+            if item in REM_A5Dict.keys():
+                REMA5_Seq = REM_A5Dict[item][1]
+            else:
+                REMA5_Seq = 0
         elif item in REM_OrdDict.keys():
             _key = item[0:6] + '-' + REM_OrdDict[item][0]
             UST_Seq = 0
@@ -532,23 +546,37 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
                 LC_Seq = LC_OrdDict[item][1]
             else:
                 LC_Seq = 0
+
+            if item in REM_A5Dict.keys():
+                REMA5_Seq = REM_A5Dict[item][1]
+            else:
+                REMA5_Seq = 0
+        elif item in LC_OrdDict.keys():
+            _key = item[0:6] + '-' + REM_OrdDict[item][0]
+            UST_Seq = 0
+            REM_Seq = 0
+
+            if item in REM_A5Dict.keys():
+                REMA5_Seq = REM_A5Dict[item][1]
+            else:
+                REMA5_Seq = 0
         else:
             UST_Seq = 0
             REM_Seq = 0
             LC_Seq  = 0
 
         # 如果仅一家报单
-        count_zeros = (UST_Seq == 0) + (REM_Seq == 0) + (LC_Seq == 0)
-        if count_zeros >= 2:
+        count_zeros = (UST_Seq == 0) + (REM_Seq == 0) + (LC_Seq == 0) + (REMA5_Seq == 0)
+        if count_zeros >= 3:
             continue
 
         # 构造value
-        _value = {'ust': UST_Seq, 'rem': REM_Seq, "lc": LC_Seq}
+        _value = {'ust': UST_Seq, 'rem': REM_Seq, "lc": LC_Seq, 'remA5': REMA5_Seq}
         Rank_List.append({_key : _value})
 
     Rank_List.sort(key=SortByTime)
             
-    return Rank_List, UST_OrdDict, REM_OrdDict, LC_OrdDict
+    return Rank_List, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_A5Dict
 
 
 # 获取ust可撤单数据-47
@@ -1133,6 +1161,7 @@ def update_rank():
     UST_OrdDict = {}
     REM_OrdDict = {}
     LC_OrdDict  = {}
+    REM_A5Dict  = {}
     # 2期用户报单数据
     UsrOrdList_2 = []
     
@@ -1145,13 +1174,14 @@ def update_rank():
         # 更新2期用户报单
         UsrOrdList_2 = GetUsrSendOrd()
         # 更新排名函数,并缓存各用户报单
-        Rank, UST_OrdDict, REM_OrdDict, LC_OrdDict = GetRank(UsrOrdList_2, UST_OrdDict, REM_OrdDict, LC_OrdDict)
+        Rank, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_A5Dict = GetRank(UsrOrdList_2, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_A5Dict)
 
         # 判断是否刷新缓存
         if now > _Refresh:
             UST_OrdDict = {}
             REM_OrdDict = {}
             LC_OrdDict  = {}
+            REM_A5Dict  = {}
         
         time.sleep(Rank_Inerval)
         now = datetime.now()                                # 刷新时间
