@@ -12,13 +12,25 @@ import pandas as pd
     定义全局变量
 '''
 Hold_Interval             = 20                                    # 盘中今仓的更新间隔
-UsrOrd_Interval           = 3                                     # 盘中用户策略启动查询间隔
+UsrOrd_Interval           = 3                                     # 盘中用户策略启动/用户报撤单查询间隔
 Ord_Interval_Ahead        = 5                                     # 盘前获取用户可撤单的间隔
 Ord_Interval_Ing          = 1.5                                   # 盘中获取用户可撤单的间隔
 JH_Buy2_Interval          = 3                                     # 集合买二量期间更新频率
 LastPr_Interval           = 5                                     # 查询当前价格的间隔
 Rank_Inerval              = 30                                    # 更新各系统报单排名数据
 NotTrade_Interval         = 60                                    # 不在交易时间的更新间隔(单位s)
+
+
+# 订单状态字典
+STATE_DICT = {
+    0: "UNKNOWN",
+    1: "已报",
+    2: "部分成交",
+    3: "全部成交",
+    4: "部成部撤",
+    5: "已撤",
+    6: "拒绝",
+}
 
 
 def MongoLogin(config: str, sec: str):
@@ -68,7 +80,8 @@ def GetSymbolDict(client, basename: str, tablename: str):
 
     SymbolDict = {}
     for data in table.find():
-        SymbolDict[data['symbol']] = [data['name'], data['max_close_20']]
+        SymbolDict[data['symbol']] = {'name': data['name'], 
+                                      'close_20': data['max_close_20'] }
 
     return SymbolDict
 
@@ -77,20 +90,21 @@ def GetNameDict(client, basename: str, tablename: str):
     db = client.get_database(basename)
     table = db.get_collection(tablename)
 
+    Acc_Dict = {}
     NameDict = {}
     for data in table.find():
-        NameDict[data["acc_no"]] = data["name"]
+        NameDict[data['acc_no']] = {'acc_id': data['acc_id'], 'name': data['name']}
+        Acc_Dict[data['acc_id']] = data['name']
 
     if "1600001039" not in NameDict.keys():
-        NameDict["1600001039"] = "UST"
+        NameDict["1600001039"] = {'acc_id': 96, 'name': 'UST'}
+        Acc_Dict[96] = 'UST'
     
     if "10708888" not in NameDict.keys():
-        NameDict["10708888"] = "LC"
+        NameDict["10708888"] = {'acc_id': 98, 'name': 'LC'}
+        Acc_Dict[98] = 'LC'
 
-    if "02709900326501" not in NameDict.keys():
-        NameDict["02709900326501"] = "REM"
-
-    return NameDict
+    return Acc_Dict, NameDict
 
 
 # 获取rem昨仓(120-CustomList)
@@ -102,7 +116,7 @@ def GetPastHoldRem(client, basename: str, tablename: str, SymbolDict: dict):
     for data in table.find():
         for items in data['hold_list']:
             if items[0] in SymbolDict.keys():
-                CodeName = SymbolDict[items[0]][0]
+                CodeName = SymbolDict[items[0]]['name']
             else:
                 CodeName = items[0]
             hold_list.append({'user': data['name'], 'code':items[0], 'codename': CodeName, 'vol': items[1]})
@@ -127,7 +141,7 @@ def GetPastHoldUst(client, basename: str, tablename: str, SymbolDict: dict):
     for data in table.find(qurey):
         # 匹配代码名称
         if data['code'] in SymbolDict.keys():
-            CodeName = SymbolDict[data['code']][0]
+            CodeName = SymbolDict[data['code']]['name']
         else:
             CodeName = data['code']
         # 匹配用户名称
@@ -158,14 +172,17 @@ def GetHold_Today(client, basename: str, tablename: str, NameDict: dict, SymbolD
         }
     }
     for data in table.find(query):
-        acc_no = data['account_no'][:-2]
+        if len(data['account_no']) >= 14:
+            acc_no = data['account_no'][:-2]
+        else:
+            acc_no = data['account_no']
         if acc_no in NameDict.keys():
-            Name = NameDict[acc_no]
+            Name = NameDict[acc_no]['name']
         else:
             Name = acc_no
         # 匹配代码名称
         if data['code'] in SymbolDict.keys():
-            CodeName = SymbolDict[data['code']][0]
+            CodeName = SymbolDict[data['code']]['name']
         else:
             CodeName = data['code']
         
@@ -189,7 +206,7 @@ def Get_UsrBuyStrCode(client, basename: str, tablename: str, SymbolDict: dict):
         Time   = data['time'].split(' ')[1]
         Symbol = data['code']
         if Symbol in SymbolDict.keys():
-            SymbolName = SymbolDict[Symbol][0]
+            SymbolName = SymbolDict[Symbol]['name']
         else:
             SymbolName = Symbol
         data_list.append({"user": Usr, "time": Time, "symbol": Symbol, "codename": SymbolName})
@@ -197,6 +214,34 @@ def Get_UsrBuyStrCode(client, basename: str, tablename: str, SymbolDict: dict):
     data_list = sorted(data_list, key=lambda x: x['time'])
     
     return data_list
+
+
+# 获取用户报单dict
+def Get_UsrOrdMsg(client, basename: str, tablename: str, NameDict: dict, SymbolDict: dict):
+    db = client.get_database(basename)
+    table = db.get_collection(tablename) 
+
+    data_dict = {}
+    test_list = ['000001', '600000']
+    for data in table.find({"side": 1}):
+        if data['code'] in test_list:
+            continue
+        key = str(data['account_id']) + '_' + str(data['order_id'])
+        if len(data['account_no']) >= 14:
+            acc_no = data['account_no'][:-2]
+        else:
+            acc_no = data['account_no']
+        if acc_no in NameDict.keys():
+            Usr = NameDict[acc_no]['name']
+        else:
+            Usr = acc_no
+        if data['code'] in SymbolDict.keys():
+            Name = SymbolDict[data['code']]['name']
+        else:
+            Name = data['code']
+        data_dict[key] = {"code": data['code'], 'Name': Name, 'usr': Usr, 'local_id': data['order_id'], 'state': STATE_DICT[data['order_state']]}
+
+    return data_dict
 
 
 def GetUpRateRank(data_dict: dict, SymbolDict: dict):
@@ -236,7 +281,7 @@ def GetUpRateRank(data_dict: dict, SymbolDict: dict):
 
     for index, item in enumerate(final_list):
         if item['code'] in SymbolDict.keys():
-            Name = SymbolDict[item['code']][0]
+            Name = SymbolDict[item['code']]['name']
         else:
             Name = item['code']
         item['rank']         = index + 1
@@ -288,11 +333,11 @@ def Get_TickLevel(client, basename, tablename, SymbolDict: dict, cyb_PrDict: dic
     for data in table.find():
         # 构建 超过20日收高list
         if data['code'] in SymbolDict.keys() and data['last_pr'] > SymbolDict[data['code']][1] - MIN_Price:
-            Name = SymbolDict[data['code']][0]
+            Name = SymbolDict[data['code']]['name']
             # 剔除ST股票
             if "ST" in Name:
                 continue
-            Close20 = SymbolDict[data['code']][1]
+            Close20 = SymbolDict[data['code']]['close_20']
             close20_list.append({"code": data['code'], "codename": Name, "close20": Close20, "Lastpr": data['last_pr']})
 
         # 构建涨停次数dict
@@ -308,7 +353,7 @@ def Get_TickLevel(client, basename, tablename, SymbolDict: dict, cyb_PrDict: dic
             # 首次涨停
             if data['last_pr'] > data['uplimit_pr'] - MIN_Price:
                 if data['code'] in SymbolDict.keys():
-                    Name = SymbolDict[data['code']][0]
+                    Name = SymbolDict[data['code']]['name']
                 else:
                     Name = data['code']
                 UpTimeDict[data['code']] = {'code': data['code'], 'codename': Name, 'time': int(data['datatime'].strftime("%H%M%S")), 
@@ -347,7 +392,7 @@ def Get_JHBuy2Up(client, basename: str, tablename: str, SymbolDict: dict, _Cache
     for data in table.find():
         if is_decrease(data['b1vol_arr']):
             if data['code'] in SymbolDict.keys():
-                Name = SymbolDict[data['code']][0]
+                Name = SymbolDict[data['code']]['name']
             else:
                 Name = data['code']
             value = {'code': data['code'], 'codename': Name, 'time': int(data['data_time'].strftime("%H%M%S")),
@@ -375,7 +420,7 @@ def GetUsrOrdDict(ord_list: list, NameDict: dict):
         if item["code"] in Test_CodeList:
             continue
         if item["account_no"] in NameDict.keys():
-            Name = NameDict[item["account_no"]]
+            Name = NameDict[item["account_no"]]['name']
         else:
             Name = item["account_no"]
         key = item["code"]
@@ -424,11 +469,13 @@ def GetUsrSendOrdList(client, basename: str, tablename: str):
     return data_list
 
 
-def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict):
+def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, SymbolDict: dict):
+    # 该表已筛选出买入订单,并剔除测试单
     db = client.get_database(basename)
     table = db.get_collection(tablename) 
 
-    data_dict = {}
+    ordmsg_dict = {}
+    data_dict   = {}
     for data in table.find():
         if len(data['account_no']) <= 0: 
             continue
@@ -437,25 +484,37 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict):
         else:
             acc_no = data['account_no']
         if acc_no in NameDict.keys():
-            Name = NameDict[acc_no]
+            Usr = NameDict[acc_no]['name']
+            acc_id = NameDict[acc_no]['acc_id']
         else:
-            Name = acc_no
+            Usr = acc_no
+            acc_id = 0
+        if data['code'] in SymbolDict.keys():
+            Name = SymbolDict[data['code']]['name']
+        else:
+            Name = data['code']
+            
+        Key = str(acc_id) + '_' + str(data['local_id'])
+        # 构造字典
+        ordmsg_dict[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 
+                            'local_id': data['local_id'], 'state': STATE_DICT[data['state']]}
 
+        # 构造报单字典
         if data['code'] not in data_dict.keys():
             # vol 转换为手
-            data_dict[data['code']] = {Name: [int(data['vol'] / 100)]}
+            data_dict[data['code']] = {Usr: [int(data['vol'] / 100)]}
         else:
-            if Name not in data_dict[data['code']].keys():
-                data_dict[data['code']][Name] = [int(data['vol'] / 100)]
+            if Usr not in data_dict[data['code']].keys():
+                data_dict[data['code']][Usr] = [int(data['vol'] / 100)]
             else:
-                data_dict[data['code']][Name].append(int(data['vol'] / 100))
+                data_dict[data['code']][Usr].append(int(data['vol'] / 100))
 
     for key, value in data_dict.items():
         for _key, _value in value.items():
             _value = list(set(_value))
             data_dict[key][_key] = _value
 
-    return data_dict
+    return ordmsg_dict, data_dict
 
 
 def SortByTime(item):
@@ -564,6 +623,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             UST_Seq = 0
             REM_Seq = 0
             LC_Seq  = 0
+            REMA5_Seq = 0
 
         # 如果仅一家报单
         count_zeros = (UST_Seq == 0) + (REM_Seq == 0) + (LC_Seq == 0) + (REMA5_Seq == 0)
@@ -584,7 +644,7 @@ def GetSendOrdUst(client, basename: str, tablename: str):
     db = client.get_database(basename)
     table = db.get_collection(tablename)
     
-    NameDict = {
+    namedict = {
         6: 'UST',
         7: 'SJ',
         8: 'LC',
@@ -601,10 +661,10 @@ def GetSendOrdUst(client, basename: str, tablename: str):
         if data['code'] in test_list:
             continue
         # 获取name
-        if data['account_id'] not in NameDict.keys():
+        if data['account_id'] not in namedict.keys():
             Name = data['account_id']
         else:
-            Name = NameDict[data['account_id']]
+            Name = namedict[data['account_id']]
         # 获取报单数量set
         OrdSet = set(data['order_list'])
         if data['code'] not in send_dic.keys():
@@ -631,7 +691,7 @@ def GetSendOrdREM(client, basename: str, tablename: str, NameDict: dict):
             continue
         acc_no = data['account_no'][:-2]
         if acc_no in NameDict.keys():
-            Name = NameDict[acc_no]
+            Name = NameDict[acc_no]['name']
         else:
             Name = acc_no
         key = Name + data['code']
@@ -725,6 +785,68 @@ def GetUsrBuyStr():
     Buy_StrCode = Get_UsrBuyStrCode(client_120, basename, tablename, SymbolDict)
 
     return Buy_StrCode
+
+
+def GetUsrOrdMsg():
+    # 获取用户报撤单数据
+    basename  = "UST_Cloud"
+    tablename = "userorder"
+    OrdDict = Get_UsrOrdMsg(client_47, basename, tablename, NameDict, SymbolDict)
+
+    return OrdDict
+
+
+def format_nanoseconds(nanoseconds):
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    ns = nanoseconds % 1000000000
+    formatted_time = dt.strftime('%H:%M:%S')
+    _time = formatted_time + '.' + str(ns).zfill(9)
+    return _time
+
+
+def GetUpGradeMsg(OrdDict: dict):
+    MsgDict = {}
+    # 获取用户报撤单明细数据
+    list_data = client_r.lrange('StgLog', 0, -1)
+    # 逐条解析JSON格式的数据
+    parsed_data = [json.loads(item) for item in list_data]
+    
+    # 输出解析后的数据查看结果
+    for data in parsed_data:
+        # 策略大类-买入
+        if data['stg_cat'] == 1:
+            key = str(data['account_id']) + '_' + str(data['exec_id'])
+            if key in OrdDict.keys():
+                MsgDict[key] = OrdDict[key]
+                MsgDict[key]["stg_name"] = data['stg_name']
+                if data['stg_name'] == 'B1AMT':
+                    # 2期自动买入
+                    MsgDict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['min_vol'])
+                elif data['stg_name'] == 'MinTotalAskVol':
+                    # 3期总卖量压单买入
+                    MsgDict[key]['send_msg'] = "{},seq={},askvol={}<{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['totalaskvol'], data['msg']['cond_vol'])
+                elif data['stg_name'] == 'Manual':
+                    # 3期手动买入
+                    MsgDict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
+                elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
+                    # 3期定时定量/定时定比例买入
+                    MsgDict[key]['send_msg'] = "sxpr={},pr={},sendvol={},sendedvol={},targetvol={}".format(
+                            data['msg']['sxpr'],data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
+                else:
+                    # 3期其他买入
+                    MsgDict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['cond_vol'])
+                MsgDict[key]['clx_stg'] = "NULL"
+
+        # 策略大类-撤单
+        elif data['stg_cat'] == 3:
+            key = str(data['account_id']) + '_' + str(data['exec_id'])
+            if key in MsgDict.keys():
+                MsgDict[key]['clx_stg'] = data['stg_name']
+
+    msg_list = list(MsgDict.values())
+
+    return msg_list
     
 
 def GetTickLevel(CYB_Dict, KCB_Dict, UpTimeDict):
@@ -770,9 +892,9 @@ def GetAllSendOrd():
     # 获取全部用户报单数据(已筛选买入单)
     basename  = 'REM_Cloud'
     tablename = 'totalSendOrd'
-    SendOrdDict = GetAllSendOrdDict(client_120, basename, tablename, NameDict)
+    OrdMsgDict, SendOrdDict = GetAllSendOrdDict(client_120, basename, tablename, NameDict, SymbolDict)
 
-    return SendOrdDict
+    return OrdMsgDict, SendOrdDict
 
 
 # 获取当前可撤单
@@ -835,7 +957,7 @@ app = Flask(__name__)
                              "symbol"    : Symbol       -> str, 
                              "codename"  : SymbolName   -> str}
                             ]
-    主要信息数据     -> dict {code: {"name":      CodeName      -> str,
+    用户订单数据     -> dict {code: {"name":      CodeName      -> str,
                                    "qx_list":    ListQx        -> list[2000],
                                    "list50":     List50        -> list[50],
                                    "data_dict":  {user: list}  -> dict,
@@ -896,10 +1018,11 @@ app = Flask(__name__)
 
 '''
 NameDict          = {}
+AccNameDict       = {}
 Past_Hold         = []
 Current_Hold      = []
 User_StrOrd       = []
-MainMsg           = {}
+OrdMsg            = []
 Upper20Close      = []
 JHBuy2up          = {}
 UplimitSnapShot   = {}
@@ -912,9 +1035,20 @@ FilterUptimeDict  = {}
     程序启动后
     设置登陆参数配置
     加载当天股票列表/匹配历史数据
+    加载用户名称字典
     SymbolDict   -> {
-                    code: [Name, Last20High]        -> list
-                    }                               -> dict
+                    code: {
+                            "name"     :  Name, 
+                            "close_20" :  Last20High
+                            }                           -> dict
+                    }                                   -> dict
+
+    NameDict     ->{
+                    acc_no:{
+                            "acc_id"   :  id
+                            "name:     :  Name
+                            }                           -> dict
+                    }                                   -> dict
 '''
 
 # 连接到 120-MongoDB
@@ -936,12 +1070,13 @@ tablename  = "StockFactor"
 SymbolDict = GetSymbolDict(client_47, basename, tablename)
 basename   = "REM_Cloud"
 tablename  = "CustomList"
-NameDict   = GetNameDict(client_120, basename, tablename)
+AccNameDict, NameDict   = GetNameDict(client_120, basename, tablename)
 
 # 更新股票列表/20日收高以及用户name
 def update_basedata():
     global SymbolDict
     global NameDict
+    global AccNameDict
     now = datetime.now()
     while True:
         basename   = "Stock_Info"
@@ -949,7 +1084,7 @@ def update_basedata():
         SymbolDict = GetSymbolDict(client_47, basename, tablename)
         basename   = "REM_Cloud"
         tablename  = "CustomList"
-        NameDict   = GetNameDict(client_120, basename, tablename)
+        AccNameDict, NameDict = GetNameDict(client_120, basename, tablename)
 
         _start = datetime(now.year, now.month, now.day, 9,  10)         # 设置交易时间
         _end   = datetime(now.year, now.month, now.day, 15, 35)
@@ -1189,14 +1324,21 @@ def update_rank():
 
 def update_snapshot():
     global UplimitSnapShot
-    UsrOrdDict = {}
+    global OrdMsg
+
+   
     UplimitSnapShot = {
         # "key1": [[1, 2, 3, 4, 5, 6, 7], {"user1": [1, 2], "user2": [3, 6]}]
     }
+    OrdMsg = []
+    UsrOrdDict  = {}
+    MongoOrdMsg = {}
 
     while True:
-        # 更新所有用户报单
-        UsrOrdDict = GetAllSendOrd()
+        # 更新所有用户报单mongo数据
+        MongoOrdMsg, UsrOrdDict = GetAllSendOrd()
+        # 更新订单详细数据/更新用户始发参数
+        OrdMsg = GetUpGradeMsg(MongoOrdMsg)
 
         # 更新涨停股票切片
         UplimitSnapShot = GetSnapShot(UsrOrdDict)
@@ -1225,8 +1367,8 @@ threads = [
     threading.Thread(target=update_hold),
     # 线程3 统计用户启动策略线程
     threading.Thread(target=update_UsrOrd),
-    # 线程4 统计主要信息线程(可撤订单列表\全息\50档)
-    # threading.Thread(target=Update_MainMsg),
+    # 线程4 统计订单信息线程
+    # threading.Thread(target=Update_OrdMsg),
     # 线程5 更新高于20日收/涨幅排名/涨停次数
     threading.Thread(target=update_upper20close),
     # 线程6 更新集合买二量
@@ -1250,6 +1392,7 @@ for thread in threads:
 @app.route('/')
 def index():
     return render_template('index_beta.html', 
+                           ord_msg      = OrdMsg,
                            past_hold    = Past_Hold,
                            hold         = Current_Hold,
                            userord      = User_StrOrd,
@@ -1280,11 +1423,10 @@ def get_current_hold():
 def get_usr_str_ord():
     return jsonify(User_StrOrd)
 
-# 路由4 统计主要信息线程(可撤订单列表\全息\50档)
-@app.route('/get_main_msg')
-def get_main_msg():
-    print("路由返回数据 mainmsg={}".format(len(MainMsg)))
-    return jsonify(MainMsg)
+# 路由4 统计用户报撤单信息
+@app.route('/get_ord_msg')
+def get_ord_msg():
+    return jsonify(OrdMsg)
 
 # 路由5 统计当前价格高于20日收
 @app.route('/get_last_20_high')

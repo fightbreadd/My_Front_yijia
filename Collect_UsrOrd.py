@@ -9,24 +9,27 @@ import json
 scan_num = 100
 
 NameDict = {
-    1:  "__",
-    2:  "李丽娜",
-    3:  "苏劲",
-    4:  "杨黎",
-    5:  "胡文忠",
-    6:  "贺俊",
-    8:  "孟璐",
-    7:  "王媛媛",
-    9:  "杨涛",
-    11: "张春",
-    12: "魏莱",
-    13: "黄云松",
-    14: "昊阳2号",
-    15: "昊阳1号",
-    16: "杨寿聪",
-    17: "昊阳3号_苏州",
-    18: "昊阳3号_上海",
-    19: "昊阳6号",
+    # 1:    "__",
+    # 2:    "李丽娜",
+    # 3:    "苏劲",
+    # 4:    "杨黎",
+    # 5:    "胡文忠",
+    # 6:    "贺俊",
+    # 8:    "孟璐",
+    # 7:    "王媛媛",
+    # 9:    "杨涛",
+    # 10:   "魏力",
+    # 11:   "张春",
+    # 12:   "魏莱",
+    # 13:   "黄云松",
+    # 14:   "昊阳2号",
+    # 15:   "昊阳1号",
+    # 16:   "杨寿聪",
+    # 17:   "昊阳3号_苏州",
+    # 18:   "昊阳3号_上海",
+    # 19:   "昊阳6号",
+    # 96:   "UST"
+    # 98:   "LC"
 }
 
 def PrintLog(context: str, flush=False):
@@ -80,7 +83,21 @@ def RedisLogin(config: str, sec: str):
     return client
 
 
-def QueryStream(client, key: str, stream_id: int):
+def GetNameDict(client):
+    basename  = "REM_Cloud"
+    tablename = "CustomList"
+
+    data_dict = {}
+    db = client.get_database(basename)
+    table = db.get_collection(tablename)
+
+    for data in table.find():
+        data_dict[data['acc_id']] = data['name']
+
+    return data_dict
+
+
+def QueryStream(client, key: str, stream_id: int, NameDict: dict):
         '''
         查询Stream数据
         '''
@@ -117,9 +134,9 @@ def QueryStream(client, key: str, stream_id: int):
 
 
 # 查询客户最新调用策略
-def QueryUsrStr(client, stream_id):
+def QueryUsrStr(client, stream_id, NameDict: dict):
     stream_name = 'notification'
-    cur_stream_id, list_data = QueryStream(client, stream_name, stream_id)
+    cur_stream_id, list_data = QueryStream(client, stream_name, stream_id, NameDict)
     stream_id = cur_stream_id
 
     return stream_id, list_data
@@ -169,6 +186,9 @@ def main():
     mongod_sec = 'mongo'
     client_m = MongoLogin(_config, mongod_sec)
 
+    # 获取namedict
+    NameDict = GetNameDict(client_m)
+
     basename  = 'REM_Test'
     tablename = 'Usr_Str_Code'
 
@@ -183,9 +203,9 @@ def main():
 
     while now < _end:
         try:
-            stream_id_120, list_data_120 = QueryUsrStr(client_r, stream_id_120)
-            stream_id_8,   list_data_8   = QueryUsrStr(client_r_8, stream_id_8)
-            stream_id_bj,  list_data_bj  = QueryUsrStr(client_r_bj, stream_id_bj)
+            stream_id_120, list_data_120 = QueryUsrStr(client_r, stream_id_120, NameDict)
+            stream_id_8,   list_data_8   = QueryUsrStr(client_r_8, stream_id_8, NameDict)
+            stream_id_bj,  list_data_bj  = QueryUsrStr(client_r_bj, stream_id_bj, NameDict)
             list_data = list_data_120 + list_data_8 + list_data_bj
             if len(list_data) > 0:
                 # 向mongoDB中插入数据
@@ -200,13 +220,12 @@ def main():
 
         now = datetime.now()
         if now < _close and now > _start:
-            # 盘中的时间,1s更新一次
+            # 盘中的时间,3s更新一次
             time.sleep(3)
         else:
             # 超过收盘时间,30min更新一次
             time.sleep(30 * 60)
-        
-
+    
     # 程序结束后清除当天报单
     Clear_UsrOrd(client_m, basename, tablename)
 

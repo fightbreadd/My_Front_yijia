@@ -62,11 +62,9 @@ def GetSendList(table):
         # 剔除acc_no不正确的订单
         if len(data['account_no']) <= 0:
             continue
-        # 剔除拒绝单
-        if data['order_state'] == 6:
-            continue
         OrdTime = data['order_time'].strftime('%H%M%S')
-        data_list.append({'code': data['code'], 'account_no': data['account_no'], 'order_time': int(OrdTime), 'vol': data['vol']})
+        data_list.append({'code': data['code'], 'account_no': data['account_no'], 'state': data['order_state'],
+                          'order_time': int(OrdTime), 'local_id': data['order_id'], 'vol': data['vol']})
 
     return data_list
 
