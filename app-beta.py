@@ -859,7 +859,8 @@ def Get_UpGrade_Msg_3(OrdDict: dict):
             RedisMsg_Dict[key] = {'stg_name': data['stg_name']}
             if data['stg_name'] == 'MinTotalAskVol':
                 # 3期总卖量压单买入
-                RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['totalaskvol'], data['msg']['cond_vol'])
+                RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'],
+                                                                                 data['msg']['totalaskvol'] - data['msg']['b1vol'], data['msg']['cond_vol'])
             elif data['stg_name'] == 'Manual':
                 # 3期手动买入
                 RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
