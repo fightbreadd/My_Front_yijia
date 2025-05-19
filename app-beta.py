@@ -332,7 +332,7 @@ def Get_TickLevel(client, basename, tablename, SymbolDict: dict, cyb_PrDict: dic
 
     for data in table.find():
         # 构建 超过20日收高list
-        if data['code'] in SymbolDict.keys() and data['last_pr'] > SymbolDict[data['code']][1] - MIN_Price:
+        if data['code'] in SymbolDict.keys() and data['last_pr'] > SymbolDict[data['code']]['close_20'] - MIN_Price:
             Name = SymbolDict[data['code']]['name']
             # 剔除ST股票
             if "ST" in Name:
@@ -474,32 +474,45 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, Sym
     db = client.get_database(basename)
     table = db.get_collection(tablename) 
 
-    ordmsg_dict = {}
+    ord_dict_2  = {}
+    ord_dict_3  = {}
     data_dict   = {}
     for data in table.find():
         if len(data['account_no']) <= 0: 
             continue
+        # 获取acc_no
         if len(data['account_no']) >= 14:
             acc_no = data['account_no'][:-2]
         else:
             acc_no = data['account_no']
+        # 获取用户名称+acc_id
         if acc_no in NameDict.keys():
             Usr = NameDict[acc_no]['name']
             acc_id = NameDict[acc_no]['acc_id']
         else:
             Usr = acc_no
             acc_id = 0
+        # 获取股票名称
         if data['code'] in SymbolDict.keys():
             Name = SymbolDict[data['code']]['name']
         else:
             Name = data['code']
-            
+        
+        # 构造key值
         Key = str(acc_id) + '_' + str(data['local_id'])
-        # 构造字典
-        ordmsg_dict[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 
-                            'local_id': data['local_id'], 'state': STATE_DICT[data['state']]}
+        # 区分2/3期订单
+        if data['local_id'] == data['exec_id']:
+            # 构造2期订单mongo信息字典(用于展示订单数据)
+            ord_dict_2[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 
+                                'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
+                            }
+        else:
+            # 构造3期订单mongo信息字典(用于展示订单数据)
+            ord_dict_3[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'],  
+                                'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
+                            }
 
-        # 构造报单字典
+        # 构造报单字典(用于展示全息图例)
         if data['code'] not in data_dict.keys():
             # vol 转换为手
             data_dict[data['code']] = {Usr: [int(data['vol'] / 100)]}
@@ -514,7 +527,7 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, Sym
             _value = list(set(_value))
             data_dict[key][_key] = _value
 
-    return ordmsg_dict, data_dict
+    return ord_dict_2, ord_dict_3, data_dict
 
 
 def SortByTime(item):
@@ -805,46 +818,73 @@ def format_nanoseconds(nanoseconds):
     return _time
 
 
-def GetUpGradeMsg(OrdDict: dict):
-    MsgDict = {}
-    # 获取用户报撤单明细数据
-    list_data = client_r.lrange('StgLog', 0, -1)
+def Get_UpGrade_Msg_2(OrdDict: dict):
+    # 获取2期订单报撤明细
+    msg_dict = {}
+    list_data = client_r_47.lrange('StgLog', 0, -1)
     # 逐条解析JSON格式的数据
     parsed_data = [json.loads(item) for item in list_data]
-    
     # 输出解析后的数据查看结果
     for data in parsed_data:
+        key = str(data['account_id']) + '_' + str(data['exec_id'])
         # 策略大类-买入
         if data['stg_cat'] == 1:
-            key = str(data['account_id']) + '_' + str(data['exec_id'])
             if key in OrdDict.keys():
-                MsgDict[key] = OrdDict[key]
-                MsgDict[key]["stg_name"] = data['stg_name']
-                if data['stg_name'] == 'B1AMT':
-                    # 2期自动买入
-                    MsgDict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['min_vol'])
-                elif data['stg_name'] == 'MinTotalAskVol':
-                    # 3期总卖量压单买入
-                    MsgDict[key]['send_msg'] = "{},seq={},askvol={}<{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['totalaskvol'], data['msg']['cond_vol'])
-                elif data['stg_name'] == 'Manual':
-                    # 3期手动买入
-                    MsgDict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
-                elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
-                    # 3期定时定量/定时定比例买入
-                    MsgDict[key]['send_msg'] = "sxpr={},pr={},sendvol={},sendedvol={},targetvol={}".format(
-                            data['msg']['sxpr'],data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
-                else:
-                    # 3期其他买入
-                    MsgDict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['cond_vol'])
-                MsgDict[key]['clx_stg'] = "NULL"
+                msg_dict[key] = OrdDict[key]
+                msg_dict[key]['stg_name'] = data['stg_name']
+                msg_dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['min_vol'])
+        # 策略大类-撤单(撤单msg晚于报单msg)
+        elif data['stg_cat'] == 3:
+            if key in msg_dict.keys():
+                msg_dict[key]['clx_stg'] = data['stg_name']
 
+    msg_list = list(msg_dict.values())
+
+    return msg_list
+
+
+def Get_UpGrade_Msg_3(OrdDict: dict):
+    # 获取3期订单报撤明细
+    msg_dict = {}
+    list_data = client_r_120.lrange('StgLog', 0, -1)
+    # 逐条解析JSON格式的数据
+    parsed_data = [json.loads(item) for item in list_data]
+    # 获取报单信息msg
+    RedisMsg_Dict = {}
+    # 输出解析后的数据查看结果
+    for data in parsed_data:
+        key = str(data['account_id']) + '_' + str(data['exec_id'])
+        # 策略大类-买入
+        if data['stg_cat'] == 1:
+            RedisMsg_Dict[key] = {'stg_name': data['stg_name']}
+            if data['stg_name'] == 'MinTotalAskVol':
+                # 3期总卖量压单买入
+                RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['totalaskvol'], data['msg']['cond_vol'])
+            elif data['stg_name'] == 'Manual':
+                # 3期手动买入
+                RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
+            elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
+                # 3期定时定量/定时定比例买入
+                RedisMsg_Dict[key]['send_msg'] = "sxpr={},pr={},sendvol={},sendedvol={},targetvol={}".format(
+                        data['msg']['sxpr'],data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
+            else:
+                # 3期其他买入
+                RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['cond_vol'])
+            RedisMsg_Dict[key]['clx_stg'] = 'NULL'
         # 策略大类-撤单
         elif data['stg_cat'] == 3:
-            key = str(data['account_id']) + '_' + str(data['exec_id'])
-            if key in MsgDict.keys():
-                MsgDict[key]['clx_stg'] = data['stg_name']
+            if key in RedisMsg_Dict.keys():
+                RedisMsg_Dict[key]['clx_stg'] = data['stg_name']
 
-    msg_list = list(MsgDict.values())
+    # 根据redismsg构造msg_dict(1个key可能对应多个订单,匹配ident_id)
+    for key, value in OrdDict.items():
+        if value['Ident_id'] in RedisMsg_Dict.keys():
+            msg_dict[key] = value
+            msg_dict[key]['stg_name'] = RedisMsg_Dict[value['Ident_id']]['stg_name']
+            msg_dict[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
+            msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
+
+    msg_list = list(msg_dict.values())
 
     return msg_list
     
@@ -892,10 +932,19 @@ def GetAllSendOrd():
     # 获取全部用户报单数据(已筛选买入单)
     basename  = 'REM_Cloud'
     tablename = 'totalSendOrd'
-    OrdMsgDict, SendOrdDict = GetAllSendOrdDict(client_120, basename, tablename, NameDict, SymbolDict)
+    OrdDict_2, OrdDict_3, SendOrdDict = GetAllSendOrdDict(client_120, basename, tablename, NameDict, SymbolDict)
 
-    return OrdMsgDict, SendOrdDict
+    return OrdDict_2, OrdDict_3, SendOrdDict
 
+
+def GetUpGradeMsg(OrdDict_2: dict, OrdDict_3: dict):
+    # 获取47redis报单信息(2期)
+    UpGradeMsg_47  = Get_UpGrade_Msg_2(OrdDict_2)
+    # 获取120redis报单信息(3期)
+    UpGradeMsg_120 = Get_UpGrade_Msg_3(OrdDict_3)
+
+    TotalMsg = UpGradeMsg_47 + UpGradeMsg_120
+    return TotalMsg
 
 # 获取当前可撤单
 def GetUsrOrd():
@@ -930,10 +979,10 @@ def GetRedisMsg(CodeSet: set):
     # 深圳行情
     stream_name = "SZticksnap"
     KeyName = 'vol_list'
-    List50dic = Get_Redis_Hq(client_r, CodeSet, stream_name, KeyName)
+    List50dic = Get_Redis_Hq(client_r_47, CodeSet, stream_name, KeyName)
     stream_name = "SZtickstream"
     KeyName = 'vol_list'
-    ListQxdic = Get_Redis_Hq(client_r, CodeSet, stream_name, KeyName)
+    ListQxdic = Get_Redis_Hq(client_r_47, CodeSet, stream_name, KeyName)
 
     return List50dic, ListQxdic
 
@@ -1060,9 +1109,13 @@ client_120 = MongoLogin(_config, mongo_sec)
 mongo_sec = 'mongo-47'
 client_47 = MongoLogin(_config, mongo_sec)
 
-# 连接到redis
+# 连接到 47-redis
 redis_sec = 'redis-47'
-client_r = RedisLogin(_config, redis_sec)
+client_r_47 = RedisLogin(_config, redis_sec)
+
+# 连接到 120-redis
+redis_sec = 'redis-120'
+client_r_120 = RedisLogin(_config, redis_sec)
 
 # 初始化股票列表/20日收高以及用户name
 basename   = "Stock_Info"
@@ -1326,19 +1379,20 @@ def update_snapshot():
     global UplimitSnapShot
     global OrdMsg
 
-   
     UplimitSnapShot = {
         # "key1": [[1, 2, 3, 4, 5, 6, 7], {"user1": [1, 2], "user2": [3, 6]}]
     }
     OrdMsg = []
-    UsrOrdDict  = {}
-    MongoOrdMsg = {}
+    UsrOrdDict = {}
+    MongoOrd_2 = {}
+    MongoOrd_3 = {}
 
     while True:
         # 更新所有用户报单mongo数据
-        MongoOrdMsg, UsrOrdDict = GetAllSendOrd()
+        MongoOrd_2, MongoOrd_3, UsrOrdDict = GetAllSendOrd()
+
         # 更新订单详细数据/更新用户始发参数
-        OrdMsg = GetUpGradeMsg(MongoOrdMsg)
+        OrdMsg = GetUpGradeMsg(MongoOrd_2, MongoOrd_3)
 
         # 更新涨停股票切片
         UplimitSnapShot = GetSnapShot(UsrOrdDict)

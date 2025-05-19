@@ -63,8 +63,13 @@ def GetSendList(table):
         if len(data['account_no']) <= 0:
             continue
         OrdTime = data['order_time'].strftime('%H%M%S')
-        data_list.append({'code': data['code'], 'account_no': data['account_no'], 'state': data['order_state'],
-                          'order_time': int(OrdTime), 'local_id': data['order_id'], 'vol': data['vol']})
+        # 获取exec_id
+        if 'exec_id' in data.keys():
+            exec_id = data['exec_id']
+        else:
+            exec_id = data['order_id']
+        data_list.append({'code': data['code'], 'account_no': data['account_no'], 'exec_id': exec_id, 
+                          'state': data['order_state'], 'order_time': int(OrdTime), 'local_id': data['order_id'], 'vol': data['vol']})
 
     return data_list
 
@@ -150,7 +155,7 @@ def Clear_UsrData(client, basename: str, tablename: str):
 def main():
     # 登陆120mongo
     _config = './MongoDB/config.ini'
-    sec_120 = 'mongo_120'
+    sec_120 = 'mongo'
     client_120 = MongoLogin(_config, sec_120)
 
     sec_8  = 'mongo_8'

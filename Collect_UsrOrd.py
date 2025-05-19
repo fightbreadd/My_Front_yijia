@@ -189,7 +189,7 @@ def main():
     # 获取namedict
     NameDict = GetNameDict(client_m)
 
-    basename  = 'REM_Test'
+    basename  = 'REM_Cloud'
     tablename = 'Usr_Str_Code'
 
     stream_id_120 = b'0-0'

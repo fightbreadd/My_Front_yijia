@@ -751,9 +751,14 @@
                             <tbody>
                                 {% for item in ord_msg %}
                                     <tr>
-                                        {% for value in item.values() %}
-                                            <td>{{ value }}</td>
-                                        {% endfor %}
+                                        <td>{{ item.code }}</td>
+                                        <td>{{ item.CodeName }}</td>
+                                        <td>{{ item.usr }}</td>
+                                        <td>{{ item.local_id }}</td>
+                                        <td>{{ item.state}}</td>
+                                        <td>{{ item.stg_name }}</td>
+                                        <td>{{ item.send_msg }}</td>
+                                        <td>{{ item.clx_stg }}</td>
                                     </tr>
                                 {% endfor %}
                             </tbody>
