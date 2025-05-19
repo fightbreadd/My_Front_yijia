@@ -67,8 +67,12 @@ def GetSendList(table):
         if 'exec_id' in data.keys():
             exec_id = data['exec_id']
         else:
-            exec_id = data['order_id']
-        data_list.append({'code': data['code'], 'account_no': data['account_no'], 'exec_id': exec_id, 
+            exec_id = -1
+        if 'cancel_exec_id' in data.keys():
+            clx_exec_id = data['cancel_exec_id']
+        else:
+            clx_exec_id = -1
+        data_list.append({'code': data['code'], 'account_no': data['account_no'], 'exec_id': exec_id, 'clx_exec_id': clx_exec_id,
                           'state': data['order_state'], 'order_time': int(OrdTime), 'local_id': data['order_id'], 'vol': data['vol']})
 
     return data_list

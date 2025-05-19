@@ -501,15 +501,16 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, Sym
         # 构造key值
         Key = str(acc_id) + '_' + str(data['local_id'])
         # 区分2/3期订单
-        if data['local_id'] == data['exec_id']:
+        if data['exec_id'] == -1:
             # 构造2期订单mongo信息字典(用于展示订单数据)
-            ord_dict_2[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 
+            ord_dict_2[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'clx_ident': 'null',
                                 'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
                             }
         else:
             # 构造3期订单mongo信息字典(用于展示订单数据)
-            ord_dict_3[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'],  
-                                'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
+            ord_dict_3[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 
+                               'clx_ident': str(acc_id) + '_' + str(data['clx_exec_id']),
+                               'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
                             }
 
         # 构造报单字典(用于展示全息图例)
@@ -833,10 +834,13 @@ def Get_UpGrade_Msg_2(OrdDict: dict):
                 msg_dict[key] = OrdDict[key]
                 msg_dict[key]['stg_name'] = data['stg_name']
                 msg_dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['min_vol'])
+                msg_dict[key]['clx_stg']  = "NULL"
+                msg_dict[key]['msg']      = "NULL"
         # 策略大类-撤单(撤单msg晚于报单msg)
         elif data['stg_cat'] == 3:
             if key in msg_dict.keys():
                 msg_dict[key]['clx_stg'] = data['stg_name']
+                msg_dict[key]['clx_msg'] = "{}".format("NULL")
 
     msg_list = list(msg_dict.values())
 
@@ -870,12 +874,14 @@ def Get_UpGrade_Msg_3(OrdDict: dict):
                         data['msg']['sxpr'],data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
             else:
                 # 3期其他买入
-                RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['cond_vol'])
+                RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
+                                                                                data['msg']['b1vol'] - data['msg']['totalaskvol'], data['msg']['cond_vol'])
             RedisMsg_Dict[key]['clx_stg'] = 'NULL'
+            RedisMsg_Dict[key]['clx_msg'] = "NULL"
         # 策略大类-撤单
         elif data['stg_cat'] == 3:
-            if key in RedisMsg_Dict.keys():
-                RedisMsg_Dict[key]['clx_stg'] = data['stg_name']
+            RedisMsg_Dict[key] = {'clx_stg': data['stg_name']}
+            RedisMsg_Dict[key]['clx_msg'] = "{}".format("NULL")
 
     # 根据redismsg构造msg_dict(1个key可能对应多个订单,匹配ident_id)
     for key, value in OrdDict.items():
@@ -884,6 +890,11 @@ def Get_UpGrade_Msg_3(OrdDict: dict):
             msg_dict[key]['stg_name'] = RedisMsg_Dict[value['Ident_id']]['stg_name']
             msg_dict[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
             msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
+            msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
+        if value['clx_ident'] in RedisMsg_Dict.keys():
+            # 如果该订单撤单,则重复赋值撤单策略
+            msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
+            msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
 
     msg_list = list(msg_dict.values())
 

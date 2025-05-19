@@ -740,12 +740,13 @@
                                 <tr>
                                     <th>code</th>
                                     <th>股票名称</th>
-                                    <th>用户</th>
                                     <th>local_id</th>
                                     <th>状态</th>
                                     <th>买入策略</th>
-                                    <th>买入明细</th>
                                     <th>撤单策略</th>
+                                    <th>用户</th>
+                                    <th>买入明细</th>
+                                    <th>撤单明细</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -753,12 +754,13 @@
                                     <tr>
                                         <td>{{ item.code }}</td>
                                         <td>{{ item.CodeName }}</td>
-                                        <td>{{ item.usr }}</td>
                                         <td>{{ item.local_id }}</td>
-                                        <td>{{ item.state}}</td>
+                                        <td>{{ item.state }}</td>
                                         <td>{{ item.stg_name }}</td>
-                                        <td>{{ item.send_msg }}</td>
                                         <td>{{ item.clx_stg }}</td>
+                                        <td>{{ item.usr }}</td>
+                                        <td>{{ item.send_msg }}</td>
+                                        <td>{{ item.clx_msg }}</td>
                                     </tr>
                                 {% endfor %}
                             </tbody>
@@ -1188,8 +1190,8 @@
             
             // 遍历表格数据行(跳过表头)
             Array.from(table.rows).slice(1).forEach(row => {
-                const user = row.cells[2].textContent;
-                const strategy = row.cells[7].textContent;
+                const user = row.cells[6].textContent;
+                const strategy = row.cells[5].textContent;
                 
                 users.add(user);
                 strategies.add(strategy);
@@ -1221,8 +1223,8 @@
                 // 遍历表格数据行
                 Array.from(table.rows).slice(1).forEach(row => {
                     const code = row.cells[0].textContent.toLowerCase();
-                    const user = row.cells[2].textContent;
-                    const strategy = row.cells[7].textContent;
+                    const user = row.cells[6].textContent;
+                    const strategy = row.cells[5].textContent;
                     
                     // 检查是否符合所有筛选条件
                     const codeMatch = codeValue === '' || code.includes(codeValue);
