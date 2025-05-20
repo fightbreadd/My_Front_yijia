@@ -542,7 +542,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
     UST_ACC    = '1600001039'
     REM_ACC    = '02709900326501'
     LC_ACC     = '10708888'
-    REM_A5_ACC = '02709900326201'
+    REM_A5_ACC = '02700000002201'
     test_symbol = ['000001', '600000']
 
     # 遍历用户已报单list
@@ -819,12 +819,17 @@ def format_nanoseconds(nanoseconds):
     return _time
 
 
-def Get_UpGrade_Msg_2(OrdDict: dict):
+def Get_UpGrade_Msg_2(client, OrdDict: dict):
     # 获取2期订单报撤明细
     msg_dict = {}
-    list_data = client_r_47.lrange('StgLog', 0, -1)
-    # 逐条解析JSON格式的数据
-    parsed_data = [json.loads(item) for item in list_data]
+    list_data = client.lrange('StgLog', 0, -1)
+    parsed_data = []
+    # 逐条解析JSON格式的数据，并添加异常处理
+    for item in list_data:
+        try:
+            parsed_data.append(json.loads(item))
+        except json.JSONDecodeError as e:
+            continue
     # 输出解析后的数据查看结果
     for data in parsed_data:
         key = str(data['account_id']) + '_' + str(data['exec_id'])
@@ -840,19 +845,41 @@ def Get_UpGrade_Msg_2(OrdDict: dict):
         elif data['stg_cat'] == 3:
             if key in msg_dict.keys():
                 msg_dict[key]['clx_stg'] = data['stg_name']
-                msg_dict[key]['clx_msg'] = "{}".format("NULL")
-
+                if   data['stg_name'] == 'DEAL':
+                    msg_dict[key]['clx_msg'] = "last_time = {} seconds".format(data['msg']['last_sec'])
+                elif data['stg_name'] == 'TICK':
+                    msg_dict[key]['clx_msg'] = "b1vol={} < max_vol={}*{}".format(data['msg']['now_b1vol'], data['msg']['min_vol'], data['msg']['decrease_r'])
+                elif data['stg_name'] == 'R1R2':
+                    msg_dict[key]['clx_msg'] = "r1r2={}, myb1vol={} < {}".format(data['msg']['r1r2'], data['msg']['my_b1vol'], data['msg']['min_vol'])
+                elif data['stg_name'] == 'SELL_CANCEL':
+                    msg_dict[key]['clx_msg'] = 'sellqty={}, myb1vol={} < {}'.format(data['msg']['sell_qty'], data['msg']['my_b1vol'], data['msg']['min_vol'])
+                elif data['stg_name'] == 'TOTALAMT':
+                    msg_dict[key]['clx_msg'] = "Totalb1vol={} < {}".format(data['msg']['now_b1vol'], data['msg']['min_vol'])
+                elif data['stg_name'] == 'B1TICK':
+                    msg_dict[key]['clx_msg'] = "myb1vol={} < pastb1vol={}*{}, b1volahead={}<{} in {} seconds".format(
+                        data['msg']['now_b1vol'], data['msg']['past_b1vol'], data['msg']['decrease_r'], data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'] 
+                    )
+                elif data['stg_name'] == 'B1VOL':
+                    msg_dict[key]['clx_msg'] = "myb1vol={} < {} in {} seconds".format(data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'])
+                else:
+                    msg_dict[key]['clx_msg'] = "NULL"
+ 
     msg_list = list(msg_dict.values())
 
     return msg_list
 
 
-def Get_UpGrade_Msg_3(OrdDict: dict):
+def Get_UpGrade_Msg_3(client, OrdDict: dict):
     # 获取3期订单报撤明细
     msg_dict = {}
-    list_data = client_r_120.lrange('StgLog', 0, -1)
-    # 逐条解析JSON格式的数据
-    parsed_data = [json.loads(item) for item in list_data]
+    list_data   = client.lrange('StgLog', 0, -1)
+    parsed_data = []
+    # 逐条解析JSON格式的数据，并添加异常处理
+    for item in list_data:
+        try:
+            parsed_data.append(json.loads(item))
+        except json.JSONDecodeError as e:
+            continue
     # 获取报单信息msg
     RedisMsg_Dict = {}
     # 输出解析后的数据查看结果
@@ -951,11 +978,12 @@ def GetAllSendOrd():
 
 def GetUpGradeMsg(OrdDict_2: dict, OrdDict_3: dict):
     # 获取47redis报单信息(2期)
-    UpGradeMsg_47  = Get_UpGrade_Msg_2(OrdDict_2)
-    # 获取120redis报单信息(3期)
-    UpGradeMsg_120 = Get_UpGrade_Msg_3(OrdDict_3)
+    UpGradeMsg_47  = Get_UpGrade_Msg_2(client_r_47, OrdDict_2)
+    # 获取120/8redis报单信息(3期)
+    UpGradeMsg_120 = Get_UpGrade_Msg_3(client_r_120, OrdDict_3)
+    UpGradeMsg_8   = Get_UpGrade_Msg_3(client_r_8,   OrdDict_3)
 
-    TotalMsg = UpGradeMsg_47 + UpGradeMsg_120
+    TotalMsg = UpGradeMsg_47 + UpGradeMsg_120 + UpGradeMsg_8
     return TotalMsg
 
 # 获取当前可撤单
@@ -1128,6 +1156,10 @@ client_r_47 = RedisLogin(_config, redis_sec)
 # 连接到 120-redis
 redis_sec = 'redis-120'
 client_r_120 = RedisLogin(_config, redis_sec)
+
+# 连接到 8-redis
+redis_sec = 'redis-8'
+client_r_8 = RedisLogin(_config, redis_sec)
 
 # 初始化股票列表/20日收高以及用户name
 basename   = "Stock_Info"
