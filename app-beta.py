@@ -899,6 +899,8 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict):
                 # 3期定时定量/定时定比例买入
                 RedisMsg_Dict[key]['send_msg'] = "sxpr={},pr={},sendvol={},sendedvol={},targetvol={}".format(
                         data['msg']['sxpr'],data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
+            elif data['stg_name'] == 'BuyCaB2VolStrategy':
+                RedisMsg_Dict[key]['send_msg'] = "buy2vol={} > {}".format(data['msg']['b2vol'], data['msg']['cond_vol'])
             else:
                 # 3期其他买入
                 RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
@@ -913,29 +915,29 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict):
                     b1vol = data['msg']['b1vol'] - data['msg']['totalaskvol']
                 else:
                     b1vol = data['msg']['b1vol']
-                RedisMsg_Dict[key]['send_msg'] = "b1vol={}<{} By {}".format(b1vol, data['msg']['cond_vol'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{} By {}".format(b1vol, data['msg']['cond_vol'], data['msg']['way'])
             elif data['stg_name'] == 'CancelBySellOrder':
-                RedisMsg_Dict[key]['send_msg'] = "sellvol={}>{}".format(data['msg']['sell_vol'], data['msg']['cond_vol'])
+                RedisMsg_Dict[key]['clx_msg'] = "sellvol={}>{}".format(data['msg']['sell_vol'], data['msg']['cond_vol'])
             elif data['stg_name'] == 'CancelAntiHeadshot':
                 if 'trade_time' in data['msg'].keys():
                     # 成交撤单
-                    RedisMsg_Dict[key]['send_msg'] = "TradeTime:{}<{} By {}".format(data['msg']['trade_time'], data['msg']['end_time'], data['msg']['way'])
+                    RedisMsg_Dict[key]['clx_msg'] = "TradeTime:{}<{} By {}".format(data['msg']['trade_time'], data['msg']['end_time'], data['msg']['way'])
                 else:
                     # 订单前买一量
                     if data['msg']['front_vol'] < data['msg']['cond_vol']:
-                        RedisMsg_Dict[key]['send_msg'] = "Frontvol:{}<{} By {}".format(data['msg']['front_vol'], data['msg']['cond_vol'], data['msg']['way'])
+                        RedisMsg_Dict[key]['clx_msg'] = "Frontvol:{}<{} By {}".format(data['msg']['front_vol'], data['msg']['cond_vol'], data['msg']['way'])
                     else:
-                        RedisMsg_Dict[key]['send_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], data['msg']['way'])
+                        RedisMsg_Dict[key]['clx_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], data['msg']['way'])
             elif data['stg_name'] == 'CancelClocking':
-                RedisMsg_Dict[key]['send_msg'] = "b1vol={}<{}*{} By".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
             elif data['stg_name'] == 'CancelReduceB1vol':
-                RedisMsg_Dict[key]['send_msg'] = "b1vol={}<{}*{} By".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
             elif data['stg_name'] == 'CancelB1volFallBack':
-                RedisMsg_Dict[key]['send_msg'] = "b1vol={}<{}*{}".format(data['msg']['b1vol'], data['msg']['max_b1vol'], data['msg']['ratio'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{}".format(data['msg']['b1vol'], data['msg']['max_b1vol'], data['msg']['ratio'])
             elif data['stg_name'] == 'CancelCallauction':
-                RedisMsg_Dict[key]['send_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], data['msg']['way'])
             elif data['stg_name'] == 'CancelManualSingle' or data['stg_name'] == 'CancelManualSell' or data['stg_name'] == 'CancelManualBuy':
-                RedisMsg_Dict[key]['send_msg'] = "Manual"
+                RedisMsg_Dict[key]['clx_msg'] = "Manual"
             else:
                 RedisMsg_Dict[key]['clx_msg'] = "NULL"
 
@@ -948,9 +950,12 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict):
             msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
             msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
         if value['clx_ident'] in RedisMsg_Dict.keys():
-            # 如果该订单撤单,则重复赋值撤单策略
+            # 如果该订单撤单,则重新赋值撤单策略
             msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
             msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
+        if value['clx_ident'][-1] == '0' and value['state'] == '已撤':
+            msg_dict[key]['clx_stg'] = 'HAND'
+            msg_dict[key]['clx_msg'] = 'Manual'
 
     msg_list = list(msg_dict.values())
 
@@ -1008,7 +1013,7 @@ def GetAllSendOrd():
 def GetUpGradeMsg(OrdDict_2: dict, OrdDict_3: dict):
     # 获取47redis报单信息(2期)
     UpGradeMsg_47  = Get_UpGrade_Msg_2(client_r_47, OrdDict_2)
-    # 获取120/8redis报单信息(3期)
+    # 获取120redis报单信息(3期)
     UpGradeMsg_120 = Get_UpGrade_Msg_3(client_r_120, OrdDict_3)
 
     TotalMsg = UpGradeMsg_47 + UpGradeMsg_120
