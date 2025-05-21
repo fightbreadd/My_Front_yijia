@@ -503,13 +503,13 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, Sym
         # 区分2/3期订单
         if data['exec_id'] == -1:
             # 构造2期订单mongo信息字典(用于展示订单数据)
-            ord_dict_2[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'clx_ident': 'null',
-                                'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
+            ord_dict_2[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'vol': data['vol'],
+                               'clx_ident': 'null', 'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
                             }
         else:
             # 构造3期订单mongo信息字典(用于展示订单数据)
-            ord_dict_3[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 
-                               'clx_ident': str(acc_id) + '_' + str(data['clx_exec_id']),
+            ord_dict_3[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'vol': data['vol'],
+                               'clx_ident': str(acc_id) + '_' + str(data['clx_exec_id']), 
                                'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
                             }
 
