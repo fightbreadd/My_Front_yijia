@@ -59,10 +59,8 @@ def copy_redis_list_incrementally(
         target_key: 目标列表的键名
         source_redis: 源 Redis client
         target_redis: 目标 Redis client
-        batch_size: 每次复制的元素数量
         sleep_interval: 每次复制后的休眠时间（秒）
         stop_when_empty: 当源列表为空时是否停止复制
-        max_iterations: 最大复制次数,None 表示无限循环
     """
 
     # 复制次数
@@ -70,10 +68,11 @@ def copy_redis_list_incrementally(
     # 时间控制
     now = int(datetime.now().strftime("%H%M%S"))
     
-    try:
-        # 配置上一次复制到的位置
-        Last_Locat = 0
-        while now < 235000:
+    while now < 235000:
+        try:
+            # 配置上一次复制到的位置
+            Last_Locat = 0
+        
             # 复制次数+1
             iteration += 1
             
@@ -117,15 +116,18 @@ def copy_redis_list_incrementally(
                 time.sleep(sleep_interval)
 
             # 更新时间和最后一次复制的位置
-            Last_Locat = len(elements)
-            now = int(datetime.now().strftime("%H%M%S"))
-    except Exception as e:
-        logger.error(f"复制过程中发生错误: {str(e)}", exc_info=True)
-    finally:
-        # 关闭 Redis 连接
-        source_redis.close()
-        target_redis.close()
-        logger.info("Redis 连接已关闭")
+            Last_Locat += len(elements)   
+        except Exception as e:
+            logger.error(f"复制过程中发生错误: {str(e)}", exc_info=True)
+            continue
+
+    now = int(datetime.now().strftime("%H%M%S"))
+    
+    # 关闭 Redis 连接
+    source_redis.close()
+    target_redis.close()
+    logger.info("Redis 连接已关闭")
+
 
 def main():
     # 登陆redis
@@ -136,7 +138,6 @@ def main():
     redis_sec_120 = 'redis-120'
     client_r_120 = RedisLogin(_config, redis_sec_120)
 
-    
     # 执行增量复制
     copy_redis_list_incrementally(
         source_key='StgLog',

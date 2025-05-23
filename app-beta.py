@@ -478,7 +478,11 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, Sym
     ord_dict_3  = {}
     data_dict   = {}
     for data in table.find():
+        # 剔除acc_no不正确订单
         if len(data['account_no']) <= 0: 
+            continue
+        # 剔除拒绝单
+        if data['state'] == 6:
             continue
         # 获取acc_no
         if len(data['account_no']) >= 14:
@@ -498,19 +502,28 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, Sym
         else:
             Name = data['code']
         
+        # 获取对应市场
+        if data['code'][0] == '6':
+            market = 1
+        else:
+            market = 2
+        
         # 构造key值
-        Key = str(acc_id) + '_' + str(data['local_id'])
+        Key = str(acc_id) + '_' + str(market) + '_' + str(data['local_id'])
         # 区分2/3期订单
         if data['exec_id'] == -1:
             # 构造2期订单mongo信息字典(用于展示订单数据)
+            IdentId = str(acc_id) + '_' + str(market) + '_' + str(data['exec_id'])
+            ClxId   = 'NULL'
             ord_dict_2[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'vol': data['vol'],
-                               'clx_ident': 'null', 'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
+                               'clx_ident': ClxId, 'Ident_id': IdentId, 'state': STATE_DICT[data['state']]
                             }
         else:
             # 构造3期订单mongo信息字典(用于展示订单数据)
+            IdentId = str(acc_id) + '_' + str(market) + '_' + str(data['exec_id'])
+            ClxId   = str(acc_id) + '_' + str(market) + '_' + str(data['clx_exec_id'])
             ord_dict_3[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'vol': data['vol'],
-                               'clx_ident': str(acc_id) + '_' + str(data['clx_exec_id']), 
-                               'Ident_id': str(acc_id) + '_' + str(data['exec_id']), 'state': STATE_DICT[data['state']]
+                               'clx_ident': ClxId, 'Ident_id': IdentId, 'state': STATE_DICT[data['state']]
                             }
 
         # 构造报单字典(用于展示全息图例)
@@ -819,6 +832,11 @@ def format_nanoseconds(nanoseconds):
     return _time
 
 
+def Get_Nano(nanoseconds):
+    ns = nanoseconds % 1000000000
+    return ns
+
+
 def Get_UpGrade_Msg_2(client, OrdDict: dict):
     # 获取2期订单报撤明细
     msg_dict = {}
@@ -832,13 +850,22 @@ def Get_UpGrade_Msg_2(client, OrdDict: dict):
             continue
     # 输出解析后的数据查看结果
     for data in parsed_data:
-        key = str(data['account_id']) + '_' + str(data['exec_id'])
+        if data['code'][0] == '6':
+            market = 1
+        else:
+            market = 2
+        key = str(data['account_id']) + '_' + str(market) + '_' + str(data['exec_id'])
         # 策略大类-买入
         if data['stg_cat'] == 1:
             if key in OrdDict.keys():
                 msg_dict[key] = OrdDict[key]
+                if 'atime' in data['msg'].keys():
+                    ApiNs = Get_Nano(data['msg']['atime'])
+                else:
+                    ApiNs = 0
                 msg_dict[key]['stg_name'] = data['stg_name']
-                msg_dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], data['msg']['b1vol'], data['msg']['min_vol'])
+                msg_dict[key]['send_msg'] = "{},seq={},b1vol={}>{},ApiNs={}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
+                                                                                    data['msg']['b1vol'], data['msg']['min_vol'], ApiNs)
                 msg_dict[key]['clx_stg']  = "NULL"
                 msg_dict[key]['msg']      = "NULL"
         # 策略大类-撤单(撤单msg晚于报单msg)
@@ -884,14 +911,26 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict):
     RedisMsg_Dict = {}
     # 输出解析后的数据查看结果
     for data in parsed_data:
-        key = str(data['account_id']) + '_' + str(data['exec_id'])
+        if data['code'][0] == '6':
+            market = 1
+        else:
+            market = 2
+        key = str(data['account_id']) + '_' + str(market) + '_' + str(data['exec_id'])
         # 策略大类-买入
         if data['stg_cat'] == 1:
+            if 'atime' in data['msg'].keys():
+                ApiNs = Get_Nano(data['msg']['atime'])
+            else:
+                ApiNs = 0
             RedisMsg_Dict[key] = {'stg_name': data['stg_name']}
             if data['stg_name'] == 'MinTotalAskVol':
                 # 3期总卖量压单买入
-                RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'],
-                                                                                 data['msg']['totalaskvol'] - data['msg']['b1vol'], data['msg']['cond_vol'])
+                if 'ltime' not in data['msg'].keys():
+                    _time = data['msg']['qtime']
+                else:
+                    _time = format_nanoseconds(data['msg']['ltime'])
+                RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},ApiNs={}".format(_time, data['msg']['seq'], data['msg']['totalaskvol'] - data['msg']['b1vol'], 
+                                                                                    data['msg']['cond_vol'], ApiNs)
             elif data['stg_name'] == 'Manual':
                 # 3期手动买入
                 RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
@@ -900,11 +939,19 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict):
                 RedisMsg_Dict[key]['send_msg'] = "sxpr={},pr={},sendvol={},sendedvol={},targetvol={}".format(
                         data['msg']['sxpr'],data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
             elif data['stg_name'] == 'BuyCaB2VolStrategy':
-                RedisMsg_Dict[key]['send_msg'] = "buy2vol={} > {}".format(data['msg']['b2vol'], data['msg']['cond_vol'])
+                RedisMsg_Dict[key]['send_msg'] = "buy2vol={}>{},ApiNs={}".format(data['msg']['b2vol'], data['msg']['cond_vol'], ApiNs)
             else:
                 # 3期其他买入
-                RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
-                                                                                data['msg']['b1vol'] - data['msg']['totalaskvol'], data['msg']['cond_vol'])
+                if 'ltime' not in data['msg'].keys():
+                    _time = data['msg']['qtime']
+                    RedisMsg_Dict[key]['send_msg'] = "{},b1vol={}>{},ApiNs={}".format(_time, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
+                                                                                      data['msg']['cond_vol'], ApiNs)
+                else:
+                    _time = format_nanoseconds(data['msg']['ltime'])
+                    seq   = data['msg']['seq']
+                    RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{},ApiNs={}".format(_time, seq, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
+                                                                                             data['msg']['cond_vol'], ApiNs)
+                
             RedisMsg_Dict[key]['clx_stg'] = 'NULL'
             RedisMsg_Dict[key]['clx_msg'] = "NULL"
         # 策略大类-撤单
