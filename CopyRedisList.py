@@ -87,6 +87,8 @@ def copy_redis_list_incrementally(
                 else:
                     logger.info(f"休眠 {sleep_interval} 秒后继续检查")
                     time.sleep(sleep_interval)
+
+                    now = int(datetime.now().strftime("%H%M%S"))
                     continue
             
             # 计算本次要复制的元素范围
@@ -98,6 +100,7 @@ def copy_redis_list_incrementally(
             if not elements:
                 logger.info("无新增元素或空列表,跳过本次循环")
                 time.sleep(sleep_interval)
+                now = int(datetime.now().strftime("%H%M%S"))
                 continue
             
             # 将元素添加到目标列表
@@ -117,11 +120,11 @@ def copy_redis_list_incrementally(
 
             # 更新时间和最后一次复制的位置
             Last_Locat += len(elements)   
+            now = int(datetime.now().strftime("%H%M%S"))
         except Exception as e:
             logger.error(f"复制过程中发生错误: {str(e)}", exc_info=True)
+            now = int(datetime.now().strftime("%H%M%S"))
             continue
-
-    now = int(datetime.now().strftime("%H%M%S"))
     
     # 关闭 Redis 连接
     source_redis.close()
@@ -148,7 +151,6 @@ def main():
         stop_when_empty=False,
     )    
 
-       
 
 if __name__ == '__main__':
     main()

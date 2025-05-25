@@ -864,8 +864,9 @@ def Get_UpGrade_Msg_2(client, OrdDict: dict):
                 else:
                     ApiNs = 0
                 msg_dict[key]['stg_name'] = data['stg_name']
-                msg_dict[key]['send_msg'] = "{},seq={},b1vol={}>{},ApiNs={}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
-                                                                                    data['msg']['b1vol'], data['msg']['min_vol'], ApiNs)
+                msg_dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
+                                                                                    data['msg']['b1vol'], data['msg']['min_vol'])
+                msg_dict[key]['ApiNs']    = ApiNs
                 msg_dict[key]['clx_stg']  = "NULL"
                 msg_dict[key]['msg']      = "NULL"
         # 策略大类-撤单(撤单msg晚于报单msg)
@@ -929,8 +930,8 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict):
                     _time = data['msg']['qtime']
                 else:
                     _time = format_nanoseconds(data['msg']['ltime'])
-                RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},ApiNs={}".format(_time, data['msg']['seq'], data['msg']['totalaskvol'] - data['msg']['b1vol'], 
-                                                                                    data['msg']['cond_vol'], ApiNs)
+                RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},".format(_time, data['msg']['seq'], data['msg']['totalaskvol'] - data['msg']['b1vol'], 
+                                                                                    data['msg']['cond_vol'])
             elif data['stg_name'] == 'Manual':
                 # 3期手动买入
                 RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
@@ -939,19 +940,19 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict):
                 RedisMsg_Dict[key]['send_msg'] = "sxpr={},pr={},sendvol={},sendedvol={},targetvol={}".format(
                         data['msg']['sxpr'],data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
             elif data['stg_name'] == 'BuyCaB2VolStrategy':
-                RedisMsg_Dict[key]['send_msg'] = "buy2vol={}>{},ApiNs={}".format(data['msg']['b2vol'], data['msg']['cond_vol'], ApiNs)
+                RedisMsg_Dict[key]['send_msg'] = "buy2vol={}>{}".format(data['msg']['b2vol'], data['msg']['cond_vol'])
             else:
                 # 3期其他买入
                 if 'ltime' not in data['msg'].keys():
                     _time = data['msg']['qtime']
-                    RedisMsg_Dict[key]['send_msg'] = "{},b1vol={}>{},ApiNs={}".format(_time, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
-                                                                                      data['msg']['cond_vol'], ApiNs)
+                    RedisMsg_Dict[key]['send_msg'] = "{},b1vol={}>{}".format(_time, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
+                                                                                      data['msg']['cond_vol'])
                 else:
                     _time = format_nanoseconds(data['msg']['ltime'])
                     seq   = data['msg']['seq']
-                    RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{},ApiNs={}".format(_time, seq, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
-                                                                                             data['msg']['cond_vol'], ApiNs)
-                
+                    RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(_time, seq, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
+                                                                                             data['msg']['cond_vol'])
+            RedisMsg_Dict[key]['ApiNs']   = ApiNs
             RedisMsg_Dict[key]['clx_stg'] = 'NULL'
             RedisMsg_Dict[key]['clx_msg'] = "NULL"
         # 策略大类-撤单
