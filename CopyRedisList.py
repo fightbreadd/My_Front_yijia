@@ -68,11 +68,10 @@ def copy_redis_list_incrementally(
     # 时间控制
     now = int(datetime.now().strftime("%H%M%S"))
     
+    # 配置上一次复制到的位置
+    Last_Locat = 0
     while now < 235000:
         try:
-            # 配置上一次复制到的位置
-            Last_Locat = 0
-        
             # 复制次数+1
             iteration += 1
             

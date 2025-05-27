@@ -8,6 +8,7 @@ import time
 import json
 import pandas as pd
 
+
 '''
     定义全局变量
 '''
@@ -837,10 +838,10 @@ def Get_Nano(nanoseconds):
     return ns
 
 
-def Get_UpGrade_Msg_2(client, OrdDict: dict):
+def Get_UpGrade_Msg_2(client, OrdDict: dict, Locat: int):
     # 获取2期订单报撤明细
     msg_dict = {}
-    list_data = client.lrange('StgLog', 0, -1)
+    list_data = client.lrange('StgLog', Locat, -1)
     parsed_data = []
     # 逐条解析JSON格式的数据，并添加异常处理
     for item in list_data:
@@ -874,7 +875,7 @@ def Get_UpGrade_Msg_2(client, OrdDict: dict):
             if key in msg_dict.keys():
                 msg_dict[key]['clx_stg'] = data['stg_name']
                 if   data['stg_name'] == 'DEAL':
-                    msg_dict[key]['clx_msg'] = "last_time = {} seconds".format(data['msg']['last_sec'])
+                    msg_dict[key]['clx_msg'] = "last {} seconds".format(data['msg']['last_sec'])
                 elif data['stg_name'] == 'TICK':
                     msg_dict[key]['clx_msg'] = "b1vol={} < max_vol={}*{}".format(data['msg']['now_b1vol'], data['msg']['min_vol'], data['msg']['decrease_r'])
                 elif data['stg_name'] == 'R1R2':
@@ -884,23 +885,26 @@ def Get_UpGrade_Msg_2(client, OrdDict: dict):
                 elif data['stg_name'] == 'TOTALAMT':
                     msg_dict[key]['clx_msg'] = "Totalb1vol={} < {}".format(data['msg']['now_b1vol'], data['msg']['min_vol'])
                 elif data['stg_name'] == 'B1TICK':
-                    msg_dict[key]['clx_msg'] = "myb1vol={} < pastb1vol={}*{}, b1volahead={}<{} in {} seconds".format(
+                    msg_dict[key]['clx_msg'] = "myb1vol={} < pastb1vol={}*{}, b1volahead={}<{} at {} second".format(
                         data['msg']['now_b1vol'], data['msg']['past_b1vol'], data['msg']['decrease_r'], data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'] 
                     )
                 elif data['stg_name'] == 'B1VOL':
-                    msg_dict[key]['clx_msg'] = "myb1vol={} < {} in {} seconds".format(data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'])
+                    msg_dict[key]['clx_msg'] = "myb1vol={} < {} at {} second".format(data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'])
                 else:
                     msg_dict[key]['clx_msg'] = "NULL"
  
     msg_list = list(msg_dict.values())
 
-    return msg_list
+    # 更新本次读取到的位置
+    Locat += len(list_data)
+
+    return msg_list, Locat
 
 
-def Get_UpGrade_Msg_3(client, OrdDict: dict):
+def Get_UpGrade_Msg_3(client, OrdDict: dict, Locat: int):
     # 获取3期订单报撤明细
     msg_dict = {}
-    list_data   = client.lrange('StgLog', 0, -1)
+    list_data   = client.lrange('StgLog', Locat, -1)
     parsed_data = []
     # 逐条解析JSON格式的数据，并添加异常处理
     for item in list_data:
@@ -1007,7 +1011,10 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict):
 
     msg_list = list(msg_dict.values())
 
-    return msg_list
+    # 更新本次读取到的位置
+    Locat += len(list_data)
+
+    return msg_list, Locat
     
 
 def GetTickLevel(CYB_Dict, KCB_Dict, UpTimeDict):
@@ -1058,14 +1065,14 @@ def GetAllSendOrd():
     return OrdDict_2, OrdDict_3, SendOrdDict
 
 
-def GetUpGradeMsg(OrdDict_2: dict, OrdDict_3: dict):
+def GetUpGradeMsg(OrdDict_2: dict, OrdDict_3: dict, Locat_2: int, Locat_3: int):
     # 获取47redis报单信息(2期)
-    UpGradeMsg_47  = Get_UpGrade_Msg_2(client_r_47, OrdDict_2)
+    UpGradeMsg_47, Locat_2 = Get_UpGrade_Msg_2(client_r_47, OrdDict_2, Locat_2)
     # 获取120redis报单信息(3期)
-    UpGradeMsg_120 = Get_UpGrade_Msg_3(client_r_120, OrdDict_3)
+    UpGradeMsg_120, Locat_3 = Get_UpGrade_Msg_3(client_r_120, OrdDict_3, Locat_3)
 
     TotalMsg = UpGradeMsg_47 + UpGradeMsg_120
-    return TotalMsg
+    return TotalMsg, Locat_2, Locat_3
 
 # 获取当前可撤单
 def GetUsrOrd():
@@ -1508,12 +1515,15 @@ def update_snapshot():
     MongoOrd_2 = {}
     MongoOrd_3 = {}
 
+    RedisLocat_2 = 0
+    RedisLocat_3 = 0
+
     while True:
         # 更新所有用户报单mongo数据
         MongoOrd_2, MongoOrd_3, UsrOrdDict = GetAllSendOrd()
 
-        # 更新订单详细数据/更新用户始发参数
-        OrdMsg = GetUpGradeMsg(MongoOrd_2, MongoOrd_3)
+        # 更新订单详细数据/更新用户始发参数(redis增量读取)
+        OrdMsg, RedisLocat_2, RedisLocat_3 = GetUpGradeMsg(MongoOrd_2, MongoOrd_3, RedisLocat_2, RedisLocat_3)
 
         # 更新涨停股票切片
         UplimitSnapShot = GetSnapShot(UsrOrdDict)
