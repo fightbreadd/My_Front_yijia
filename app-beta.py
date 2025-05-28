@@ -639,7 +639,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             else:
                 REMA5_Seq = 0
         elif item in LC_OrdDict.keys():
-            _key = item[0:6] + '-' + REM_OrdDict[item][0]
+            _key = item[0:6] + '-' + LC_OrdDict[item][0]
             UST_Seq = 0
             REM_Seq = 0
 
@@ -838,7 +838,7 @@ def Get_Nano(nanoseconds):
     return ns
 
 
-def Get_UpGrade_Msg_2(client, OrdDict: dict, Locat: int):
+def Get_UpGrade_Msg_2(client, OrdMsg: list, OrdDict: dict, Locat: int):
     # 获取2期订单报撤明细
     msg_dict = {}
     list_data = client.lrange('StgLog', Locat, -1)
@@ -893,15 +893,15 @@ def Get_UpGrade_Msg_2(client, OrdDict: dict, Locat: int):
                 else:
                     msg_dict[key]['clx_msg'] = "NULL"
  
-    msg_list = list(msg_dict.values())
+    OrdMsg += list(msg_dict.values())
 
     # 更新本次读取到的位置
     Locat += len(list_data)
 
-    return msg_list, Locat
+    return OrdMsg, Locat
 
 
-def Get_UpGrade_Msg_3(client, OrdDict: dict, Locat: int):
+def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
     # 获取3期订单报撤明细
     msg_dict = {}
     list_data   = client.lrange('StgLog', Locat, -1)
@@ -1006,15 +1006,16 @@ def Get_UpGrade_Msg_3(client, OrdDict: dict, Locat: int):
             msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
             msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
         if value['clx_ident'][-1] == '0' and value['state'] == '已撤':
-            msg_dict[key]['clx_stg'] = 'HAND'
-            msg_dict[key]['clx_msg'] = 'Manual'
+            if key in msg_dict.keys():
+                msg_dict[key]['clx_stg'] = 'HAND'
+                msg_dict[key]['clx_msg'] = 'Manual'
 
-    msg_list = list(msg_dict.values())
+    OrdMsg += list(msg_dict.values())
 
     # 更新本次读取到的位置
     Locat += len(list_data)
 
-    return msg_list, Locat
+    return OrdMsg, Locat
     
 
 def GetTickLevel(CYB_Dict, KCB_Dict, UpTimeDict):
@@ -1065,14 +1066,19 @@ def GetAllSendOrd():
     return OrdDict_2, OrdDict_3, SendOrdDict
 
 
-def GetUpGradeMsg(OrdDict_2: dict, OrdDict_3: dict, Locat_2: int, Locat_3: int):
+def GetUpGradeMsg_2(OrdMsg: list, OrdDict: dict, Locat: int):
     # 获取47redis报单信息(2期)
-    UpGradeMsg_47, Locat_2 = Get_UpGrade_Msg_2(client_r_47, OrdDict_2, Locat_2)
-    # 获取120redis报单信息(3期)
-    UpGradeMsg_120, Locat_3 = Get_UpGrade_Msg_3(client_r_120, OrdDict_3, Locat_3)
+    OrdMsg, Locat = Get_UpGrade_Msg_2(client_r_47, OrdMsg, OrdDict, Locat)
+    
+    return OrdMsg, Locat
 
-    TotalMsg = UpGradeMsg_47 + UpGradeMsg_120
-    return TotalMsg, Locat_2, Locat_3
+
+def GetUpGradeMsg_3(OrdMsg: list, OrdDict: dict, Locat: int):
+    # 获取120redis报单信息(3期)
+    OrdMsg, Locat = Get_UpGrade_Msg_3(client_r_120, OrdMsg, OrdDict, Locat)
+
+    return OrdMsg, Locat
+
 
 # 获取当前可撤单
 def GetUsrOrd():
@@ -1510,20 +1516,28 @@ def update_snapshot():
     UplimitSnapShot = {
         # "key1": [[1, 2, 3, 4, 5, 6, 7], {"user1": [1, 2], "user2": [3, 6]}]
     }
-    OrdMsg = []
-    UsrOrdDict = {}
-    MongoOrd_2 = {}
-    MongoOrd_3 = {}
+    OrdMsg       = []
+    UsrOrdDict   = {}
+    MongoOrd_2   = {}
+    MongoOrd_3   = {}
 
+    OrdMsg_2     = []
+    OrdMsg_3     = []
     RedisLocat_2 = 0
     RedisLocat_3 = 0
+
+    now = datetime.now()                                             # 获取当前时间
+    _Refresh = datetime(now.year, now.month, now.day, 23, 45)        # 设置清除缓存时间
 
     while True:
         # 更新所有用户报单mongo数据
         MongoOrd_2, MongoOrd_3, UsrOrdDict = GetAllSendOrd()
 
         # 更新订单详细数据/更新用户始发参数(redis增量读取)
-        OrdMsg, RedisLocat_2, RedisLocat_3 = GetUpGradeMsg(MongoOrd_2, MongoOrd_3, RedisLocat_2, RedisLocat_3)
+        OrdMsg_2, RedisLocat_2 = GetUpGradeMsg_2(OrdMsg_2, MongoOrd_2, RedisLocat_2)
+        OrdMsg_3, RedisLocat_3 = GetUpGradeMsg_3(OrdMsg_3, MongoOrd_3, RedisLocat_3)
+
+        OrdMsg = OrdMsg_2 + OrdMsg_3
 
         # 更新涨停股票切片
         UplimitSnapShot = GetSnapShot(UsrOrdDict)
@@ -1532,7 +1546,18 @@ def update_snapshot():
             value[0] = json.dumps(value[0])
             value[1] = json.dumps(value[1])
 
+        # 判断是否刷新缓存
+        if now > _Refresh:
+            RedisLocat_2    = 0
+            RedisLocat_3    = 0
+            UsrOrdDict      = {}
+            MongoOrd_2      = {}
+            MongoOrd_3      = {}
+            OrdMsg          = {}
+            UplimitSnapShot = {}
+
         time.sleep(NotTrade_Interval)
+        now = datetime.now()                              # 刷新时间
 
 
 def update_GTdata(date: int):
