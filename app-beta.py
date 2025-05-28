@@ -993,6 +993,7 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             else:
                 RedisMsg_Dict[key]['clx_msg'] = "NULL"
 
+
     # 根据redismsg构造msg_dict(1个key可能对应多个订单,匹配ident_id)
     for key, value in OrdDict.items():
         if value['Ident_id'] in RedisMsg_Dict.keys():
@@ -1001,15 +1002,14 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             msg_dict[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
             msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
             msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
-        if value['clx_ident'] in RedisMsg_Dict.keys():
+        if value['clx_ident'] in RedisMsg_Dict.keys() and key in msg_dict.keys():
             # 如果该订单撤单,则重新赋值撤单策略
             msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
             msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
-        if value['clx_ident'][-1] == '0' and value['state'] == '已撤':
-            if key in msg_dict.keys():
-                msg_dict[key]['clx_stg'] = 'HAND'
-                msg_dict[key]['clx_msg'] = 'Manual'
-
+        if value['clx_ident'][-1] == '0' and value['state'] == '已撤' and key in msg_dict.keys():
+            msg_dict[key]['clx_stg'] = 'HAND'
+            msg_dict[key]['clx_msg'] = 'Manual'
+    
     OrdMsg += list(msg_dict.values())
 
     # 更新本次读取到的位置
