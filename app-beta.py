@@ -579,8 +579,9 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
         elif item['account_no'] == REM_ACC and item['Idx'] == 0:
             if key not in REM_OrdDict.keys():
                 REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
-            elif item['seq'] != 0:
-                # 如果key已在缓存队列,但seq变为0,说明重启,不更新数据
+            # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
+            # 若重启,已存seq为最小seq,逻辑相同
+            elif item['seq'] != 0 and (item['seq'] < REM_OrdDict[key][1] or REM_OrdDict[key][1] == 0):
                 REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
         elif item['account_no'] == LC_ACC:
             if key not in LC_OrdDict.keys():
@@ -642,6 +643,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             _key = item[0:6] + '-' + LC_OrdDict[item][0]
             UST_Seq = 0
             REM_Seq = 0
+            LC_Seq = LC_OrdDict[item][1]
 
             if item in REM_A5Dict.keys():
                 REMA5_Seq = REM_A5Dict[item][1]
@@ -962,7 +964,7 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
         # 策略大类-撤单
         elif data['stg_cat'] == 3:
             RedisMsg_Dict[key] = {'clx_stg': data['stg_name']}
-            if   data['stg_name'] == 'CancelLowB1vol':
+            if   data['stg_name'] == 'CancelByLowB1vol':
                 if 'totalaskvol' in data['msg'].keys():
                     b1vol = data['msg']['b1vol'] - data['msg']['totalaskvol']
                 else:
@@ -981,9 +983,9 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                     else:
                         RedisMsg_Dict[key]['clx_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], data['msg']['way'])
             elif data['stg_name'] == 'CancelClocking':
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
             elif data['stg_name'] == 'CancelReduceB1vol':
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
             elif data['stg_name'] == 'CancelB1volFallBack':
                 RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{}".format(data['msg']['b1vol'], data['msg']['max_b1vol'], data['msg']['ratio'])
             elif data['stg_name'] == 'CancelCallauction':
@@ -993,7 +995,6 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             else:
                 RedisMsg_Dict[key]['clx_msg'] = "NULL"
 
-
     # 根据redismsg构造msg_dict(1个key可能对应多个订单,匹配ident_id)
     for key, value in OrdDict.items():
         if value['Ident_id'] in RedisMsg_Dict.keys():
@@ -1002,11 +1003,17 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             msg_dict[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
             msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
             msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
-        if value['clx_ident'] in RedisMsg_Dict.keys() and key in msg_dict.keys():
+        if value['clx_ident'] in RedisMsg_Dict.keys():
+            if key not in msg_dict.keys():
+                msg_dict[key] = value
+            msg_dict[key]['stg_name'] = 'HAND'
             # 如果该订单撤单,则重新赋值撤单策略
             msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
             msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
-        if value['clx_ident'][-1] == '0' and value['state'] == '已撤' and key in msg_dict.keys():
+        if value['clx_ident'][-1] == '0' and value['state'] == '已撤':
+            if key not in msg_dict.keys():
+                msg_dict[key] = value
+            msg_dict[key]['stg_name'] = 'HAND'
             msg_dict[key]['clx_stg'] = 'HAND'
             msg_dict[key]['clx_msg'] = 'Manual'
     
