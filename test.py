@@ -1,9 +1,9 @@
-from datetime import datetime
+import re
+ 
+# 定义你的模式，只捕获括号内的数字
+pattern = r's(\d+)pr'
+# 示例字符串
+test_str = "s2pr"
+match = int(re.findall(pattern, test_str)[0])
 
-now = int(datetime.now().strftime("%H%M%S"))
-_start = int('091200')
-_end   = int('232500')
-
-if now > _start and now < _end:
-    print("now={} > start={}".format(now, _start))
-    print("now={} < end  ={}".format(now, _end))
+print(match)

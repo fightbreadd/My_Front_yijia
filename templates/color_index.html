@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>颜色展示</title>
+    <style>
+        .color-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 20px;
+        }
+        .color-box {
+            width: 150px;
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            text-shadow: 0 0 3px rgba(0,0,0,0.5);
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+    <h1 style="text-align: center;">颜色示例</h1>
+    <div class="color-container">
+        {% for color in colors %}
+            <div class="color-box" style="background-color: {{ color }};">
+                {{ color }}
+            </div>
+        {% endfor %}
+    </div>
+</body>
+</html>    

@@ -1,6 +1,7 @@
 from flask import Flask, request, render_template, jsonify
 from pymongo import MongoClient as mc
 from datetime import datetime, timedelta
+from enum import IntEnum
 import threading
 import configparser
 import redis
@@ -32,6 +33,15 @@ STATE_DICT = {
     5: "已撤",
     6: "拒绝",
 }
+
+
+class QuoteTypes(IntEnum):
+    UplimitInfo = 1,
+    Tree = 2,
+    Snap = 3,
+    BigOrder = 4,
+    FrontVol = 5,
+    TradeReport = 6,
 
 
 def MongoLogin(config: str, sec: str):
@@ -517,14 +527,14 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, Sym
             IdentId = str(acc_id) + '_' + str(market) + '_' + str(data['exec_id'])
             ClxId   = 'NULL'
             ord_dict_2[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'vol': data['vol'],
-                               'clx_ident': ClxId, 'Ident_id': IdentId, 'state': STATE_DICT[data['state']]
+                               'clx_ident': ClxId, 'Ident_id': IdentId, 'state': STATE_DICT[data['state']],
                             }
         else:
-            # 构造3期订单mongo信息字典(用于展示订单数据)
+            # 构造3期订单mongo信息字典(用于展示订单数据),IsMatch用于标记是否已匹配(避免多次重复匹配)
             IdentId = str(acc_id) + '_' + str(market) + '_' + str(data['exec_id'])
             ClxId   = str(acc_id) + '_' + str(market) + '_' + str(data['clx_exec_id'])
             ord_dict_3[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'vol': data['vol'],
-                               'clx_ident': ClxId, 'Ident_id': IdentId, 'state': STATE_DICT[data['state']]
+                               'clx_ident': ClxId, 'Ident_id': IdentId, 'state': STATE_DICT[data['state']],
                             }
 
         # 构造报单字典(用于展示全息图例)
@@ -840,9 +850,8 @@ def Get_Nano(nanoseconds):
     return ns
 
 
-def Get_UpGrade_Msg_2(client, OrdMsg: list, OrdDict: dict, Locat: int):
+def Get_UpGrade_Msg_2(client, OrdMsg: dict, OrdDict: dict, Locat: int):
     # 获取2期订单报撤明细
-    msg_dict = {}
     list_data = client.lrange('StgLog', Locat, -1)
     parsed_data = []
     # 逐条解析JSON格式的数据，并添加异常处理
@@ -861,41 +870,39 @@ def Get_UpGrade_Msg_2(client, OrdMsg: list, OrdDict: dict, Locat: int):
         # 策略大类-买入
         if data['stg_cat'] == 1:
             if key in OrdDict.keys():
-                msg_dict[key] = OrdDict[key]
+                OrdMsg[key] = OrdDict[key]
                 if 'atime' in data['msg'].keys():
                     ApiNs = Get_Nano(data['msg']['atime'])
                 else:
                     ApiNs = 0
-                msg_dict[key]['stg_name'] = data['stg_name']
-                msg_dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
+                OrdMsg[key]['stg_name'] = data['stg_name']
+                OrdMsg[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
                                                                                     data['msg']['b1vol'], data['msg']['min_vol'])
-                msg_dict[key]['ApiNs']    = ApiNs
-                msg_dict[key]['clx_stg']  = "NULL"
-                msg_dict[key]['msg']      = "NULL"
+                OrdMsg[key]['ApiNs']    = ApiNs
+                OrdMsg[key]['clx_stg']  = "NULL"
+                OrdMsg[key]['msg']      = "NULL"
         # 策略大类-撤单(撤单msg晚于报单msg)
         elif data['stg_cat'] == 3:
-            if key in msg_dict.keys():
-                msg_dict[key]['clx_stg'] = data['stg_name']
+            if key in OrdMsg.keys():
+                OrdMsg[key]['clx_stg'] = data['stg_name']
                 if   data['stg_name'] == 'DEAL':
-                    msg_dict[key]['clx_msg'] = "last {} seconds".format(data['msg']['last_sec'])
+                    OrdMsg[key]['clx_msg'] = "last {} seconds".format(data['msg']['last_sec'])
                 elif data['stg_name'] == 'TICK':
-                    msg_dict[key]['clx_msg'] = "b1vol={} < max_vol={}*{}".format(data['msg']['now_b1vol'], data['msg']['min_vol'], data['msg']['decrease_r'])
+                    OrdMsg[key]['clx_msg'] = "b1vol={} < max_vol={}*{}".format(data['msg']['now_b1vol'], data['msg']['min_vol'], data['msg']['decrease_r'])
                 elif data['stg_name'] == 'R1R2':
-                    msg_dict[key]['clx_msg'] = "r1r2={}, myb1vol={} < {}".format(data['msg']['r1r2'], data['msg']['my_b1vol'], data['msg']['min_vol'])
+                    OrdMsg[key]['clx_msg'] = "r1r2={}, myb1vol={} < {}".format(data['msg']['r1r2'], data['msg']['my_b1vol'], data['msg']['min_vol'])
                 elif data['stg_name'] == 'SELL_CANCEL':
-                    msg_dict[key]['clx_msg'] = 'sellqty={}, myb1vol={} < {}'.format(data['msg']['sell_qty'], data['msg']['my_b1vol'], data['msg']['min_vol'])
+                    OrdMsg[key]['clx_msg'] = 'sellqty={}, myb1vol={} < {}'.format(data['msg']['sell_qty'], data['msg']['my_b1vol'], data['msg']['min_vol'])
                 elif data['stg_name'] == 'TOTALAMT':
-                    msg_dict[key]['clx_msg'] = "Totalb1vol={} < {}".format(data['msg']['now_b1vol'], data['msg']['min_vol'])
+                    OrdMsg[key]['clx_msg'] = "Totalb1vol={} < {}".format(data['msg']['now_b1vol'], data['msg']['min_vol'])
                 elif data['stg_name'] == 'B1TICK':
-                    msg_dict[key]['clx_msg'] = "myb1vol={} < pastb1vol={}*{}, b1volahead={}<{} at {} second".format(
+                    OrdMsg[key]['clx_msg'] = "myb1vol={} < pastb1vol={}*{}, b1volahead={}<{} at {} second".format(
                         data['msg']['now_b1vol'], data['msg']['past_b1vol'], data['msg']['decrease_r'], data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'] 
                     )
                 elif data['stg_name'] == 'B1VOL':
-                    msg_dict[key]['clx_msg'] = "myb1vol={} < {} at {} second".format(data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'])
+                    OrdMsg[key]['clx_msg'] = "myb1vol={} < {} at {} second".format(data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'])
                 else:
-                    msg_dict[key]['clx_msg'] = "NULL"
- 
-    OrdMsg += list(msg_dict.values())
+                    OrdMsg[key]['clx_msg'] = "NULL"
 
     # 更新本次读取到的位置
     Locat += len(list_data)
@@ -903,9 +910,33 @@ def Get_UpGrade_Msg_2(client, OrdMsg: list, OrdDict: dict, Locat: int):
     return OrdMsg, Locat
 
 
+def Get_sNpr(my_dict: dict):
+    for key in my_dict.keys():
+        if isinstance(key, str) and len(key) == 4 and key[0] == 's' and key[2:4] == 'pr':
+            try:
+                n = int(key[1])
+                if 1 <= n <= 10:
+                    return key, n
+            except ValueError:
+                continue  
+
+
+def GetWay(way:int):
+    way_map = {
+        QuoteTypes.UplimitInfo.value:"逐笔",
+        QuoteTypes.Tree:"建树",
+        QuoteTypes.Snap:"快照",
+        QuoteTypes.BigOrder:"大单",
+        QuoteTypes.FrontVol:"订单前买一量",
+        QuoteTypes.TradeReport:"成交",
+    }
+    if way not in way_map.keys():
+        return way
+    return way_map[way]
+
+
 def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
     # 获取3期订单报撤明细
-    msg_dict = {}
     list_data   = client.lrange('StgLog', Locat, -1)
     parsed_data = []
     # 逐条解析JSON格式的数据，并添加异常处理
@@ -942,9 +973,10 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                 # 3期手动买入
                 RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
             elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
+                snpr, n = Get_sNpr(data['msg'])
                 # 3期定时定量/定时定比例买入
-                RedisMsg_Dict[key]['send_msg'] = "sxpr={},pr={},sendvol={},sendedvol={},targetvol={}".format(
-                        data['msg']['sxpr'],data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
+                RedisMsg_Dict[key]['send_msg'] = "s{}pr={},pr={},sendvol={},sendedvol={},targetvol={}".format(n, data['msg'][snpr],
+                        data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
             elif data['stg_name'] == 'BuyCaB2VolStrategy':
                 RedisMsg_Dict[key]['send_msg'] = "buy2vol={}>{}".format(data['msg']['b2vol'], data['msg']['cond_vol'])
             else:
@@ -964,32 +996,36 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
         # 策略大类-撤单
         elif data['stg_cat'] == 3:
             RedisMsg_Dict[key] = {'clx_stg': data['stg_name']}
-            if   data['stg_name'] == 'CancelByLowB1vol':
+            if 'way' in data['msg'].keys():
+                Way = GetWay(int(data['msg']['way']))
+            else:
+                Way = 0
+            if data['stg_name'] == 'CancelByLowB1vol':
                 if 'totalaskvol' in data['msg'].keys():
                     b1vol = data['msg']['b1vol'] - data['msg']['totalaskvol']
                 else:
                     b1vol = data['msg']['b1vol']
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{} By {}".format(b1vol, data['msg']['cond_vol'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{} By {}".format(b1vol, data['msg']['cond_vol'], Way)
             elif data['stg_name'] == 'CancelBySellOrder':
                 RedisMsg_Dict[key]['clx_msg'] = "sellvol={}>{}".format(data['msg']['sell_vol'], data['msg']['cond_vol'])
             elif data['stg_name'] == 'CancelAntiHeadshot':
                 if 'trade_time' in data['msg'].keys():
                     # 成交撤单
-                    RedisMsg_Dict[key]['clx_msg'] = "TradeTime:{}<{} By {}".format(data['msg']['trade_time'], data['msg']['end_time'], data['msg']['way'])
+                    RedisMsg_Dict[key]['clx_msg'] = "TradeTime:{}<{} By {}".format(data['msg']['trade_time'], data['msg']['end_time'], Way)
                 else:
                     # 订单前买一量
                     if data['msg']['front_vol'] < data['msg']['cond_vol']:
-                        RedisMsg_Dict[key]['clx_msg'] = "Frontvol:{}<{} By {}".format(data['msg']['front_vol'], data['msg']['cond_vol'], data['msg']['way'])
+                        RedisMsg_Dict[key]['clx_msg'] = "Frontvol:{}<{} By {}".format(data['msg']['front_vol'], data['msg']['cond_vol'], Way)
                     else:
-                        RedisMsg_Dict[key]['clx_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], data['msg']['way'])
+                        RedisMsg_Dict[key]['clx_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], Way)
             elif data['stg_name'] == 'CancelClocking':
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
             elif data['stg_name'] == 'CancelReduceB1vol':
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
             elif data['stg_name'] == 'CancelB1volFallBack':
                 RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{}".format(data['msg']['b1vol'], data['msg']['max_b1vol'], data['msg']['ratio'])
             elif data['stg_name'] == 'CancelCallauction':
-                RedisMsg_Dict[key]['clx_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], data['msg']['way'])
+                RedisMsg_Dict[key]['clx_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], Way)
             elif data['stg_name'] == 'CancelManualSingle' or data['stg_name'] == 'CancelManualSell' or data['stg_name'] == 'CancelManualBuy':
                 RedisMsg_Dict[key]['clx_msg'] = "Manual"
             else:
@@ -997,27 +1033,27 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
 
     # 根据redismsg构造msg_dict(1个key可能对应多个订单,匹配ident_id)
     for key, value in OrdDict.items():
+        # 匹配报单
         if value['Ident_id'] in RedisMsg_Dict.keys():
-            msg_dict[key] = value
-            msg_dict[key]['stg_name'] = RedisMsg_Dict[value['Ident_id']]['stg_name']
-            msg_dict[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
-            msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
-            msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
-        if value['clx_ident'] in RedisMsg_Dict.keys():
-            if key not in msg_dict.keys():
-                msg_dict[key] = value
-            msg_dict[key]['stg_name'] = 'HAND'
+            OrdMsg[key] = value
+            OrdMsg[key]['stg_name'] = RedisMsg_Dict[value['Ident_id']]['stg_name']
+            OrdMsg[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
+            OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
+            OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
+        # 匹配撤单
+        if value['clx_ident'] in RedisMsg_Dict.keys() and value['state'] == '已撤':
+            if key not in OrdMsg.keys():
+                OrdMsg[key] = value
+            OrdMsg[key]['stg_name'] = 'HAND'
             # 如果该订单撤单,则重新赋值撤单策略
-            msg_dict[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
-            msg_dict[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
+            OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
+            OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
         if value['clx_ident'][-1] == '0' and value['state'] == '已撤':
-            if key not in msg_dict.keys():
-                msg_dict[key] = value
-            msg_dict[key]['stg_name'] = 'HAND'
-            msg_dict[key]['clx_stg'] = 'HAND'
-            msg_dict[key]['clx_msg'] = 'Manual'
-    
-    OrdMsg += list(msg_dict.values())
+            if key not in OrdMsg.keys():
+                OrdMsg[key] = value
+            OrdMsg[key]['stg_name'] = 'HAND'
+            OrdMsg[key]['clx_stg'] = 'HAND'
+            OrdMsg[key]['clx_msg'] = 'Manual'
 
     # 更新本次读取到的位置
     Locat += len(list_data)
@@ -1528,8 +1564,8 @@ def update_snapshot():
     MongoOrd_2   = {}
     MongoOrd_3   = {}
 
-    OrdMsg_2     = []
-    OrdMsg_3     = []
+    OrdMsg_2     = {}
+    OrdMsg_3     = {}
     RedisLocat_2 = 0
     RedisLocat_3 = 0
 
@@ -1544,10 +1580,10 @@ def update_snapshot():
         OrdMsg_2, RedisLocat_2 = GetUpGradeMsg_2(OrdMsg_2, MongoOrd_2, RedisLocat_2)
         OrdMsg_3, RedisLocat_3 = GetUpGradeMsg_3(OrdMsg_3, MongoOrd_3, RedisLocat_3)
 
-        OrdMsg = OrdMsg_2 + OrdMsg_3
-
         # 更新涨停股票切片
         UplimitSnapShot = GetSnapShot(UsrOrdDict)
+
+        OrdMsg = list(OrdMsg_2.values()) + list(OrdMsg_3.values())
 
         for key, value in UplimitSnapShot.items():
             value[0] = json.dumps(value[0])
