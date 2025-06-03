@@ -879,6 +879,7 @@ def Get_UpGrade_Msg_2(client, OrdMsg: dict, OrdDict: dict, Locat: int):
                 OrdMsg[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
                                                                                     data['msg']['b1vol'], data['msg']['min_vol'])
                 OrdMsg[key]['ApiNs']    = ApiNs
+                # OrdMsg[key]['Session']  = data['session_id']
                 OrdMsg[key]['clx_stg']  = "NULL"
                 OrdMsg[key]['msg']      = "NULL"
         # 策略大类-撤单(撤单msg晚于报单msg)
@@ -955,12 +956,17 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             market = 2
         key = str(data['account_id']) + '_' + str(market) + '_' + str(data['exec_id'])
         # 策略大类-买入
-        if data['stg_cat'] == 1:
+        if 'stg_cat' in data.keys() and data['stg_cat'] == 1:
             if 'atime' in data['msg'].keys():
                 ApiNs = Get_Nano(data['msg']['atime'])
             else:
                 ApiNs = 0
-            RedisMsg_Dict[key] = {'stg_name': data['stg_name']}
+            
+            if key in RedisMsg_Dict.keys():
+                RedisMsg_Dict[key]['stg_name'] = data['stg_name']
+            else:
+                RedisMsg_Dict[key] = {'stg_name': data['stg_name']}
+            
             if data['stg_name'] == 'MinTotalAskVol':
                 # 3期总卖量压单买入
                 if 'ltime' not in data['msg'].keys():
@@ -994,7 +1000,7 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             RedisMsg_Dict[key]['clx_stg'] = 'NULL'
             RedisMsg_Dict[key]['clx_msg'] = "NULL"
         # 策略大类-撤单
-        elif data['stg_cat'] == 3:
+        elif 'stg_cat' in data.keys() and data['stg_cat'] == 3:
             RedisMsg_Dict[key] = {'clx_stg': data['stg_name']}
             if 'way' in data['msg'].keys():
                 Way = GetWay(int(data['msg']['way']))
@@ -1030,6 +1036,21 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                 RedisMsg_Dict[key]['clx_msg'] = "Manual"
             else:
                 RedisMsg_Dict[key]['clx_msg'] = "NULL"
+        elif 'msg_type' in data.keys():
+            # 报单-2
+            if data['msg_type'] == 2:
+                if key in RedisMsg_Dict.keys():
+                    RedisMsg_Dict[key]['ApiNs'] = Get_Nano(data['atime'])
+                    RedisMsg_Dict[key]['Session'] = data['session_id']
+                else:
+                    RedisMsg_Dict[key] = {'ApiNs': Get_Nano(data['atime'])}
+                    RedisMsg_Dict[key]['Session'] = data['session_id']
+            # 撤单-3
+            elif data['msg_type'] == 3:
+                pass
+            # 定位-5
+            elif data['msg_type'] == 5:
+                pass
 
     # 根据redismsg构造msg_dict(1个key可能对应多个订单,匹配ident_id)
     for key, value in OrdDict.items():

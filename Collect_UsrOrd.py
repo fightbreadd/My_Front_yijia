@@ -28,6 +28,7 @@ NameDict = {
     # 17:   "昊阳3号_苏州",
     # 18:   "昊阳3号_上海",
     # 19:   "昊阳6号",
+    # 20:   "华彩1号",
     # 96:   "UST"
     # 98:   "LC"
 }
@@ -119,6 +120,9 @@ def QueryStream(client, key: str, stream_id: int, NameDict: dict):
                 dict_data = json.loads(str_data)
             except UnicodeDecodeError as err:
                 PrintLog("UnicodeDecodeError:{}".format(err))
+                continue
+            except json.JSONDecodeError as errjson:
+                PrintLog("Problematic JSON:{}".format(errjson.doc[errjson.pos:errjson.pos+50]))  # 打印出出错的 JSON 部分
                 continue
             if dict_data['msg_type'] == 8 and dict_data['strategy'] == 1:
                 if dict_data['account_id'] in NameDict.keys():
