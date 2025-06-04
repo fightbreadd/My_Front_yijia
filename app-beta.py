@@ -342,34 +342,37 @@ def Get_TickLevel(client, basename, tablename, SymbolDict: dict, cyb_PrDict: dic
     MIN_Price = 0.00005
 
     for data in table.find():
-        # 构建 超过20日收高list
-        if data['code'] in SymbolDict.keys() and data['last_pr'] > SymbolDict[data['code']]['close_20'] - MIN_Price:
-            Name = SymbolDict[data['code']]['name']
-            # 剔除ST股票
-            if "ST" in Name:
-                continue
-            Close20 = SymbolDict[data['code']]['close_20']
-            close20_list.append({"code": data['code'], "codename": Name, "close20": Close20, "Lastpr": data['last_pr']})
+        try:
+            # 构建 超过20日收高list
+            if data['code'] in SymbolDict.keys() and data['last_pr'] > SymbolDict[data['code']]['close_20'] - MIN_Price:
+                Name = SymbolDict[data['code']]['name']
+                # 剔除ST股票
+                if "ST" in Name:
+                    continue
+                Close20 = SymbolDict[data['code']]['close_20']
+                close20_list.append({"code": data['code'], "codename": Name, "close20": Close20, "Lastpr": data['last_pr']})
 
-        # 构建涨停次数dict
-        if data['code'] in UpTimeDict.keys():
-            # 非首次涨停,更新时间/成交价/涨停次数
-            if int(data['datatime'].strftime("%H%M%S")) != UpTimeDict[data['code']]['time']:
-                UpTimeDict[data['code']]['time'] = int(data['datatime'].strftime("%H%M%S"))
-                # 如果当前是涨停价且上一次成交价低于涨停价
-                if UpTimeDict[data['code']]['last_pr'] < data['uplimit_pr'] - MIN_Price and data['last_pr'] > data['uplimit_pr'] - MIN_Price:
-                    UpTimeDict[data['code']]['uptimes'] += 1
-                UpTimeDict[data['code']]['last_pr'] = data['last_pr']
-        else:
-            # 首次涨停
-            if data['last_pr'] > data['uplimit_pr'] - MIN_Price:
-                if data['code'] in SymbolDict.keys():
-                    Name = SymbolDict[data['code']]['name']
-                else:
-                    Name = data['code']
-                UpTimeDict[data['code']] = {'code': data['code'], 'codename': Name, 'time': int(data['datatime'].strftime("%H%M%S")), 
-                                             'last_pr': data['last_pr'], 'uptimes': 1}
-        
+            # 构建涨停次数dict
+            if data['code'] in UpTimeDict.keys():
+                # 非首次涨停,更新时间/成交价/涨停次数
+                if int(data['datatime'].strftime("%H%M%S")) != UpTimeDict[data['code']]['time']:
+                    UpTimeDict[data['code']]['time'] = int(data['datatime'].strftime("%H%M%S"))
+                    # 如果当前是涨停价且上一次成交价低于涨停价
+                    if UpTimeDict[data['code']]['last_pr'] < data['uplimit_pr'] - MIN_Price and data['last_pr'] > data['uplimit_pr'] - MIN_Price:
+                        UpTimeDict[data['code']]['uptimes'] += 1
+                    UpTimeDict[data['code']]['last_pr'] = data['last_pr']
+            else:
+                # 首次涨停
+                if data['last_pr'] > data['uplimit_pr'] - MIN_Price:
+                    if data['code'] in SymbolDict.keys():
+                        Name = SymbolDict[data['code']]['name']
+                    else:
+                        Name = data['code']
+                    UpTimeDict[data['code']] = {'code': data['code'], 'codename': Name, 'time': int(data['datatime'].strftime("%H%M%S")), 
+                                                'last_pr': data['last_pr'], 'uptimes': 1}
+        except Exception as e:
+            continue
+
         # 判断刷新时间(剔除停牌股票)
         if int(data['datatime'].strftime("%H%M%S")) < 93000:
             continue
@@ -950,107 +953,118 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
     RedisMsg_Dict = {}
     # 输出解析后的数据查看结果
     for data in parsed_data:
-        if data['code'][0] == '6':
-            market = 1
-        else:
-            market = 2
-        key = str(data['account_id']) + '_' + str(market) + '_' + str(data['exec_id'])
-        # 策略大类-买入
-        if 'stg_cat' in data.keys() and data['stg_cat'] == 1:
-            if 'atime' in data['msg'].keys():
-                ApiNs = Get_Nano(data['msg']['atime'])
+        try:
+            if data['code'][0] == '6':
+                market = 1
             else:
-                ApiNs = 0
-            
-            if key in RedisMsg_Dict.keys():
-                RedisMsg_Dict[key]['stg_name'] = data['stg_name']
-            else:
-                RedisMsg_Dict[key] = {'stg_name': data['stg_name']}
-            
-            if data['stg_name'] == 'MinTotalAskVol':
-                # 3期总卖量压单买入
-                if 'ltime' not in data['msg'].keys():
-                    _time = data['msg']['qtime']
+                market = 2
+            key = str(data['account_id']) + '_' + str(market) + '_' + str(data['exec_id'])
+            # 策略大类-买入
+            if 'stg_cat' in data.keys() and data['stg_cat'] == 1:
+                if 'atime' in data['msg'].keys():
+                    ApiNs = Get_Nano(data['msg']['atime'])
                 else:
-                    _time = format_nanoseconds(data['msg']['ltime'])
-                RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},".format(_time, data['msg']['seq'], data['msg']['totalaskvol'] - data['msg']['b1vol'], 
-                                                                                    data['msg']['cond_vol'])
-            elif data['stg_name'] == 'Manual':
-                # 3期手动买入
-                RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
-            elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
-                snpr, n = Get_sNpr(data['msg'])
-                # 3期定时定量/定时定比例买入
-                RedisMsg_Dict[key]['send_msg'] = "s{}pr={},pr={},sendvol={},sendedvol={},targetvol={}".format(n, data['msg'][snpr],
-                        data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
-            elif data['stg_name'] == 'BuyCaB2VolStrategy':
-                RedisMsg_Dict[key]['send_msg'] = "buy2vol={}>{}".format(data['msg']['b2vol'], data['msg']['cond_vol'])
-            else:
-                # 3期其他买入
-                if 'ltime' not in data['msg'].keys():
-                    _time = data['msg']['qtime']
-                    RedisMsg_Dict[key]['send_msg'] = "{},b1vol={}>{}".format(_time, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
-                                                                                      data['msg']['cond_vol'])
-                else:
-                    _time = format_nanoseconds(data['msg']['ltime'])
-                    seq   = data['msg']['seq']
-                    RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(_time, seq, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
-                                                                                             data['msg']['cond_vol'])
-            RedisMsg_Dict[key]['ApiNs']   = ApiNs
-            RedisMsg_Dict[key]['clx_stg'] = 'NULL'
-            RedisMsg_Dict[key]['clx_msg'] = "NULL"
-        # 策略大类-撤单
-        elif 'stg_cat' in data.keys() and data['stg_cat'] == 3:
-            RedisMsg_Dict[key] = {'clx_stg': data['stg_name']}
-            if 'way' in data['msg'].keys():
-                Way = GetWay(int(data['msg']['way']))
-            else:
-                Way = 0
-            if data['stg_name'] == 'CancelByLowB1vol':
-                if 'totalaskvol' in data['msg'].keys():
-                    b1vol = data['msg']['b1vol'] - data['msg']['totalaskvol']
-                else:
-                    b1vol = data['msg']['b1vol']
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{} By {}".format(b1vol, data['msg']['cond_vol'], Way)
-            elif data['stg_name'] == 'CancelBySellOrder':
-                RedisMsg_Dict[key]['clx_msg'] = "sellvol={}>{}".format(data['msg']['sell_vol'], data['msg']['cond_vol'])
-            elif data['stg_name'] == 'CancelAntiHeadshot':
-                if 'trade_time' in data['msg'].keys():
-                    # 成交撤单
-                    RedisMsg_Dict[key]['clx_msg'] = "TradeTime:{}<{} By {}".format(data['msg']['trade_time'], data['msg']['end_time'], Way)
-                else:
-                    # 订单前买一量
-                    if data['msg']['front_vol'] < data['msg']['cond_vol']:
-                        RedisMsg_Dict[key]['clx_msg'] = "Frontvol:{}<{} By {}".format(data['msg']['front_vol'], data['msg']['cond_vol'], Way)
-                    else:
-                        RedisMsg_Dict[key]['clx_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], Way)
-            elif data['stg_name'] == 'CancelClocking':
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
-            elif data['stg_name'] == 'CancelReduceB1vol':
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
-            elif data['stg_name'] == 'CancelB1volFallBack':
-                RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{}".format(data['msg']['b1vol'], data['msg']['max_b1vol'], data['msg']['ratio'])
-            elif data['stg_name'] == 'CancelCallauction':
-                RedisMsg_Dict[key]['clx_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], Way)
-            elif data['stg_name'] == 'CancelManualSingle' or data['stg_name'] == 'CancelManualSell' or data['stg_name'] == 'CancelManualBuy':
-                RedisMsg_Dict[key]['clx_msg'] = "Manual"
-            else:
-                RedisMsg_Dict[key]['clx_msg'] = "NULL"
-        elif 'msg_type' in data.keys():
-            # 报单-2
-            if data['msg_type'] == 2:
+                    ApiNs = 0
+                
                 if key in RedisMsg_Dict.keys():
-                    RedisMsg_Dict[key]['ApiNs'] = Get_Nano(data['atime'])
-                    RedisMsg_Dict[key]['Session'] = data['session_id']
+                    RedisMsg_Dict[key]['stg_name'] = data['stg_name']
                 else:
-                    RedisMsg_Dict[key] = {'ApiNs': Get_Nano(data['atime'])}
-                    RedisMsg_Dict[key]['Session'] = data['session_id']
-            # 撤单-3
-            elif data['msg_type'] == 3:
-                pass
-            # 定位-5
-            elif data['msg_type'] == 5:
-                pass
+                    RedisMsg_Dict[key] = {'stg_name': data['stg_name']}
+                
+                if data['stg_name'] == 'MinTotalAskVol':
+                    # 3期总卖量压单买入
+                    if 'ltime' not in data['msg'].keys():
+                        _time = data['msg']['qtime']
+                    else:
+                        _time = format_nanoseconds(data['msg']['ltime'])
+                    RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},".format(_time, data['msg']['seq'], data['msg']['totalaskvol'] - data['msg']['b1vol'], 
+                                                                                        data['msg']['cond_vol'])
+                elif data['stg_name'] == 'Manual':
+                    # 3期手动买入
+                    RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
+                elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
+                    snpr, n = Get_sNpr(data['msg'])
+                    # 3期定时定量/定时定比例买入
+                    RedisMsg_Dict[key]['send_msg'] = "s{}pr={},pr={},sendvol={},sendedvol={},targetvol={}".format(n, data['msg'][snpr],
+                            data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
+                elif data['stg_name'] == 'BuyCaB2VolStrategy':
+                    RedisMsg_Dict[key]['send_msg'] = "buy2vol={}>{}".format(data['msg']['b2vol'], data['msg']['cond_vol'])
+                else:
+                    # 3期其他买入
+                    if 'ltime' not in data['msg'].keys():
+                        _time = data['msg']['qtime']
+                        RedisMsg_Dict[key]['send_msg'] = "{},b1vol={}>{}".format(_time, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
+                                                                                        data['msg']['cond_vol'])
+                    else:
+                        _time = format_nanoseconds(data['msg']['ltime'])
+                        seq   = data['msg']['seq']
+                        RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(_time, seq, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
+                                                                                                data['msg']['cond_vol'])
+                RedisMsg_Dict[key]['ApiNs']   = ApiNs
+                RedisMsg_Dict[key]['clx_stg'] = 'NULL'
+                RedisMsg_Dict[key]['clx_msg'] = "NULL"
+            # 策略大类-撤单
+            elif 'stg_cat' in data.keys() and data['stg_cat'] == 3:
+                RedisMsg_Dict[key] = {'clx_stg': data['stg_name']}
+                if 'way' in data['msg'].keys():
+                    Way = GetWay(int(data['msg']['way']))
+                else:
+                    Way = 0
+                if data['stg_name'] == 'CancelByLowB1vol':
+                    if 'totalaskvol' in data['msg'].keys():
+                        b1vol = data['msg']['b1vol'] - data['msg']['totalaskvol']
+                    else:
+                        b1vol = data['msg']['b1vol']
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{} By {}".format(b1vol, data['msg']['cond_vol'], Way)
+                elif data['stg_name'] == 'CancelBySellOrder':
+                    RedisMsg_Dict[key]['clx_msg'] = "sellvol={}>{}".format(data['msg']['sell_vol'], data['msg']['cond_vol'])
+                elif data['stg_name'] == 'CancelAntiHeadshot':
+                    if 'trade_time' in data['msg'].keys():
+                        # 成交撤单
+                        RedisMsg_Dict[key]['clx_msg'] = "TradeTime:{}<{} By {}".format(data['msg']['trade_time'], data['msg']['end_time'], Way)
+                    else:
+                        # 订单前买一量
+                        if data['msg']['front_vol'] < data['msg']['cond_vol']:
+                            RedisMsg_Dict[key]['clx_msg'] = "Frontvol:{}<{} By {}".format(data['msg']['front_vol'], data['msg']['cond_vol'], Way)
+                        else:
+                            RedisMsg_Dict[key]['clx_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], Way)
+                elif data['stg_name'] == 'CancelClocking':
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
+                elif data['stg_name'] == 'CancelReduceB1vol':
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
+                elif data['stg_name'] == 'CancelB1volFallBack':
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{}".format(data['msg']['b1vol'], data['msg']['max_b1vol'], data['msg']['ratio'])
+                elif data['stg_name'] == 'CancelCallauction':
+                    RedisMsg_Dict[key]['clx_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], Way)
+                elif data['stg_name'] == 'CancelManualSingle' or data['stg_name'] == 'CancelManualSell' or data['stg_name'] == 'CancelManualBuy':
+                    RedisMsg_Dict[key]['clx_msg'] = "Manual"
+                else:
+                    RedisMsg_Dict[key]['clx_msg'] = "NULL"
+            elif 'msg_type' in data.keys():
+                # 报单-2
+                if data['msg_type'] == 2:
+                    if key in RedisMsg_Dict.keys():
+                        RedisMsg_Dict[key]['ApiNs'] = Get_Nano(data['atime'])
+                        RedisMsg_Dict[key]['Session']  = data['session_id']
+                    else:
+                        RedisMsg_Dict[key] = {'ApiNs': Get_Nano(data['atime'])}
+                        RedisMsg_Dict[key]['Session']  = data['session_id']
+                        RedisMsg_Dict[key]['stg_name'] = ""
+                        RedisMsg_Dict[key]['send_msg'] = ""
+                        RedisMsg_Dict[key]['clx_stg']  = ""
+                        RedisMsg_Dict[key]['clx_msg']  = ""
+                # 撤单-3
+                elif data['msg_type'] == 3:
+                    pass
+                # 定位-5
+                elif data['msg_type'] == 5:
+                    pass
+        except Exception as e:
+            continue
+
+    # for key, value in RedisMsg_Dict.items():
+    #     if key[0:2] == '3_':
+    #         print(key, value)
 
     # 根据redismsg构造msg_dict(1个key可能对应多个订单,匹配ident_id)
     for key, value in OrdDict.items():
@@ -1059,22 +1073,23 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             OrdMsg[key] = value
             OrdMsg[key]['stg_name'] = RedisMsg_Dict[value['Ident_id']]['stg_name']
             OrdMsg[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
+            OrdMsg[key]['ApiNs']    = RedisMsg_Dict[value['Ident_id']]['ApiNs']
             OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
             OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
         # 匹配撤单
         if value['clx_ident'] in RedisMsg_Dict.keys() and value['state'] == '已撤':
+            # 如果没有匹配到报单策略
             if key not in OrdMsg.keys():
                 OrdMsg[key] = value
-            OrdMsg[key]['stg_name'] = 'HAND'
-            # 如果该订单撤单,则重新赋值撤单策略
-            OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
-            OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
-        if value['clx_ident'][-1] == '0' and value['state'] == '已撤':
-            if key not in OrdMsg.keys():
-                OrdMsg[key] = value
-            OrdMsg[key]['stg_name'] = 'HAND'
-            OrdMsg[key]['clx_stg'] = 'HAND'
-            OrdMsg[key]['clx_msg'] = 'Manual'
+                OrdMsg[key]['stg_name'] = 'HAND'
+            # 已撤但无clx_ident->手动撤单
+            if value['clx_ident'][-1] == '0':
+                OrdMsg[key]['clx_stg'] = 'HAND'
+                OrdMsg[key]['clx_msg'] = 'Manual'
+            else:
+                # 如果该订单撤单,则重新赋值撤单策略
+                OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
+                OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
 
     # 更新本次读取到的位置
     Locat += len(list_data)
