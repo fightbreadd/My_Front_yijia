@@ -370,7 +370,7 @@ def Get_TickLevel(client, basename, tablename, SymbolDict: dict, cyb_PrDict: dic
                         Name = data['code']
                     UpTimeDict[data['code']] = {'code': data['code'], 'codename': Name, 'time': int(data['datatime'].strftime("%H%M%S")), 
                                                 'last_pr': data['last_pr'], 'uptimes': 1}
-        except Exception as e:
+        except Exception as err:
             continue
 
         # 判断刷新时间(剔除停牌股票)
@@ -914,17 +914,6 @@ def Get_UpGrade_Msg_2(client, OrdMsg: dict, OrdDict: dict, Locat: int):
     return OrdMsg, Locat
 
 
-def Get_sNpr(my_dict: dict):
-    for key in my_dict.keys():
-        if isinstance(key, str) and len(key) == 4 and key[0] == 's' and key[2:4] == 'pr':
-            try:
-                n = int(key[1])
-                if 1 <= n <= 10:
-                    return key, n
-            except ValueError:
-                continue  
-
-
 def GetWay(way:int):
     way_map = {
         QuoteTypes.UplimitInfo.value:"逐笔",
@@ -983,9 +972,9 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                     # 3期手动买入
                     RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
                 elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
-                    snpr, n = Get_sNpr(data['msg'])
+                    n = data['msg']['level']
                     # 3期定时定量/定时定比例买入
-                    RedisMsg_Dict[key]['send_msg'] = "s{}pr={},pr={},sendvol={},sendedvol={},targetvol={}".format(n, data['msg'][snpr],
+                    RedisMsg_Dict[key]['send_msg'] = "s{}pr={},pr={},sendvol={},sendedvol={},targetvol={}".format(n, data['msg']['sxpr'],
                             data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
                 elif data['stg_name'] == 'BuyCaB2VolStrategy':
                     RedisMsg_Dict[key]['send_msg'] = "buy2vol={}>{}".format(data['msg']['b2vol'], data['msg']['cond_vol'])
@@ -1029,11 +1018,11 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                         else:
                             RedisMsg_Dict[key]['clx_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], Way)
                 elif data['stg_name'] == 'CancelClocking':
-                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<last={}*{}% By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
                 elif data['stg_name'] == 'CancelReduceB1vol':
-                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{} By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<last={}*{}% By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
                 elif data['stg_name'] == 'CancelB1volFallBack':
-                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*{}".format(data['msg']['b1vol'], data['msg']['max_b1vol'], data['msg']['ratio'])
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*max={}%".format(data['msg']['b1vol'], data['msg']['max_b1vol'], 100-data['msg']['ratio'])
                 elif data['stg_name'] == 'CancelCallauction':
                     RedisMsg_Dict[key]['clx_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], Way)
                 elif data['stg_name'] == 'CancelManualSingle' or data['stg_name'] == 'CancelManualSell' or data['stg_name'] == 'CancelManualBuy':
@@ -1632,7 +1621,7 @@ def update_snapshot():
             UsrOrdDict      = {}
             MongoOrd_2      = {}
             MongoOrd_3      = {}
-            OrdMsg          = {}
+            OrdMsg          = []
             UplimitSnapShot = {}
 
         time.sleep(NotTrade_Interval)
