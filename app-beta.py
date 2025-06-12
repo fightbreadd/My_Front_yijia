@@ -569,7 +569,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
     UST_ACC    = '1600001039'
     REM_ACC    = '02709900326501'
     LC_ACC     = '10708888'
-    REM_A5_ACC = '02700000002201'
+    REM2_ACC = '02700000002201'
     test_symbol = ['000001', '600000']
 
     # 遍历用户已报单list
@@ -589,7 +589,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             elif item['seq'] != 0:
                 # 如果key已在缓存队列,但seq变为0,说明重启,不更新数据
                 UST_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
-        elif item['account_no'] == REM_ACC and item['Idx'] == 0:
+        elif item['account_no'] == LC_ACC:
             if key not in REM_OrdDict.keys():
                 REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
@@ -603,7 +603,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             # 若重启,已存seq为最小seq,逻辑相同
             elif item['seq'] != 0 and (item['seq'] < LC_OrdDict[key][1] or LC_OrdDict[key][1] == 0):
                 LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
-        elif item['account_no'] == REM_A5_ACC:
+        elif item['account_no'] == REM2_ACC:
             if key not in REM_A5Dict.keys():
                 REM_A5Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
