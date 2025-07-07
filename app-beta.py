@@ -569,7 +569,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
     UST_ACC    = '1600001039'
     REM_ACC    = '02709900326501'
     LC_ACC     = '10708888'
-    REM2_ACC = '02700000002201'
+    REM2_ACC   = '02709900344201'
     test_symbol = ['000001', '600000']
 
     # 遍历用户已报单list
@@ -577,8 +577,8 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
         # 没有acc_no\买入次数\当前报单位次\SeqNum
         if len(item['account_no']) <= 0 or 'buy_times' not in item.keys() or 'seq' not in item.keys() or 'Idx' not in item.keys():
             continue
-        # 如果是测试股票
-        if item['code'] in test_symbol:
+        # 如果是测试股票/上海股票
+        if item['code'] in test_symbol or item['code'][0] == '6':
             continue
         # 股票代码 + 报单轮次
         key = item['code'] + str(item['buy_times'])
@@ -589,7 +589,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             elif item['seq'] != 0:
                 # 如果key已在缓存队列,但seq变为0,说明重启,不更新数据
                 UST_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
-        elif item['account_no'] == LC_ACC:
+        elif item['account_no'] == REM_ACC:
             if key not in REM_OrdDict.keys():
                 REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
@@ -882,7 +882,10 @@ def Get_UpGrade_Msg_2(client, OrdMsg: dict, OrdDict: dict, Locat: int):
                 OrdMsg[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
                                                                                     data['msg']['b1vol'], data['msg']['min_vol'])
                 OrdMsg[key]['ApiNs']    = ApiNs
-                # OrdMsg[key]['Session']  = data['session_id']
+                if 'session_id' in data['msg'].keys():
+                    OrdMsg[key]['Session'] = data['msg']['session_id']
+                else:
+                    OrdMsg[key]['Session'] = 0 
                 OrdMsg[key]['clx_stg']  = "NULL"
                 OrdMsg[key]['msg']      = "NULL"
         # 策略大类-撤单(撤单msg晚于报单msg)
@@ -966,8 +969,15 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                         _time = data['msg']['qtime']
                     else:
                         _time = format_nanoseconds(data['msg']['ltime'])
-                    RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},".format(_time, data['msg']['seq'], data['msg']['totalaskvol'] - data['msg']['b1vol'], 
-                                                                                        data['msg']['cond_vol'])
+                    if 'seq' not in data['msg'].keys():
+                        Seq = 0
+                    else:
+                        Seq = data['msg']['seq']
+                    if 'b1vol' in data['msg'].keys():
+                        AskVol = data['msg']['totalaskvol'] - data['msg']['b1vol']
+                    else:
+                        AskVol = data['msg']['totalaskvol']
+                    RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},".format(_time, Seq, AskVol, data['msg']['cond_vol'])
                 elif data['stg_name'] == 'Manual':
                     # 3期手动买入
                     RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
@@ -1034,14 +1044,16 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                 if data['msg_type'] == 2:
                     if key in RedisMsg_Dict.keys():
                         RedisMsg_Dict[key]['ApiNs'] = Get_Nano(data['atime'])
-                        RedisMsg_Dict[key]['Session']  = data['session_id']
                     else:
                         RedisMsg_Dict[key] = {'ApiNs': Get_Nano(data['atime'])}
-                        RedisMsg_Dict[key]['Session']  = data['session_id']
                         RedisMsg_Dict[key]['stg_name'] = ""
                         RedisMsg_Dict[key]['send_msg'] = ""
                         RedisMsg_Dict[key]['clx_stg']  = ""
                         RedisMsg_Dict[key]['clx_msg']  = ""
+                    if 'session_id' in data.keys():
+                        RedisMsg_Dict[key]['Session'] = data['session_id']
+                    else:
+                        RedisMsg_Dict[key]['Session'] = 0   
                 # 撤单-3
                 elif data['msg_type'] == 3:
                     pass
