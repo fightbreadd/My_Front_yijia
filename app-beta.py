@@ -346,6 +346,9 @@ def Get_TickLevel(client, basename, tablename, SymbolDict: dict, cyb_PrDict: dic
             # 构建 超过20日收高list
             if data['code'] in SymbolDict.keys() and data['last_pr'] > SymbolDict[data['code']]['close_20'] - MIN_Price:
                 Name = SymbolDict[data['code']]['name']
+                # 剔除20日收高价格不正确股票
+                if SymbolDict[data['code']]['close_20'] < 0:
+                    continue
                 # 剔除ST股票
                 if "ST" in Name:
                     continue
@@ -1042,6 +1045,7 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             elif 'msg_type' in data.keys():
                 # 报单-2
                 if data['msg_type'] == 2:
+                    RedisMsg_Dict[key]['Session'] = data['session_id']
                     if key in RedisMsg_Dict.keys():
                         RedisMsg_Dict[key]['ApiNs'] = Get_Nano(data['atime'])
                     else:
@@ -1050,10 +1054,6 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                         RedisMsg_Dict[key]['send_msg'] = ""
                         RedisMsg_Dict[key]['clx_stg']  = ""
                         RedisMsg_Dict[key]['clx_msg']  = ""
-                    if 'session_id' in data.keys():
-                        RedisMsg_Dict[key]['Session'] = data['session_id']
-                    else:
-                        RedisMsg_Dict[key]['Session'] = 0   
                 # 撤单-3
                 elif data['msg_type'] == 3:
                     pass
@@ -1077,6 +1077,10 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
             OrdMsg[key]['ApiNs']    = RedisMsg_Dict[value['Ident_id']]['ApiNs']
             OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
             OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
+            if 'Session' in RedisMsg_Dict[value['Ident_id']].keys():
+                OrdMsg[key]['Session'] = RedisMsg_Dict[value['Ident_id']]['Session']
+            else:
+                OrdMsg[key]['Session'] = 0
         # 匹配撤单
         if value['clx_ident'] in RedisMsg_Dict.keys() and value['state'] == '已撤':
             # 如果没有匹配到报单策略
