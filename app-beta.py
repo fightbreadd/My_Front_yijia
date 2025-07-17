@@ -911,11 +911,17 @@ def Get_UpGrade_Msg_2(client, OrdMsg: dict, OrdDict: dict, Locat: int):
                     )
                 elif data['stg_name'] == 'B1VOL':
                     OrdMsg[key]['clx_msg'] = "myb1vol={} < {} at {} second".format(data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'])
+                elif data['stg_name'] == 'FIND_DELAY':
+                    OrdMsg[key]['clx_msg'] = "NotFind in {} ms".format(data['msg']['last_sec'])
                 else:
                     OrdMsg[key]['clx_msg'] = "NULL"
 
     # 更新本次读取到的位置
     Locat += len(list_data)
+
+    # for key, value in OrdMsg.items():
+    #     if key[0:2] == '3_' and value['code'] == '001287':
+    #         print(key, value)
 
     return OrdMsg, Locat
 
@@ -1112,6 +1118,20 @@ def GetTickLevel(CYB_Dict, KCB_Dict, UpTimeDict):
     return Upper20, CYB_Dict, KCB_Dict, UpTimeDict
 
 
+def WriteUplimitTime(UplimitTimeDict: dict):
+    # 向数据库写入涨停次数
+    Table = client_47['StockInfo']['StockFactor']
+
+    for key, value in UplimitTimeDict.items():
+        if key[0] == '6':
+            Key = int('1' + key)
+        else:
+            Key = int('2' + key)
+        
+        update = {"$set": {"UplimitTime": value['uptimes']}}
+        Table.update_one({"_id": Key}, update)
+
+
 def GetJHBuy2(_Cache, Cache_dict: dict):
     # 获取集合买二量递增
     basename  = 'Stock_Info'
@@ -1153,7 +1173,7 @@ def GetAllSendOrd():
 def GetUpGradeMsg_2(OrdMsg: list, OrdDict: dict, Locat: int):
     # 获取47redis报单信息(2期)
     OrdMsg, Locat = Get_UpGrade_Msg_2(client_r_47, OrdMsg, OrdDict, Locat)
-    
+
     return OrdMsg, Locat
 
 
@@ -1484,7 +1504,7 @@ def update_upper20close():
     UpTimesDict      = {
     }
     FilterUptimeDict = {
-        # '300803':{"code": '300803', 'codename': "指南针", "uptimes": 5, 'time': 135710, 'last_pr': 53.53},7
+        # '300803':{"code": '300803', 'codename': "指南针", "uptimes": 5, 'time': 135710, 'last_pr': 53.53},
         # '600598':{"code": '600598', 'codename': "北大荒", "uptimes": 7, 'time': 135710, 'last_pr': 18.98},
         # '600358':{"code": '600358', 'codename': "ST联合", "uptimes": 10, 'time': 135710, 'last_pr': 4.30},
         # '002141':{"code": '002141', 'codename': "*ST贤丰", "uptimes": 8, 'time': 135710, 'last_pr': 1.75}
@@ -1509,6 +1529,11 @@ def update_upper20close():
             for key, value in UpTimesDict.items():
                 if value['uptimes'] >= 3 and 'ST' not in value['codename']:
                     FilterUptimeDict[key] = value
+
+            if len(FilterUptimeDict) > 0:
+                # 向数据库写入涨停次数
+                WriteUplimitTime(FilterUptimeDict)
+
             time.sleep(LastPr_Interval)
         elif now < _start:
             # 清除前一天的缓存

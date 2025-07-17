@@ -503,12 +503,13 @@
             border-radius: 8px;
             overflow: hidden;
             max-height: calc(100vh - 120px); /* 设置最大高度 */
-            overflow-y: auto; /* 允许垂直滚动 */
+            overflow: auto;         /* 同时允许水平和垂直滚动 */
         }
         
         table {
             width: 100%;
             border-collapse: collapse;
+            min-width: max-content;     /* 确保表格不会被压缩 */
         }
         
         th, td {
