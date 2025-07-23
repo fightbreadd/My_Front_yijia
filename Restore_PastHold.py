@@ -77,14 +77,11 @@ def main():
     sec_120 = 'mongo'
     client_120 = MongoLogin(_config, sec_120)
 
-    sec_8 = 'mongo_8'
-    client_8 = MongoLogin(_config, sec_120)
-
     basename    = 'REM_Cloud'
     tablename   = 'totalposition'
     Customtable = 'CustomList'
     # 获取昨仓数据
-    HoldDict = Get_PastHold(client_8, basename, tablename)
+    HoldDict = Get_PastHold(client_120, basename, tablename)
 
     Restore_PastHold(client_120, basename, Customtable, HoldDict)
 

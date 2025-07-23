@@ -856,6 +856,14 @@ def Get_Nano(nanoseconds):
     return ns
 
 
+def NanoWithoutNs_to_HHMMSS(Nano):
+    nanoseconds = Nano * 1000000000
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    formatted_time = dt.strftime('%H:%M:%S')
+    return formatted_time
+
+
 def Get_UpGrade_Msg_2(client, OrdMsg: dict, OrdDict: dict, Locat: int):
     # 获取2期订单报撤明细
     list_data = client.lrange('StgLog', Locat, -1)
@@ -955,17 +963,12 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
     # 输出解析后的数据查看结果
     for data in parsed_data:
         try:
-            if data['code'][0] == '6':
-                market = 1
-            else:
-                market = 2
+            market = 1 if data['code'][0] == '6' else 2
             key = str(data['account_id']) + '_' + str(market) + '_' + str(data['exec_id'])
+
             # 策略大类-买入
             if 'stg_cat' in data.keys() and data['stg_cat'] == 1:
-                if 'atime' in data['msg'].keys():
-                    ApiNs = Get_Nano(data['msg']['atime'])
-                else:
-                    ApiNs = 0
+                ApiNs = Get_Nano(data['msg']['atime']) if 'atime' in data['msg'].keys() else 0
                 
                 if key in RedisMsg_Dict.keys():
                     RedisMsg_Dict[key]['stg_name'] = data['stg_name']
@@ -974,22 +977,15 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                 
                 if data['stg_name'] == 'MinTotalAskVol':
                     # 3期总卖量压单买入
-                    if 'ltime' not in data['msg'].keys():
-                        _time = data['msg']['qtime']
-                    else:
-                        _time = format_nanoseconds(data['msg']['ltime'])
-                    if 'seq' not in data['msg'].keys():
-                        Seq = 0
-                    else:
-                        Seq = data['msg']['seq']
-                    if 'b1vol' in data['msg'].keys():
-                        AskVol = data['msg']['totalaskvol'] - data['msg']['b1vol']
-                    else:
-                        AskVol = data['msg']['totalaskvol']
+                    _time = data['msg']['qtime'] if 'ltime' not in data['msg'].keys() else format_nanoseconds(data['msg']['ltime'])      
+                    Seq = 0 if 'seq' not in data['msg'].keys() else data['msg']['seq']
+                    AskVol = data['msg']['totalaskvol'] - data['msg']['b1vol'] if 'b1vol' in data['msg'].keys() else data['msg']['totalaskvol']
                     RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},".format(_time, Seq, AskVol, data['msg']['cond_vol'])
                 elif data['stg_name'] == 'Manual':
+                    Time = NanoWithoutNs_to_HHMMSS(data['time']) if 'time' in data.keys() else '00:00:00'
                     # 3期手动买入
-                    RedisMsg_Dict[key]['send_msg'] = "[HAND]vol={},price={}".format(data['msg']['vol'], data['msg']['price'])
+                    RedisMsg_Dict[key]['stg_name'] = "手动买入"
+                    RedisMsg_Dict[key]['send_msg'] = "{},vol={},price={}".format(Time, data['msg']['vol'], data['msg']['price'])
                 elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
                     n = data['msg']['level']
                     # 3期定时定量/定时定比例买入
@@ -1045,7 +1041,7 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                 elif data['stg_name'] == 'CancelCallauction':
                     RedisMsg_Dict[key]['clx_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], Way)
                 elif data['stg_name'] == 'CancelManualSingle' or data['stg_name'] == 'CancelManualSell' or data['stg_name'] == 'CancelManualBuy':
-                    RedisMsg_Dict[key]['clx_msg'] = "Manual"
+                    RedisMsg_Dict[key]['clx_msg'] = "手动撤单"
                 else:
                     RedisMsg_Dict[key]['clx_msg'] = "NULL"
             elif 'msg_type' in data.keys():
@@ -1118,18 +1114,42 @@ def GetTickLevel(CYB_Dict, KCB_Dict, UpTimeDict):
     return Upper20, CYB_Dict, KCB_Dict, UpTimeDict
 
 
+def DeletUplimitTime():
+    Table = client_47['Stock_Info']['StockFactor']
+
+    for data in Table.find():
+        if 'UplimitTime' in data.keys():
+            data['UplimitTime'] = 0
+
+
 def WriteUplimitTime(UplimitTimeDict: dict):
     # 向数据库写入涨停次数
-    Table = client_47['StockInfo']['StockFactor']
+    Table = client_47['Stock_Info']['StockFactor']
 
     for key, value in UplimitTimeDict.items():
-        if key[0] == '6':
-            Key = int('1' + key)
-        else:
-            Key = int('2' + key)
+        Market = '1' if key.startswith('6') else '2'
+        Key = int(Market + key)
         
         update = {"$set": {"UplimitTime": value['uptimes']}}
         Table.update_one({"_id": Key}, update)
+
+
+def ClearJHBuy2():
+    Table = client_47['Stock_Info']['JHBuy2List']
+    if Table.estimated_document_count() > 0:
+        Table.delete_many({})
+
+
+def ToDownLoadJHBuy2(JHBuy2: list):
+    if len(JHBuy2) <= 0:
+        return
+    # 向数据库写入集合买二数据
+    Table = client_47['Stock_Info']['JHBuy2List']
+
+    if Table.estimated_document_count() > 0:
+        Table.delete_many({})
+
+    Table.insert_many(JHBuy2)
 
 
 def GetJHBuy2(_Cache, Cache_dict: dict):
@@ -1361,7 +1381,7 @@ tablename  = "StockFactor"
 SymbolDict = GetSymbolDict(client_47, basename, tablename)
 basename   = "REM_Cloud"
 tablename  = "CustomList"
-AccNameDict, NameDict   = GetNameDict(client_120, basename, tablename)
+AccNameDict, NameDict = GetNameDict(client_120, basename, tablename)
 
 # 更新股票列表/20日收高以及用户name
 def update_basedata():
@@ -1432,7 +1452,7 @@ def update_past_hold():
         if now > _start and now < _end:
             time.sleep(120)
         else:
-            time.sleep(30 * 60)
+            time.sleep(5 * 60)
 
         now = datetime.now()
 
@@ -1482,8 +1502,10 @@ def update_upper20close():
     global Upper20Close
     global UpRateRank
     global FilterUptimeDict
-    # 获取当前时间
-    now = int(datetime.now().strftime("%H%M%S"))
+    # 获取当前时间/日期
+    now = datetime.now()
+    Today = now.strftime("%Y%m%d")
+
     Upper20Close = []
 
     # 数据结构见"涨幅排名输出"
@@ -1510,10 +1532,10 @@ def update_upper20close():
         # '002141':{"code": '002141', 'codename': "*ST贤丰", "uptimes": 8, 'time': 135710, 'last_pr': 1.75}
     }
 
-    _start = int('091200')        # 设置交易时间
-    _end   = int('173500')
-    
     while True:
+        _start   = datetime(now.year, now.month, now.day, 9, 12)        # 设置交易时间
+        _end     = datetime(now.year, now.month, now.day, 15,10)
+
         Upper20Close, CYB_PriceDict, KCB_PriceDict, UpTimesDict = GetTickLevel(CYB_PriceDict, KCB_PriceDict, UpTimesDict)
 
         UpRateRank_CYB = GetUpRateRank(CYB_PriceDict, SymbolDict)
@@ -1525,57 +1547,76 @@ def update_upper20close():
         }
 
         # 判断是否在交易时间
-        if now > _start and now < _end: 
-            for key, value in UpTimesDict.items():
-                if value['uptimes'] >= 3 and 'ST' not in value['codename']:
-                    FilterUptimeDict[key] = value
-
-            if len(FilterUptimeDict) > 0:
-                # 向数据库写入涨停次数
-                WriteUplimitTime(FilterUptimeDict)
-
-            time.sleep(LastPr_Interval)
-        elif now < _start:
-            # 清除前一天的缓存
+        if now.strftime("%Y%m%d") != Today:
+            # 清除缓存
             CYB_PriceDict    = {}
             KCB_PriceDict    = {}
             UpRateRank_CYB   = []
             UpRateRank_KCB   = []
             UpTimesDict      = {}
             FilterUptimeDict = {}
-            time.sleep(NotTrade_Interval)
+            # 清除涨停次数
+            DeletUplimitTime()
+            # 更新日期
+            Today = now.strftime("%Y%m%d")
         else:
-            time.sleep(NotTrade_Interval)
+            if now > _start and now < _end: 
+                for key, value in UpTimesDict.items():
+                    if value['uptimes'] >= 3 and 'ST' not in value['codename']:
+                        FilterUptimeDict[key] = value
 
-        now = int(datetime.now().strftime("%H%M%S"))
+                if len(FilterUptimeDict) > 0:
+                    # 向数据库写入涨停次数
+                    WriteUplimitTime(FilterUptimeDict)
+
+                time.sleep(LastPr_Interval)
+            else:
+                time.sleep(NotTrade_Interval)
+
+        now = datetime.now()
 
 
 # 更新集合买二价递增股票
 def update_jhbuy2():
     global JHBuy2up
-    # 获取当前时间
+    # 获取当前时间/日期
     now = datetime.now()
+    Today = now.strftime("%Y%m%d")
+
     JHBuy2up = []
     _Cache_Dict = {}
+    # 当天是否更新集合买二数据
+    UpdateJHBuy2 = False
 
     while True:
         _start   = datetime(now.year, now.month, now.day,  9, 12)        # 设置交易时间
         _end     = datetime(now.year, now.month, now.day,  9, 35)
 
         _Cache   = datetime(now.year, now.month, now.day,  9, 16, 29)    # 设置缓存时间
-        _Refresh = datetime(now.year, now.month, now.day, 23, 45)        # 设置清除缓存时间
 
         JHBuy2up, _Cache_Dict = GetJHBuy2(_Cache, _Cache_Dict)
 
-        # 判断是否在交易时间
-        if now > _start and now < _end:
-            time.sleep(JH_Buy2_Interval)
-        elif now > _Refresh:
-            # 如果大于清除缓存时间,则清空dict
+        # 判断是否跨天,跨天则清除缓存
+        if now.strftime("%Y%m%d") != Today:
+            # 清除缓存
             _Cache_Dict = {}
-            time.sleep(NotTrade_Interval)
+            # 清除集合买二库
+            ClearJHBuy2()
+            # 重置更新集合买二状态
+            UpdateJHBuy2 = False
+            # 更新日期
+            Today = now.strftime("%Y%m%d")
         else:
-            time.sleep(NotTrade_Interval)
+            # 判断是否在交易时间
+            if now > _start and now < _end:
+                time.sleep(JH_Buy2_Interval)
+            else:
+                if not UpdateJHBuy2 and now > _end:
+                    # 如果当天集合结束后并没有写入过集合买二数据, 则将集合数据写入数据库
+                    ToDownLoadJHBuy2(JHBuy2up)
+                    UpdateJHBuy2 = True
+                
+                time.sleep(NotTrade_Interval)
 
         now = datetime.now()
 

@@ -150,6 +150,7 @@ def To_YestodayPos(client, basename: str, tablename: str, Customtable: str):
 
     PosDict = {}
     updated_count = 0
+    delete_count = 0
     # 构造持仓
     for data in table.find():
         # cur_vol为0跳过
@@ -167,17 +168,26 @@ def To_YestodayPos(client, basename: str, tablename: str, Customtable: str):
             PosDict[key] = [[data['code'], data['cur_vol'], 0]]
             
     Lsttb = db.get_collection(Customtable)
-    for doc in Lsttb.find({"acc_no": {"$in": list(PosDict.keys())}}):
-        HoldList = PosDict[doc['acc_no']]
+    for doc in Lsttb.find():
+        if doc['acc_no'] in PosDict.keys():
+            HoldList = PosDict[doc['acc_no']]
 
-        result = Lsttb.update_one(
-                    {"_id": doc["_id"]},
-                    {"$set": {"hold_list": HoldList}}
-                )
-        if result.modified_count == 1:
-            updated_count += 1
+            result = Lsttb.update_one(
+                        {"_id": doc["_id"]},
+                        {"$set": {"hold_list": HoldList}}
+                    )
+            if result.modified_count == 1:
+                updated_count += 1
+        else:
+            HoldList = []
+            result = Lsttb.update_one(
+                        {"_id": doc["_id"]},
+                        {"$set": {"hold_list": HoldList}}
+                    )
+            if result.modified_count == 1:
+                delete_count += 1
     
-    print("Update {} user's position".format(updated_count))
+    print("{} Update {} and Delete {} user's position".format(datetime.now().strftime("%H%M%S"), updated_count, delete_count))
 
 
 # 每天清除报单

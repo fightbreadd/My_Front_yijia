@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>麦高历史数据查询</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#6366F1',
+                        accent: '#8B5CF6',
+                        neutral: '#1F2937',
+                        'base-100': '#F9FAFB',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            }
+            .transition-custom {
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+            .table-scroll {
+                max-height: calc(100vh - 250px); /* 调整为屏幕高度减去其他元素高度 */
+                overflow-y: auto;
+            }
+            .table-text-lg th {
+                font-size: 1.2rem !important;   /* 表头字体大小 */
+                text-align: center;             /* 表头文本居中 */
+                font-weight: bold;
+                color: white;                 /* 修改表头字体为白色 */
+            }
+            .table-text-lg td {
+                font-size: 0.85rem !important;  /* 表格内容字体大小 */
+                text-align: center;             /* 表格内容文本居中 */
+                color: black;                 /* 设置表格字体为黑色 */
+            }
+            .table-text-lg .jh-buy2-row td {
+                color: inherit;                 /* 采用内联方式设置文字颜色 */
+            }
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            color: black;
+        }
+        .container {
+            flex: 1;
+            width: 100%;
+            max-width: 100%;
+            padding: 0 1rem;
+        }
+        .result-content {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .table-container {
+            margin: 0;
+            padding: 0;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden;
+            max-height: calc(100vh - 120px);    /* 设置最大高度 */
+            overflow: auto;                     /* 同时允许水平和垂直滚动 */
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: max-content;     /* 确保表格不会被压缩 */
+        }
+        
+        th, td {
+            border: 1px solid #e0e0e0;
+            padding: 12px;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        th {
+            background-color: #333;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        th:first-child {
+            border-top-left-radius: 8px;
+        }
+        
+        th:last-child {
+            border-top-right-radius: 8px;
+        }
+        
+        tr:last-child td:first-child {
+            border-bottom-left-radius: 8px;
+        }
+        
+        tr:last-child td:last-child {
+            border-bottom-right-radius: 8px;
+        }
+        
+        h2 {
+            margin: 0;
+            padding: 10px 0; /* 设置固定内边距 */
+            height: 40px; /* 设置固定高度 */
+            line-height: 40px; /* 垂直居中 */
+        }
+
+        /*按钮样式*/
+        .button-container {
+            display: grid;
+            /* 使用 repeat 函数结合 auto-fit 和 minmax 来实现自动分配按钮数 */
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px; /* 按钮之间的间距 */
+        }
+
+       .button-container button {
+            padding: 10px;
+            font-size: 16px;
+            color: black;
+            background-color:calc();
+            border-radius: 5px;
+            border: none; /* 去除默认边框 */
+            box-sizing: border-box; /* 确保内边距和边框不影响宽度 */
+            /* 添加阴影效果 */
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: box-shadow 0.3s ease;
+            max-width: 180px; /* 设置按钮的最大宽度 */
+        }
+
+       .button-container button:hover {
+            /* 鼠标悬停时阴影加深 */
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 遮罩层样式 */
+       .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+            z-index: 999;
+        }
+
+        /* popup 框样式 */
+       .popup {
+            display: none;
+            position: fixed;
+            top: 10%;
+            left: 10%;
+            width: 85%;
+            bottom: 3%;
+            transform: translate(-10%, -10%);
+            background-color: white;
+            padding: 20px;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+            max-height: 95vh;
+            z-index: 1000;
+            box-sizing: border-box; /* 添加 box-sizing 属性，确保内边距和边框不影响宽度 */
+            /*overflow: hidden; /* 隐藏超出部分 */
+            overflow-y: auto;
+        }
+
+        /* popup标题样式 */
+       .popup-title-container {
+            position: sticky;
+            top: 0;
+            background-color: #fefefe;
+            padding: 20px;
+            z-index: 1;
+        }
+       .popup-title {
+            margin: 0;
+        }
+
+       .popup-close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+       .popup-close:hover {
+            color: #333;
+            /* 鼠标悬停时稍微放大 */
+            transform: scale(1.1);
+        }
+
+       .popup-close:active {
+            /* 点击时缩小 */
+            transform: scale(0.9);
+        }
+
+       .legend-area {
+            margin: 10px; 
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 为父元素添加阴影效果 */
+            border-radius: 8px; /* 为父元素添加圆角，使整体效果更协调 */
+            overflow: hidden; /* 隐藏超出部分，防止阴影在底部显示 */
+        }
+
+        /* 新增自助添加图例输入框样式 */
+       .add-legend-container {
+            margin: 0; /* 去掉顶部外边距，使两者更紧凑 */
+            display: flex; /* 使用 flex 布局 */
+            align-items: center; /* 垂直居中对齐 */
+            gap: 10px; /* 在输入框和按钮之间添加间距 */
+            background-color: #f5f5f5; /* 添加背景颜色 */
+            padding: 10px; /* 添加内边距 */
+            border-radius: 0; /* 去掉自身的圆角，因为父元素已有圆角 */
+            box-shadow: none; /* 去掉原有的阴影效果 */
+        }
+
+       .add-legend-container input {
+            flex: 1; /* 让输入框占据剩余空间 */
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            outline: none;
+            font-size: 14px;
+        }
+
+       .add-legend-container button {
+            padding: 8px 16px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s ease; /* 添加过渡效果 */
+        }
+
+       .add-legend-container button:hover {
+            background-color: #0056b3; /* 鼠标悬停时改变背景颜色 */
+        }
+
+       .legend {
+            margin: 0; /* 去掉顶部和底部外边距，使两者更紧凑 */
+            padding: 20px; /* 增加内边距 */
+            /* border-bottom: 1px solid #ddd; /* 保留底部边框 */
+            border-radius: 0; /* 去掉自身的圆角，因为父元素已有圆角 */
+            box-shadow: none; /* 去掉原有的阴影效果 */
+            background-color: #f9f9f9; /* 背景颜色 */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; /* 字体 */
+            height: auto; /* 高度自适应 */
+            overflow: hidden;
+        }
+
+        /* 图例颜色块样式 */
+        .legend-color {
+            display: inline-block;
+            width: 16px; /* 增加宽度 */
+            height: 16px; /* 增加高度 */
+            margin-right: 8px; /* 增加右侧间距 */
+            vertical-align: middle;
+            border-radius: 8px; /* 添加圆角 */
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); /* 添加阴影 */
+        }
+
+       .legend-item {
+            display: inline-block;
+            margin-right: 10px;
+            margin-bottom: 5px;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+       .legend-item.checked {
+            background-color: inherit;
+            color: inherit;
+        }
+
+       .legend-item.unchecked {
+            background-color: transparent;
+            color: inherit;
+        }
+
+       .new-legend {
+            margin-top: 10px;
+            padding: 10px;
+            border-top: 1px solid #ccc;
+            display: none;
+        }
+
+        /* 表格容器样式 */
+       .popup-table-container {
+            max-height: calc(80vh - 120px); /* 根据popup高度和标题、图例高度调整 */
+            overflow-y: auto;
+        }
+
+        /* 关闭按钮的样式 */
+        .close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+        .close:hover {
+            color: #333;
+            /* 鼠标悬停时稍微放大 */
+            transform: scale(1.1);
+        }
+
+        .close:active {
+            /* 点击时缩小 */
+            transform: scale(0.9);
+        }
+
+        /* 高亮样式 */
+        .highlight {
+            color: white;
+            background-color: red;
+        }
+
+        /* 买二完整列表展示样式 */
+        .buy2vol-popup {
+            position: absolute;
+            background-color: white;
+            border: 1px solid #ccc;
+            padding: 10px;
+            z-index: 100;
+        }
+
+        /* 用户订单数据筛选项 */
+        .filter-container {
+            margin-bottom: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            display: none;
+        }
+        .filter-container.show {
+            margin-bottom: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .filter-container input,
+        .filter-container select {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .filter-container button {
+            padding: 8px 15px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .filter-container button:hover {
+            background-color: #0056b3;
+        }
+
+        .no-result {
+            padding: 50px 20px;
+            text-align: center;
+            color: #666;
+            font-size: 16px;
+            display: none;
+        }
+
+        .rank-statistics {
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-4">
+        <!-- 顶部导航 -->
+        <header class="mb-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+                <div class="flex items-center mb-4 md:mb-0">
+                    <i class="fa fa-database text-primary text-3xl mr-3"></i>
+                    <h1 class="text-[clamp(1.2rem,2vw,1.8rem)] font-bold text-neutral">麦高历史数据查询</h1>
+                </div>
+                <div class="w-full md:w-auto">
+                    <div class="relative">
+                        <form id="search-form" class="flex">
+                            <input 
+                                type="text" 
+                                id="date-input"
+                                name="date"
+                                placeholder="请输入日期 (YYYYMMDD)" 
+                                class="flex-1 px-4 py-3 rounded-l-lg border-2 border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-lg"
+                                required
+                            >
+                            <button 
+                                type="submit" 
+                                class="bg-primary hover:bg-primary/90 text-white px-6 py-3 rounded-r-lg flex items-center justify-center transition-all text-lg"
+                            >
+                                <i class="fa fa-search mr-2"></i> 查询
+                            </button>
+                        </form>
+                        <div id="date-hint" class="hidden absolute top-full left-0 mt-1 text-sm text-gray-500 bg-white p-2 rounded shadow-lg z-10">
+                            提示:请输入格式为YYYYMMDD的日期(例如:20250720)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主要内容区域 -->
+        <main class="result-content">
+            <!-- 结果展示卡片 -->
+            <div id="result-card" class="hidden bg-white rounded-xl p-4 card-shadow transition-custom flex-grow flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-neutral">
+                            <i class="fa fa-calendar-check-o text-primary mr-2"></i>
+                            <span id="result-date"></span> 数据查询结果
+                        </h2>
+                        <p class="text-gray-500 mt-1">数据库: <span id="result-db"></span></p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button id="refresh-btn" class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-all flex items-center">
+                            <i class="fa fa-refresh mr-2"></i> 刷新
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 表格切换选项卡 -->
+                <div class="mb-3 overflow-x-auto">
+                    <div id="table-tabs" class="flex space-x-2">
+                        <!-- 表格选项卡将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+
+                <!-- Rank表格搜索框 -->
+                <div id="rank-search" class="mb-3 hidden">
+                    <input 
+                        type="text" 
+                        id="rank-search-input"
+                        placeholder="请输入股票代码..." 
+                        class="px-2 py-1 rounded-lg border-2 border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-lg"
+                    >
+                    <span id="rank-statistics" class="ml-4 text-gray-600 rank-statistics"></span>
+                </div>
+
+                <!-- 涨停切片搜索框 -->
+                <div id="uplimit-search" class="mb-3 hidden">
+                    <input 
+                        type="text" 
+                        id="uplimit-search-input"
+                        placeholder="请输入股票代码..." 
+                        class="px-2 py-1 rounded-lg border-2 border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-lg"
+                    >
+                </div>
+
+                <!-- 报单明细筛选条件区域 -->
+                <div id="order-filter" class="mb-3 hidden filter-container">
+                    <div>
+                        <label for="codeFilter">股票代码:</label>
+                        <input type="text" id="codeFilter" placeholder="输入股票代码">
+                    </div>
+                    <div>
+                        <label for="userFilter">用户名称:</label>
+                        <select id="userFilter">
+                            <option value="">全部</option>
+                            <!-- 选项会通过JavaScript动态生成 -->
+                        </select>
+                    </div>
+                    <div>
+                        <label for="strategyFilter">撤单策略:</label>
+                        <select id="strategyFilter">
+                            <option value="">全部</option>
+                            <!-- 选项会通过JavaScript动态生成 -->
+                        </select>
+                    </div>
+                    <button id="filterBtn">筛选</button>
+                    <button id="resetBtn">重置</button>
+                </div>
+
+                <!-- 表格内容 -->
+                <div id="table-container" class="overflow-x-auto bg-gray-50 rounded-lg table-scroll flex-grow">
+                    <table id="data-table" class="min-w-full divide-y divide-gray-200 table-text-lg">
+                        <thead class="bg-gray-50 sticky top-0">
+                            <tr id="table-header">
+                                <!-- 表头将通过JavaScript动态生成 -->
+                            </tr>
+                        </thead>
+                        <tbody id="table-body" class="bg-white divide-y divide-gray-200">
+                            <!-- 表格内容将通过JavaScript动态生成 -->
+                        </tbody>
+                    </table>
+
+                    <div id="noResult" class="no-result">无匹配结果，请尝试重新设置筛选项</div>
+                </div>
+                
+                <!-- 表格统计信息 -->
+                <div class="mt-3 flex justify-between items-center text-sm text-gray-600">
+                    <div>
+                        <span id="current-table-name"></span>
+                        <span class="ml-2">记录总数: <span id="record-count"></span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 加载状态 -->
+            <div id="loading" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                <div class="bg-white p-6 rounded-lg shadow-xl flex items-center">
+                    <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mr-4"></div>
+                    <div>
+                        <h3 class="text-lg font-semibold text-neutral">正在查询数据</h3>
+                        <p class="text-gray-500">请稍候，正在从数据库获取数据...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 错误提示 -->
+            <div id="error-message" class="hidden bg-red-50 border-l-4 border-red-400 p-4 rounded-r-lg mb-6">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <i class="fa fa-exclamation-triangle text-red-500"></i>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-red-700" id="error-text"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VolList表格容器 -->
+            <div id="vol-list-table-container">
+                <table id="vol-list-table" class="min-w-full divide-y divide-gray-200 table-text-lg">
+                    <thead class="bg-gray-50 sticky top-0">
+                        <tr id="vol-list-table-header">
+                            <!-- 表头将通过 JavaScript 动态生成 -->
+                        </tr>
+                    </thead>
+                    <tbody id="vol-list-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- 表格内容将通过 JavaScript 动态生成 -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- 遮罩层 -->
+    <div id="overlay" class="overlay"></div>
+
+    <!-- popup 框 -->
+    <div class="popup" id="popup">
+        <div class="legend-area">
+            <div class="add-legend-container">
+                <input type="text" id="add-legend-input" placeholder="输入 usr-数量，如 usr1-10,20,...">
+                <button onclick="addLegend()">添加</button>
+                <button onclick="generateNewLegend()">生成</button>
+            </div>
+            <div class="legend" id="legend"></div>
+            <div class="new-legend" id="new-legend"></div>
+        </div>
+        <div class="popup-title-container">
+            <h3 class="popup-title" id="popup-title"></h3><!-- 新增标题容器 -->
+            <span class="popup-close" onclick="closePopup()">&times;</span><!-- 关闭按钮放在一起 -->
+        </div>
+        <div class="popup-table-container">
+            <table id="popup-table"></table>
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="text-center text-gray-500 text-sm py-3">
+        <p>© 2025 历史数据查询系统 | 由麦高极速设计与开发</p>
+    </footer>
+
+    <!-- 定义每个表格的表头顺序 -->
+    <div id="table-headers" class="hidden">
+        <div id="昨持仓-headers">用户名称,股票代码,股票名称,持仓数量</div>
+        <div id="今持仓-headers">用户名称,股票代码,股票名称,持仓数量</div>
+        <div id="策略统计-headers">用户名称,策略时间,股票代码,股票名称</div>
+        <div id="20日收高-headers">股票代码,股票名称,20收高,当前价格</div>
+        <div id="Rank-headers">Symbol-Time:Key,UST:ust,REM:rem,LC:lc,REM2:rem2</div>
+        <div id="涨停切片-headers">Key:Key,Value:Value</div>
+        <div id="集合买二-headers">股票代码:code,股票名称:codename,时间:time,买二量:buy2vol,买二金额:buy2amt</div>
+        <div id="涨停次数-headers">股票代码:code,股票名称:codename,涨停次数:uptimes</div>
+        <div id="报单明细-headers">股票代码:code,股票名称:CodeName,LocalID:local_id,数量:vol,状态:state,买入策略:stg_name,撤单策略:clx_stg,用户:usr,买入明细:send_msg,ApiNs:ApiNs,通道:Session,撤单明细:clx_msg</div>
+    </div>
+
+    <script>
+        // 全局变量存储当前数据
+        let currentData = {
+            tables: [],
+            currentTableIndex: 0
+        };
+
+        // DOM 元素
+        const searchForm = document.getElementById('search-form');
+        const dateInput = document.getElementById('date-input');
+        const dateHint = document.getElementById('date-hint');
+        const resultCard = document.getElementById('result-card');
+        const resultDate = document.getElementById('result-date');
+        const resultDb = document.getElementById('result-db');
+        const tableTabs = document.getElementById('table-tabs');
+        const tableHeader = document.getElementById('table-header');
+        const tableBody = document.getElementById('table-body');
+        const currentTableName = document.getElementById('current-table-name');
+        const recordCount = document.getElementById('record-count');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const rankSearch = document.getElementById('rank-search');
+        const rankSearchInput = document.getElementById('rank-search-input');
+        const uplimitSearch = document.getElementById('uplimit-search');
+        const uplimitSearchInput = document.getElementById('uplimit-search-input');
+        const volListTableContainer = document.getElementById('vol-list-table-container');
+        const volListTableHeader = document.getElementById('vol-list-table-header');
+        const volListTableBody = document.getElementById('vol-list-table-body');
+        const volPopupTitle = document.getElementById('popup-title');
+        const closePopup = document.querySelector('.popup-close');
+        const overlay = document.getElementById('overlay');
+        const volPopup = document.getElementById('popup');
+        const orderFilter = document.getElementById('order-filter');
+        let currentBuy2Popup = null; // 记录当前展示的买二列表弹出框
+
+        // 显示/隐藏日期提示
+        dateInput.addEventListener('focus', () => {
+            dateHint.classList.remove('hidden');
+        });
+
+        dateInput.addEventListener('blur', () => {
+            setTimeout(() => {
+                dateHint.classList.add('hidden');
+            }, 200);
+        });
+
+        // 表单提交处理
+        searchForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const date = dateInput.value.trim();
+
+            if (!date) {
+                showError('请输入日期');
+                return;
+            }
+
+            // 验证日期格式
+            if (!/^\d{8}$/.test(date)) {
+                showError('日期格式不正确，请使用 YYYYMMDD 格式');
+                return;
+            }
+
+            // 显示加载状态
+            showLoading(true);
+            hideError();
+            resultCard.classList.add('hidden');
+
+            try {
+                // 发送请求到后端
+                const response = await fetch('/', {
+                    method: 'POST',
+                    body: new FormData(searchForm)
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    // 处理成功响应
+                    processSuccessResponse(data);
+                } else {
+                    // 处理错误响应
+                    showError(data.message);
+                }
+            } catch (error) {
+                console.error('请求出错:', error);
+                showError('网络错误，请稍后再试');
+            } finally {
+                // 隐藏加载状态
+                showLoading(false);
+            }
+        });
+
+        // 刷新按钮点击事件
+        refreshBtn.addEventListener('click', async () => {
+            const date = dateInput.value.trim();
+
+            if (!date) {
+                showError('请输入日期');
+                return;
+            }
+
+            // 验证日期格式
+            if (!/^\d{8}$/.test(date)) {
+                showError('日期格式不正确,请使用 YYYYMMDD 格式');
+                return;
+            }
+
+            // 显示加载状态
+            showLoading(true);
+            hideError();
+            resultCard.classList.add('hidden');
+
+            try {
+                // 直接发送请求，不依赖表单提交
+                const response = await fetch('/', {
+                    method: 'POST',
+                    body: new URLSearchParams({
+                        date: date
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    // 处理成功响应
+                    processSuccessResponse(data);
+                } else {
+                    // 处理错误响应
+                    showError(data.message);
+                }
+            } catch (error) {
+                console.error('请求出错:', error);
+                showError('网络错误，请稍后再试');
+            } finally {
+                // 隐藏加载状态
+                showLoading(false);
+            }
+        });
+
+        // 处理成功响应
+        function processSuccessResponse(data) {
+            // 更新全局数据
+            currentData = {
+                ...data,
+                currentTableIndex: 0
+            };
+
+            // 更新 UI
+            resultDate.textContent = formatDate(data.date);
+            resultDb.textContent = data.db_name;
+
+            // 生成表格选项卡
+            generateTableTabs();
+
+            // 渲染第一个表格
+            renderTable();
+
+            // 显示结果卡片
+            resultCard.classList.remove('hidden');
+
+            // 平滑滚动到结果卡片
+            resultCard.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // 生成表格选项卡
+        function generateTableTabs() {
+            tableTabs.innerHTML = '';
+
+            currentData.tables.forEach((table, index) => {
+                const tab = document.createElement('button');
+                tab.className = `px-4 py-2 rounded-lg ${index === 0 ? 'bg-primary text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'} transition-all`;
+                tab.textContent = table.name;
+
+                tab.addEventListener('click', () => {
+                    // 切换当前表格
+                    currentData.currentTableIndex = index;
+
+                    // 更新选项卡样式
+                    Array.from(tableTabs.children).forEach((t, i) => {
+                        if (i === index) {
+                            t.className = 'px-4 py-2 rounded-lg bg-primary text-white transition-all';
+                        } else {
+                            t.className = 'px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-700 transition-all';
+                        }
+                    });
+
+                    // 显示或隐藏搜索框
+                    if (table.name === 'Rank') {
+                        rankSearch.classList.remove('hidden');
+                        uplimitSearch.classList.add('hidden');
+                    } else if (table.name === '涨停切片') {
+                        rankSearch.classList.add('hidden');
+                        uplimitSearch.classList.remove('hidden');
+                    } else {
+                        rankSearch.classList.add('hidden');
+                        uplimitSearch.classList.add('hidden');
+                    }
+
+                    // 隐藏 VolList 表格容器
+                    volListTableContainer.style.display = 'none';
+
+                    // 控制 filter-container 的显示和隐藏
+                    if (table.name === '报单明细') {
+                        orderFilter.classList.add('show');
+                    } else {
+                        orderFilter.classList.remove('show');
+                    }
+
+                    // 渲染表格
+                    renderTable();
+                });
+
+                tableTabs.appendChild(tab);
+            });
+        }
+
+        // 渲染表格
+        function renderTable() {
+            const table = currentData.tables[currentData.currentTableIndex];
+            const data = table.data;
+
+            // 更新当前表格名称和记录数
+            currentTableName.textContent = `表: ${table.name}`;
+            recordCount.textContent = table.count;
+
+            // 清空表头和表体
+            tableHeader.innerHTML = '';
+            tableBody.innerHTML = '';
+
+            // 获取表头配置
+            const headersElement = document.getElementById(`${table.name}-headers`);
+            let headersConfig = [];
+
+            if (headersElement) {
+                // 解析配置: "显示名称:数据键名"
+                headersElement.textContent.split(',').forEach(item => {
+                    const [displayName, dataKey] = item.split(':');
+                    headersConfig.push({
+                        displayName: displayName || dataKey, // 如果没有冒号，显示名称和数据键名相同
+                        dataKey: dataKey || displayName
+                    });
+                });
+            }
+
+            // 显示或隐藏搜索框
+            if (table.name === 'Rank') {
+                rankSearch.classList.remove('hidden');
+                uplimitSearch.classList.add('hidden');
+            } else if (table.name === '涨停切片') {
+                rankSearch.classList.add('hidden');
+                uplimitSearch.classList.remove('hidden');
+            } else {
+                rankSearch.classList.add('hidden');
+                uplimitSearch.classList.add('hidden');
+            }
+
+            // 隐藏 VolList 表格容器
+            volListTableContainer.style.display = 'none';
+
+            // 控制 filter-container 的显示和隐藏
+            if (table.name === '报单明细') {
+                orderFilter.classList.add('show');
+            } else {
+                orderFilter.classList.remove('show');
+            }
+
+            // 根据表格名称调用不同的渲染函数
+            switch (table.name) {
+                case "昨持仓":
+                case "今持仓":
+                case "策略统计":
+                case "20日收高":
+                case "涨停次数":
+                    renderSimpleTable(data, headersConfig);
+                    break;
+                case "Rank":
+                    renderRankTable(data, headersConfig);
+                    rankSearchInput.value = ''; // 清空搜索框
+                    rankSearchInput.addEventListener('input', () => filterRankTable(data, headersConfig));
+                    break;
+                case "涨停切片":
+                    renderUplimitSnapShotTable(data, headersConfig);
+                    uplimitSearchInput.value = ''; // 清空搜索框
+                    uplimitSearchInput.addEventListener('input', () => filterUplimitTable(data, headersConfig));
+                    break;
+                case "集合买二":
+                    renderJHBuy2Table(data, headersConfig);
+                    break;
+                case "报单明细":
+                    renderOrderDetailsTable(data, headersConfig);
+                    break;
+            }
+        }
+
+        // 渲染简单表格
+        function renderSimpleTable(data, headersConfig) {
+            if (data.length > 0) {
+                // 生成表头
+                headersConfig.forEach(header => {
+                    const th = document.createElement('th');
+                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider font-bold';
+                    th.textContent = header.displayName;
+                    tableHeader.appendChild(th);
+                });
+
+                // 生成表格内容
+                data.forEach(record => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-all';
+
+                    headersConfig.forEach(header => {
+                        const td = document.createElement('td');
+                        td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+
+                        // 使用 dataKey 从数据中获取值
+                        const value = record[header.dataKey];
+
+                        // 格式化日期时间
+                        if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+                            td.textContent = new Date(value).toLocaleString();
+                        } else {
+                            td.textContent = value || '';
+                        }
+
+                        tr.appendChild(td);
+                    });
+
+                    tableBody.appendChild(tr);
+                });
+            }
+        }
+
+        // 渲染集合买二表格
+        function renderJHBuy2Table(data, headersConfig) {
+            // 清空表头和表体
+            tableHeader.innerHTML = '';
+            tableBody.innerHTML = '';
+
+            // 生成表头
+            headersConfig.forEach(header => {
+                const th = document.createElement('th');
+                th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider font-bold';
+                th.textContent = header.displayName;
+                tableHeader.appendChild(th);
+            });
+
+            // 生成表格内容
+            data.forEach(record => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-all jh-buy2-row'; // 添加特定类名
+
+                // 根据 Is_Rise 设置行的字体颜色
+                if (record.Is_Rise) {
+                    tr.style.color = 'red'; 
+                } else {
+                    tr.style.color = 'green'; 
+                }
+
+                headersConfig.forEach(header => {
+                    const td = document.createElement('td');
+                    td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+
+                    // 使用 dataKey 从数据中获取值
+                    const value = record[header.dataKey];
+
+                    if (header.dataKey === 'buy2vol') {
+                        // 仅展示买二量的最后一个值
+                        td.textContent = value.length > 0 ? value[value.length - 1] : '';
+                        // 添加点击事件处理
+                        td.addEventListener('click', () => {
+                            if (currentBuy2Popup) {
+                                if (currentBuy2Popup.parentNode === td) {
+                                    // 再次点击当前单元格，隐藏弹出框
+                                    td.removeChild(currentBuy2Popup);
+                                    currentBuy2Popup = null;
+                                }
+                                return;
+                            }
+
+                            const popup = document.createElement('div');
+                            popup.className = 'buy2vol-popup';
+                            popup.style.position = 'absolute';
+                            popup.style.backgroundColor = 'white';
+                            popup.style.border = '1px solid #ccc';
+                            popup.style.padding = '10px';
+                            popup.style.zIndex = '100';
+
+                            const table = document.createElement('table');
+                            const thead = document.createElement('thead');
+                            const trHeader = document.createElement('tr');
+                            const th = document.createElement('th');
+                            th.textContent = `${record.code}集合买二List`;
+
+                            trHeader.appendChild(th);
+                            thead.appendChild(trHeader);
+                            table.appendChild(thead);
+
+                            const tbody = document.createElement('tbody');
+                            value.forEach(vol => {
+                                const trVol = document.createElement('tr');
+                                const tdVol = document.createElement('td');
+                                tdVol.textContent = vol;
+                                trVol.appendChild(tdVol);
+                                tbody.appendChild(trVol);
+                            });
+                            table.appendChild(tbody);
+
+                            popup.appendChild(table);
+
+                            if (td.querySelector('.buy2vol-popup')) {
+                                td.removeChild(td.querySelector('.buy2vol-popup'));
+                            } else {
+                                td.appendChild(popup);
+                                currentBuy2Popup = popup;
+                            }
+
+                            // 点击外部隐藏弹出框
+                            document.addEventListener('click', (e) => {
+                                if (!td.contains(e.target) && currentBuy2Popup) {
+                                    td.removeChild(currentBuy2Popup);
+                                    currentBuy2Popup = null;
+                                }
+                            });
+                        });
+                    } else {
+                        td.textContent = value || '';
+                    }
+
+                    tr.appendChild(td);
+                });
+
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // 渲染报单明细表格
+        function renderOrderDetailsTable(data, headersConfig) {
+            if (data.length > 0) {
+                // 生成表头
+                headersConfig.forEach(header => {
+                    const th = document.createElement('th');
+                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider font-bold';
+                    th.textContent = header.displayName;
+                    tableHeader.appendChild(th);
+                });
+
+                // 生成表格内容
+                data.forEach(record => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-all';
+
+                    headersConfig.forEach(header => {
+                        const td = document.createElement('td');
+                        td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+
+                        // 使用 dataKey 从数据中获取值
+                        const value = record[header.dataKey];
+
+                        // 格式化日期时间
+                        if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+                            td.textContent = new Date(value).toLocaleString();
+                        } else {
+                            td.textContent = value || '';
+                        }
+
+                        tr.appendChild(td);
+                    });
+
+                    tableBody.appendChild(tr);
+                });
+
+                // 获取表格数据并初始化筛选下拉框
+                const table = document.querySelector('table');
+                const userFilter = document.getElementById('userFilter');
+                const strategyFilter = document.getElementById('strategyFilter');
+                const codeFilter = document.getElementById('codeFilter');
+                const filterBtn = document.getElementById('filterBtn');
+                const resetBtn = document.getElementById('resetBtn');
+                const noResult = document.getElementById('noResult');
+
+                // 收集用户和撤单策略的唯一值
+                const users = new Set();
+                const strategies = new Set();
+
+                // 遍历表格数据行(跳过表头)
+                Array.from(table.rows).slice(1).forEach(row => {
+                    const user = row.cells[headersConfig.findIndex(h => h.dataKey === 'usr')].textContent;
+                    const strategy = row.cells[headersConfig.findIndex(h => h.dataKey === 'clx_stg')].textContent;
+
+                    users.add(user);
+                    strategies.add(strategy);
+                });
+                
+                // 清空用户下拉框原有的选项（保留第一个选项作为提示）
+                while (userFilter.options.length > 1) {
+                    userFilter.remove(1);
+                }
+
+                // 填充用户下拉框
+                users.forEach(user => {
+                    const option = document.createElement('option');
+                    option.value = user;
+                    option.textContent = user;
+                    userFilter.appendChild(option);
+                });
+
+                // 清空撤单策略下拉框原有的选项（保留第一个选项作为提示）
+                while (strategyFilter.options.length > 1) {
+                    strategyFilter.remove(1);
+                }
+
+                // 填充撤单策略下拉框
+                strategies.forEach(strategy => {
+                    const option = document.createElement('option');
+                    option.value = strategy;
+                    option.textContent = strategy;
+                    strategyFilter.appendChild(option);
+                });
+
+                // 筛选功能
+                const filterTable = () => {
+                    const codeValue = codeFilter.value.trim().toLowerCase();
+                    const userValue = userFilter.value;
+                    const strategyValue = strategyFilter.value;
+                    let visibleRows = 0;
+
+                    // 遍历表格数据行
+                    Array.from(table.rows).slice(1).forEach(row => {
+                        const code = row.cells[headersConfig.findIndex(h => h.dataKey === 'code')].textContent.toLowerCase();
+                        const user = row.cells[headersConfig.findIndex(h => h.dataKey === 'usr')].textContent;
+                        const strategy = row.cells[headersConfig.findIndex(h => h.dataKey === 'clx_stg')].textContent;
+
+                        // 检查是否符合所有筛选条件
+                        const codeMatch = codeValue === '' || code.includes(codeValue);
+                        const userMatch = userValue === '' || user === userValue;
+                        const strategyMatch = strategyValue === '' || strategy === strategyValue;
+
+                        // 显示或隐藏行
+                        const isVisible = codeMatch && userMatch && strategyMatch;
+                        row.style.display = isVisible ? '' : 'none';
+
+                        if (isVisible) {
+                            visibleRows++;
+                        }
+                    });
+
+                    // 显示或隐藏无结果提示
+                    noResult.style.display = visibleRows === 0 ? 'block' : 'none';
+                };
+
+                // 重置功能
+                const resetFilters = () => {
+                    codeFilter.value = '';
+                    userFilter.value = '';
+                    strategyFilter.value = '';
+
+                    // 显示所有行
+                    Array.from(table.rows).slice(1).forEach(row => {
+                        row.style.display = '';
+                    });
+
+                    // 隐藏无结果提示
+                    noResult.style.display = 'none';
+                };
+
+                // 绑定筛选按钮点击事件
+                filterBtn.addEventListener('click', filterTable);
+
+                // 绑定重置按钮点击事件
+                resetBtn.addEventListener('click', resetFilters);
+
+                // 为输入框和下拉框添加键盘事件监听
+                [codeFilter, userFilter, strategyFilter].forEach(element => {
+                    element.addEventListener('keypress', (e) => {
+                        // 检查是否按下回车键
+                        if (e.key === 'Enter') {
+                            filterTable();
+                        }
+                    });
+                });
+
+                // 添加ESC键重置功能
+                document.addEventListener('keydown', (e) => {
+                    // 检查是否按下ESC键
+                    if (e.key === 'Escape') {
+                        resetFilters();
+                    }
+                });
+            }
+        }
+
+        // 渲染Rank表格
+        function renderRankTable(data, headersConfig) {
+            // 生成表头
+            const tableHeader = document.getElementById('table-header');
+            tableHeader.innerHTML = '';
+            headersConfig.forEach(header => {
+                const th = document.createElement('th');
+                th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider';
+                th.textContent = header.displayName;
+                tableHeader.appendChild(th);
+            });
+
+            const tableBody = document.getElementById('table-body');
+            tableBody.innerHTML = '';
+
+            // 用于统计每一列高亮单元格的数量
+            const highlightedCellCounts = new Array(headersConfig.length - 1).fill(0);
+
+            // 生成表格内容
+            data.forEach(record => {
+                const key = Object.keys(record)[0];
+                const values = record[key];
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-all';
+
+                // 第一列是键名
+                const keyTd = document.createElement('td');
+                keyTd.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                keyTd.textContent = key;
+                tr.appendChild(keyTd);
+
+                // 后续列是键对应对象的属性
+                headersConfig.slice(1).forEach((header, index) => {
+                    const td = document.createElement('td');
+                    td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+
+                    // 使用dataKey从数据中获取值，确保0值能正确显示
+                    const value = values[header.dataKey];
+                    td.textContent = value !== undefined ? value : '';
+
+                    tr.appendChild(td);
+                });
+
+                // 高亮非0最小值（排除undefined和null）
+                const validValues = Object.values(values).filter(val => val !== undefined && val !== null && val > 0);
+                const minValue = Math.min(...validValues);
+                if (minValue !== Infinity) {
+                    headersConfig.slice(1).forEach((header, index) => {
+                        if (values[header.dataKey] !== undefined && values[header.dataKey] === minValue) {
+                            tr.children[index + 1].style.backgroundColor = 'yellow';
+                            highlightedCellCounts[index]++;
+                        }
+                    });
+                }
+
+                tableBody.appendChild(tr);
+            });
+
+            // 统计总行数
+            const totalRows = data.length;
+
+            // 生成统计信息字符串
+            const statisticsString = `Total=${totalRows}, UST:REM:LC:REM2 = ${highlightedCellCounts[0]}:${highlightedCellCounts[1]}:${highlightedCellCounts[2]}:${highlightedCellCounts[3]}`;
+
+            // 在搜索框右边显示统计信息
+            const rankStatistics = document.getElementById('rank-statistics');
+            rankStatistics.textContent = statisticsString;
+        }
+
+        // 过滤Rank表格
+        function filterRankTable(data, headersConfig) {
+            const searchText = rankSearchInput.value.trim().toLowerCase();
+            tableBody.innerHTML = '';
+
+            data.forEach(record => {
+                const key = Object.keys(record)[0];
+                if (key.toLowerCase().startsWith(searchText)) {
+                    const values = record[key];
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-all';
+
+                    // 第一列是键名
+                    const keyTd = document.createElement('td');
+                    keyTd.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                    keyTd.textContent = key;
+                    tr.appendChild(keyTd);
+
+                    // 后续列是键对应对象的属性
+                    headersConfig.slice(1).forEach(header => {
+                        const td = document.createElement('td');
+                        td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+
+                        // 使用dataKey从数据中获取值，确保0值能正确显示
+                        const value = values[header.dataKey];
+                        td.textContent = value !== undefined ? value : '';
+
+                        tr.appendChild(td);
+                    });
+
+                    // 高亮非0最小值（排除undefined和null）
+                    const validValues = Object.values(values).filter(val => val !== undefined && val !== null && val > 0);
+                    const minValue = Math.min(...validValues);
+                    if (minValue !== Infinity) {
+                        headersConfig.slice(1).forEach((header, index) => {
+                            if (values[header.dataKey] !== undefined && values[header.dataKey] === minValue) {
+                                tr.children[index + 1].style.backgroundColor = 'yellow';
+                            }
+                        });
+                    }
+
+                    tableBody.appendChild(tr);
+                }
+            });
+        }
+
+        // 渲染涨停切片表格
+        function renderUplimitSnapShotTable(data, headersConfig) {
+            // 清空表格内容
+            tableBody.innerHTML = '';
+
+            // 创建按钮容器
+            const buttonContainer = document.createElement('div');
+            buttonContainer.className = 'button-container';
+
+            // 遍历 UplimitSnapShot 数据
+            data.forEach(record => {
+                const key = Object.keys(record)[0];
+                const value = record[key];
+
+                // 创建按钮
+                const button = document.createElement('button');
+                button.className = 'px-4 py-2 rounded-lg bg-transparent text-primary border border-primary transition-all my-2 mr-3 hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary';
+                button.textContent = key;
+
+                // 为按钮添加点击事件
+                button.addEventListener('click', () => {
+                    showPopup(key, value);
+                });
+
+                // 将按钮插入到容器中
+                buttonContainer.appendChild(button);
+            });
+
+            // 将按钮容器插入到表格主体中
+            tableBody.appendChild(buttonContainer);
+        }
+
+        // 过滤涨停切片表格
+        function filterUplimitTable(data, headersConfig) {
+            const searchText = uplimitSearchInput.value.trim().toLowerCase();
+            tableBody.innerHTML = '';
+            const buttonContainer = document.createElement('div');
+            buttonContainer.className = 'button-container';
+
+            // 检查 data 是否为空
+            if (data.length === 0) {
+                return;
+            }
+
+            data.forEach(record => {
+                const key = Object.keys(record)[0];
+                // 检查搜索文本是否为空，如果为空则显示所有记录
+                if (searchText === '' || key.toLowerCase().startsWith(searchText)) {
+                    const value = record[key];
+
+                    const button = document.createElement('button');
+                    button.className = 'px-4 py-2 rounded-lg bg-transparent text-primary border border-primary transition-all my-2 mr-3 hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary';
+                    button.textContent = key;
+
+                    // 为按钮添加点击事件
+                    button.addEventListener('click', () => {
+                        showPopup(key, value);
+                    });
+
+                    // 将按钮插入到容器中
+                    buttonContainer.appendChild(button);
+                }
+            });
+
+            // 将按钮容器插入到表格主体中
+            tableBody.appendChild(buttonContainer);
+        }
+
+        let currentDataUsr = {};
+        let currentColors = {};
+
+        function showPopup(key, value) {
+            const volList = value.VolList;
+            // 构造 currentDataUsr 对象，包含每个用户的列表数据
+            currentDataUsr = {};
+            for (const user in value) {
+                if (user !== 'VolList') {
+                    // 获取用户数据的第二个值（索引为1的元素，即列表）
+                    currentDataUsr[user] = value[user][1];
+                }
+            }
+
+            // 显示弹出框和遮罩层
+            const popup = document.getElementById('popup');
+            const overlay = document.getElementById('overlay');
+            const popupTitle = document.getElementById('popup-title');
+            const popupTable = document.getElementById('popup-table');
+
+            overlay.style.display = 'block';
+            popup.style.display = 'block';
+            popupTitle.textContent = `${key}涨停切片`;
+            popupTable.innerHTML = '';
+
+            currentColors = {};
+            let colorIndex = 0;
+            const userColors = [
+                '#FF0000',  // 红色
+                '#32CD32',  // 草绿色
+                '#0000FF',  // 蓝色
+                '#FFFF00',  // 黄色 
+                '#9932CC',  // 暗紫色
+                '#FF00FF',  // 品红色
+                '#00FFFF',  // 青色
+                '#FF8C00',  // 暗橙色
+                '#6600FF',  // 紫色
+                '#006400',  // 深绿色
+                '#CC99FF',  // 淡紫色
+                '#8B0000',  // 深红色
+                '#CC6660',  // 橄榄色
+                '#FF1493',  // 深粉色
+                '#006666',  // 深青色
+                '#808080',  // 灰色
+            ];
+
+            for (let i = 0; i < volList.length; i += 20) {
+                const row = document.createElement('tr');
+                for (let j = 0; j < 20; j++) {
+                    const index = i + j;
+                    if (index < volList.length) {
+                        const value = volList[index];
+                        const cellValue = document.createElement('td');
+                        cellValue.textContent = value;
+
+                        for (const user in currentDataUsr) {
+                            if (currentDataUsr.hasOwnProperty(user)) {
+                                const userValues = currentDataUsr[user];
+                                if (userValues.includes(value)) {
+                                    if (!currentColors[user]) {
+                                        currentColors[user] = userColors[colorIndex++ % userColors.length];
+                                    }
+                                    cellValue.style.backgroundColor = currentColors[user];
+
+                                    const color = currentColors[user].replace('#', '');
+                                    const r = parseInt(color.slice(0, 2), 16);
+                                    const g = parseInt(color.slice(2, 4), 16);
+                                    const b = parseInt(color.slice(4, 6), 16);
+                                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+
+                                    cellValue.style.color = brightness > 128 ? 'black' : 'white';
+                                }
+                            }
+                        }
+
+                        row.appendChild(cellValue);
+                    } else {
+                        const emptyCell = document.createElement('td');
+                        row.appendChild(emptyCell);
+                    }
+                }
+                popupTable.appendChild(row);
+            }
+
+            updateLegend();
+            const newLegend = document.getElementById('new-legend');
+            newLegend.style.display = 'none';
+
+            document.addEventListener('keydown', handleKeyDown);
+        }
+
+        const usedColors = [];
+
+        function addLegend() {
+            const input = document.getElementById('add-legend-input');
+            const inputValue = input.value;
+            const [user, valuesStr] = inputValue.split('-').map(item => item.trim());
+            if (user && valuesStr) {
+                const values = valuesStr.split(',').map(item => parseInt(item.trim()));
+                const popupTable = document.getElementById('popup-table');
+
+                const newUserColors = [
+                    '#FF6666',  // 橙色
+                    '#4682B4',  // 钢蓝色
+                    '#D2B48C',  // 米色
+                    '#A0522D',  // 赭石色
+                    '#FFD700',  // 金色
+                    '#1E90FF',  // 亮蓝色
+                    '#808000',  // 橄榄色
+                    '#4B0082',  // 靛青色
+                    '#483D8B',  // 藏青色
+                    '#FF6600',  // 橙色
+                    '#DA70D6',  // 淡紫色
+                    '#2E8B57',  // 森林绿
+                    '#00FF00',  // 绿色
+                    '#008B8B',  // 暗青色
+                    '#9370DB',  // 紫罗兰色
+                ];
+
+                let colorIndex = usedColors.length % newUserColors.length;
+                let newColor = newUserColors[colorIndex];
+                usedColors.push(newColor);
+                currentColors[user] = newColor;
+                currentDataUsr[user] = values;
+
+                const tableCells = popupTable.getElementsByTagName('td');
+                for (let i = 0; i < tableCells.length; i++) {
+                    const cell = tableCells[i];
+                    const cellValue = parseInt(cell.textContent);
+                    if (values.includes(cellValue)) {
+                        cell.style.backgroundColor = newColor;
+                        const rgbColor = hexToRgb(newColor);
+                        const brightness = (rgbColor.r * 299 + rgbColor.g * 587 + rgbColor.b * 114) / 1000;
+                        cell.style.color = brightness > 128 ? 'black' : 'white';
+                    }
+                }
+
+                updateLegend();
+            }
+            input.value = '';
+        }
+
+        function updateLegend() {
+            const legend = document.getElementById('legend');
+            legend.innerHTML = '';
+            const popupTable = document.getElementById('popup-table');
+
+            for (const user in currentColors) {
+                if (currentColors.hasOwnProperty(user)) {
+                    const legendItem = document.createElement('span');
+                    legendItem.classList.add('legend-item', 'checked');
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.checked = true;
+                    checkbox.addEventListener('change', function () {
+                        const tableCells = popupTable.getElementsByTagName('td');
+                        const userValues = currentDataUsr[user];
+                        for (let i = 0; i < tableCells.length; i++) {
+                            const cell = tableCells[i];
+                            const cellValue = parseInt(cell.textContent);
+                            if (userValues.includes(cellValue)) {
+                                if (this.checked) {
+                                    cell.style.backgroundColor = currentColors[user];
+                                    const color = currentColors[user].replace('#', '');
+                                    const r = parseInt(color.slice(0, 2), 16);
+                                    const g = parseInt(color.slice(2, 4), 16);
+                                    const b = parseInt(color.slice(4, 6), 16);
+                                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                                    cell.style.color = brightness > 128 ? 'black' : 'white';
+                                    legendItem.classList.add('checked');
+                                    legendItem.classList.remove('unchecked');
+                                } else {
+                                    cell.style.backgroundColor = '';
+                                    cell.style.color = '';
+                                    legendItem.classList.remove('checked');
+                                    legendItem.classList.add('unchecked');
+                                }
+                            }
+                        }
+                    });
+                    legendItem.appendChild(checkbox);
+                    legendItem.style.backgroundColor = currentColors[user];
+                    legendItem.style.padding = '5px';
+                    legendItem.style.marginRight = '5px';
+
+                    const userData = `${user}: [${currentDataUsr[user].join(', ')}]`;
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = userData;
+                    legendItem.appendChild(textSpan);
+
+                    const color = currentColors[user].replace('#', '');
+                    const r = parseInt(color.slice(0, 2), 16);
+                    const g = parseInt(color.slice(2, 4), 16);
+                    const b = parseInt(color.slice(4, 6), 16);
+                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+
+                    legendItem.style.color = brightness > 128 ? 'black' : 'white';
+
+                    legend.appendChild(legendItem);
+                }
+            }
+        }
+
+        function generateNewLegend() {
+            const newLegend = document.getElementById('new-legend');
+            newLegend.innerHTML = '';
+            const legendItems = document.querySelectorAll('.legend-item');
+
+            legendItems.forEach((item) => {
+                const checkbox = item.querySelector('input[type="checkbox"]');
+                if (checkbox.checked) {
+                    const user = item.textContent.split(':')[0].trim();
+                    const legendItem = document.createElement('span');
+                    legendItem.style.backgroundColor = currentColors[user];
+                    legendItem.style.padding = '5px';
+                    legendItem.style.marginRight = '5px';
+
+                    const userData = `${user}: [${currentDataUsr[user].join(', ')}]`;
+                    legendItem.textContent = userData;
+
+                    const color = currentColors[user].replace('#', '');
+                    const r = parseInt(color.slice(0, 2), 16);
+                    const g = parseInt(color.slice(2, 4), 16);
+                    const b = parseInt(color.slice(4, 6), 16);
+                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+
+                    legendItem.style.color = brightness > 128 ? 'black' : 'white';
+
+                    newLegend.appendChild(legendItem);
+                }
+            });
+            newLegend.style.display = 'block';
+        }
+
+        // 设置hexToRgb
+        function hexToRgb(hexColor) {
+            const r = parseInt(hexColor.slice(1, 3), 16);
+            const g = parseInt(hexColor.slice(3, 5), 16);
+            const b = parseInt(hexColor.slice(5, 7), 16);
+            return { r, g, b };
+        }
+
+        // 显示/隐藏加载状态
+        function showLoading(show) {
+            if (show) {
+                loading.classList.remove('hidden');
+            } else {
+                loading.classList.add('hidden');
+            }
+        }
+
+        // 显示错误信息
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessage.classList.remove('hidden');
+            errorMessage.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // 隐藏错误信息
+        function hideError() {
+            errorMessage.classList.add('hidden');
+        }
+
+        // 格式化日期显示
+        function formatDate(dateStr) {
+            if (!dateStr || dateStr.length !== 8) return dateStr;
+            return `${dateStr.substring(0, 4)}-${dateStr.substring(4, 6)}-${dateStr.substring(6)}`;
+        }
+
+        // 关闭 popup 框
+        closePopup.addEventListener('click', () => {
+            popup.style.display = 'none'; // 修改：使用 popup 元素
+            overlay.style.display = 'none';
+        });
+
+        // 点击框外关闭 popup 框
+        window.addEventListener('click', (event) => {
+            if (event.target === popup || event.target === overlay) { // 修改：使用 popup 元素
+                popup.style.display = 'none'; // 修改：使用 popup 元素
+                overlay.style.display = 'none';
+            }
+        });
+
+        // 按 ESC 键关闭 popup 框
+        window.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && popup.style.display === 'block') { // 修改：使用 popup 元素
+                popup.style.display = 'none'; // 修改：使用 popup 元素
+                overlay.style.display = 'none';
+            }
+        });
+
+        // 处理键盘事件
+        function handleKeyDown(event) {
+            if (event.key === 'Escape') {
+                closePopup();
+            }
+            if (event.key === 'Enter') {
+                addLegend();
+            }
+        }
+    </script>
+</body>
+</html>

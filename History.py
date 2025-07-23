@@ -1,0 +1,845 @@
+from flask import Flask, render_template, request, jsonify
+from pymongo import MongoClient
+import configparser
+import re
+from datetime import datetime
+from enum import IntEnum
+
+
+# 订单状态字典
+STATE_DICT = {
+    0: "UNKNOWN",
+    1: "已报",
+    2: "部分成交",
+    3: "全部成交",
+    4: "部成部撤",
+    5: "已撤",
+    6: "拒绝",
+}
+
+
+class QuoteTypes(IntEnum):
+    UplimitInfo = 1,
+    Tree = 2,
+    Snap = 3,
+    BigOrder = 4,
+    FrontVol = 5,
+    TradeReport = 6,
+
+
+# 登陆MongoDB
+def MongoLogin(config: str, sec: str):
+    conf = configparser.ConfigParser()
+    conf.read(config)
+
+    # 登录行情数据库
+    server = conf.get(sec, "server")
+    port = conf.getint(sec, "port")
+    user = conf.get(sec, "user")
+    pwd = conf.get(sec, "pwd")
+    if user and pwd:
+        uri = 'mongodb://{}:{}@{}:{}'.format(user, pwd, server, port)
+    else:
+        uri = 'mongodb://{}:{}/'.format(server, port)
+    print(uri)
+    client  = MongoClient(uri)
+
+    return client
+
+
+def GetSymbolList(Table):
+    symboldict = {}
+    UplimitTimeList = []
+
+    for data in Table.find():
+        # 构造股票列表
+        if data['symbol'] in symboldict.keys():
+            symboldict[data['symbol']]['CodeName']   = data['name']
+            symboldict[data['symbol']]['Max20Close'] = data['max_close_20']
+        else:
+            symboldict[data['symbol']] = {'CodeName': data['name'], 'Max20Close': data['max_close_20']}
+
+        if 'UplimitTime' in data.keys():
+            if data['UplimitTime'] > 3:
+                UplimitTimeList.append({'code': data['symbol'], 'codename': data['name'], 'uptimes': data['UplimitTime']})
+
+    return symboldict, UplimitTimeList
+
+
+def GetNameDict(Table, SymbolDict):
+    Acc_Dict = {}
+    NameDict = {}
+    HoldList = []
+    if "1600001039" not in NameDict.keys():
+        NameDict["1600001039"] = {'acc_id': 96, 'name': 'UST'}
+        Acc_Dict[96] = 'UST'
+    
+    if "10708888" not in NameDict.keys():
+        NameDict["10708888"] = {'acc_id': 98, 'name': 'LC'}
+        Acc_Dict[98] = 'LC'
+
+    for data in Table.find():
+        NameDict[data['acc_no']] = {'acc_id': data['acc_id'], 'name': data['name']}
+        Acc_Dict[data['acc_id']] = data['name']
+
+        for items in data['hold_list']:
+            if items[0] in SymbolDict.keys():
+                CodeName = SymbolDict[items[0]]['CodeName']
+            else:
+                CodeName = items[0]
+            HoldList.append({'用户名称': data['name'], '股票代码':items[0], '股票名称': CodeName, '持仓数量': items[1]})
+
+    return Acc_Dict, NameDict, HoldList
+
+
+def GetHold(Table, NameDict, SymbolDict):
+    HoldList = []
+    # 设置查询条件,cur_vol大于frozen + sellable为今仓
+    query = {
+        "$expr": {
+            "$gt": [
+                "$cur_vol", 
+                {'$add': ["$frozen_vol", "$sellable_vol"]}
+            ]
+        }
+    }
+    for data in Table.find(query):
+        if len(data['account_no']) >= 14:
+            acc_no = data['account_no'][:-2]
+        else:
+            acc_no = data['account_no']
+        if acc_no in NameDict.keys():
+            Name = NameDict[acc_no]['name']
+        else:
+            Name = acc_no
+        # 匹配代码名称
+        if data['code'] in SymbolDict.keys():
+            CodeName = SymbolDict[data['code']]['CodeName']
+        else:
+            CodeName = data['code']
+        
+        # 计算今仓数量
+        Vol = data['cur_vol'] - data['sellable_vol']
+        # 构造持仓list
+        HoldList.append({'用户名称': Name, '股票代码':data['code'], '股票名称': CodeName, '持仓数量': Vol})
+        HoldList = sorted(HoldList, key=lambda x: x['用户名称'], reverse=True)
+
+    return HoldList
+
+
+def Get_UsrBuyStrCode(Table, SymbolDict):
+    data_list = []
+    for data in Table.find():
+        Usr    = data['name']
+        Time   = data['time'].split(' ')[1]
+        Symbol = data['code']
+        if Symbol in SymbolDict.keys():
+            SymbolName = SymbolDict[Symbol]['CodeName']
+        else:
+            SymbolName = Symbol
+        data_list.append({"用户名称": Usr, "策略时间": Time, "股票代码": Symbol, "股票名称": SymbolName})
+
+    data_list = sorted(data_list, key=lambda x: x['策略时间'])
+    
+    return data_list
+
+
+def GetUpper20Close(Table, SymbolDict):
+    data_list = []
+    for doc in Table.find():
+        if doc['code'] in SymbolDict.keys():
+            CodeName = SymbolDict[doc['code']]['CodeName']
+        else:
+            CodeName = doc['code']
+        
+        data_list.append({"股票代码": doc['code'], "股票名称": CodeName, '20收高': doc['max_close_20'], '当前价格': doc['last_pr']})
+
+    return data_list
+
+
+def is_decrease(lst: list):
+    # 判断是否大于3次刷新并满足递减条件
+    if len(lst) < 3:
+        return False
+    Is_dec = all(x > y for x, y in zip(lst, lst[1:]))
+    return Is_dec
+
+
+def GetJHBuy2(db, SymbolDict):
+    Table = db['JHBuy2List']
+    data_list = []
+    # 如果表格存在
+    if Table.estimated_document_count() > 0:
+        for doc in Table.find():
+            data_list.append({'code': doc['code'], 'codename': doc['codename'], 'time': doc['time'], 
+                              'buy2vol': doc['buy2vol'], 'buy2amt': doc['buy2amt'], 'Is_Rise': doc['Is_Rise']})
+    else:
+        Table = db['CallauctionUplimitStock']
+        for data in Table.find():
+            if is_decrease(data['b1vol_arr']):
+                if data['code'] in SymbolDict.keys():
+                    Name = SymbolDict[data['code']]['name']
+                else:
+                    Name = data['code']
+                data_list.append({'code': data['code'], 'codename': Name, 'time': int(data['data_time'].strftime("%H%M%S")),
+                        'buy2vol': data['b1vol_arr'][-10:], 'buy2amt': round(data['b1amt'] / 10000, 4), 'Is_Rise': True})
+
+    return data_list
+
+
+def SortByTime(item):
+    key = list(item.keys())[0]
+    return int(key.split('-')[1])
+
+
+def GetRank(Table):
+    UsrOrdList = []
+    for doc in Table.find({"side": 1}):
+        UsrOrdList.append(doc)
+
+    UST_ACC    = '1600001039'
+    REM_ACC    = '02709900326501'
+    LC_ACC     = '10708888'
+    REM2_ACC   = '02709900344201'
+    test_symbol = ['000001', '600000']
+
+    RankList    = []
+    UST_OrdDict = {}
+    REM_OrdDict = {}
+    LC_OrdDict  = {}
+    REM_A5Dict  = {}
+
+    # 遍历用户已报单list
+    for item in UsrOrdList:
+        # 没有acc_no\买入次数\当前报单位次\SeqNum
+        if len(item['account_no']) <= 0 or 'buy_times' not in item.keys() or 'seq' not in item.keys() or 'Idx' not in item.keys():
+            continue
+        # 如果是测试股票/上海股票
+        if item['code'] in test_symbol or item['code'][0] == '6':
+            continue
+        # 股票代码 + 报单轮次
+        key = item['code'] + str(item['buy_times'])
+        if item['account_no'] == UST_ACC and item['Idx'] == 0:
+            if key not in UST_OrdDict.keys():
+                # 新增
+                UST_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            elif item['seq'] != 0:
+                # 如果key已在缓存队列,但seq变为0,说明重启,不更新数据
+                UST_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+        elif item['account_no'] == REM_ACC:
+            if key not in REM_OrdDict.keys():
+                REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
+            # 若重启,已存seq为最小seq,逻辑相同
+            elif item['seq'] != 0 and (item['seq'] < REM_OrdDict[key][1] or REM_OrdDict[key][1] == 0):
+                REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+        elif item['account_no'] == LC_ACC:
+            if key not in LC_OrdDict.keys():
+                LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
+            # 若重启,已存seq为最小seq,逻辑相同
+            elif item['seq'] != 0 and (item['seq'] < LC_OrdDict[key][1] or LC_OrdDict[key][1] == 0):
+                LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+        elif item['account_no'] == REM2_ACC:
+            if key not in REM_A5Dict.keys():
+                REM_A5Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
+            # 若重启,已存seq为最小seq,逻辑相同
+            elif item['seq'] != 0 and (item['seq'] < REM_A5Dict[key][1] or REM_A5Dict[key][1] == 0):
+                REM_A5Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+
+    _ust   = set(UST_OrdDict.keys())
+    _rem   = set(REM_OrdDict.keys())
+    _lc    = set(LC_OrdDict.keys())
+    _remA5 = set(REM_A5Dict.keys())
+    # 合并key
+    all_keys = list(_ust | _rem | _lc | _remA5)
+
+    for item in all_keys:
+        if item in UST_OrdDict.keys():
+            _key = item[0:6] + '-' + UST_OrdDict[item][0]
+            UST_Seq = UST_OrdDict[item][1]
+
+            if item in REM_OrdDict.keys():
+                REM_Seq = REM_OrdDict[item][1]
+            else:
+                REM_Seq = 0
+
+            if item in LC_OrdDict.keys():
+                LC_Seq = LC_OrdDict[item][1]
+            else:
+                LC_Seq = 0
+
+            if item in REM_A5Dict.keys():
+                REMA5_Seq = REM_A5Dict[item][1]
+            else:
+                REMA5_Seq = 0
+        elif item in REM_OrdDict.keys():
+            _key = item[0:6] + '-' + REM_OrdDict[item][0]
+            UST_Seq = 0
+            REM_Seq = REM_OrdDict[item][1]
+
+            if item in LC_OrdDict.keys():
+                LC_Seq = LC_OrdDict[item][1]
+            else:
+                LC_Seq = 0
+
+            if item in REM_A5Dict.keys():
+                REMA5_Seq = REM_A5Dict[item][1]
+            else:
+                REMA5_Seq = 0
+        elif item in LC_OrdDict.keys():
+            _key = item[0:6] + '-' + LC_OrdDict[item][0]
+            UST_Seq = 0
+            REM_Seq = 0
+            LC_Seq = LC_OrdDict[item][1]
+
+            if item in REM_A5Dict.keys():
+                REMA5_Seq = REM_A5Dict[item][1]
+            else:
+                REMA5_Seq = 0
+        else:
+            UST_Seq = 0
+            REM_Seq = 0
+            LC_Seq  = 0
+            REMA5_Seq = 0
+
+        # 如果仅一家报单
+        count_zeros = (UST_Seq == 0) + (REM_Seq == 0) + (LC_Seq == 0) + (REMA5_Seq == 0)
+        if count_zeros >= 3:
+            continue
+
+        # 构造value
+        _value = {'ust': UST_Seq, 'rem': REM_Seq, "lc": LC_Seq, 'rem2': REMA5_Seq}
+        RankList.append({_key : _value})
+
+    RankList.sort(key=SortByTime)
+
+    return RankList
+
+
+def GetOrdDict(Table, NameDict: dict, SymbolDict: dict):
+    ord_dict_2 = {}
+    ord_dict_3 = {}
+    data_dict  = {}
+    for data in Table.find():
+        # 剔除acc_no不正确订单
+        if len(data['account_no']) <= 0: 
+            continue
+        # 剔除拒绝单
+        if data['state'] == 6:
+            continue
+        # 获取acc_no
+        acc_no = data['account_no'][:-2] if len(data['account_no']) >= 14 else data['account_no']
+        # 获取用户名称+acc_id
+        if acc_no in NameDict.keys():
+            Usr = NameDict[acc_no]['name']
+            acc_id = NameDict[acc_no]['acc_id']
+        else:
+            Usr = acc_no
+            acc_id = 0
+        # 获取股票名称
+        Name = SymbolDict[data['code']]['CodeName'] if data['code'] in SymbolDict.keys() else data['code']
+        # 获取对应市场
+        market = 1 if data['code'][0] == '6' else 2
+            
+        # 构造key值
+        Key = str(acc_id) + '_' + str(market) + '_' + str(data['local_id'])
+        # 区分2/3期订单
+        if data['exec_id'] == -1:
+            # 构造2期订单mongo信息字典(用于展示订单数据)
+            IdentId = str(acc_id) + '_' + str(market) + '_' + str(data['exec_id'])
+            ClxId   = 'NULL'
+            ord_dict_2[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'vol': data['vol'],
+                               'clx_ident': ClxId, 'Ident_id': IdentId, 'state': STATE_DICT[data['state']],
+                            }
+        else:
+            # 构造3期订单mongo信息字典(用于展示订单数据),IsMatch用于标记是否已匹配(避免多次重复匹配)
+            IdentId = str(acc_id) + '_' + str(market) + '_' + str(data['exec_id'])
+            ClxId   = str(acc_id) + '_' + str(market) + '_' + str(data['clx_exec_id'])
+            ord_dict_3[Key] = {'code': data['code'], 'CodeName': Name, 'usr': Usr, 'local_id': data['local_id'], 'vol': data['vol'],
+                               'clx_ident': ClxId, 'Ident_id': IdentId, 'state': STATE_DICT[data['state']],
+                            }
+
+        # 构造报单字典(用于展示全息图例)
+        _Key = data['code'] + '-' + str(data['order_time']).zfill(6)
+        if _Key not in data_dict.keys():
+            # vol 转换为手
+            data_dict[_Key] = {Usr: {'msg': '', 'VolList': [int(data['vol'] / 100)], '_id': Key}}
+        else:
+            if Usr not in data_dict[_Key].keys():
+                data_dict[_Key][Usr] = {'msg': '','VolList': [int(data['vol'] / 100)], '_id': Key}
+            else:
+                data_dict[_Key][Usr]['VolList'].append(int(data['vol'] / 100))
+
+    for key, value in data_dict.items():
+        for _key, _value in value.items():
+            if _key == 'VolList':
+                _value = list(set(_value))
+                data_dict[key][_key]['VolList'] = _value
+
+    return ord_dict_2, ord_dict_3, data_dict
+
+
+def format_nanoseconds(nanoseconds):
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    ns = nanoseconds % 1000000000
+    formatted_time = dt.strftime('%H:%M:%S')
+    _time = formatted_time + '.' + str(ns).zfill(9)
+    return _time
+
+
+def Get_Nano(nanoseconds):
+    ns = nanoseconds % 1000000000
+    return ns
+
+
+def NanoWithoutNs_to_HHMMSS(Nano):
+    nanoseconds = Nano * 1000000000
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    formatted_time = dt.strftime('%H:%M:%S')
+    return formatted_time
+
+
+def Get_UpGrade_Msg_2(Table, OrdDict: dict):
+    OrdMsg = {}
+    for data in Table.find():
+        market = 1 if data['code'][0] == '6' else 2
+        key = str(data['account_id']) + '_' + str(market) + '_' + str(data['exec_id'])
+
+        # 策略大类-买入
+        if data['stg_cat'] == 1:
+            if key in OrdDict.keys():
+                OrdMsg[key] = OrdDict[key]
+                ApiNs = Get_Nano(data['msg']['atime']) if 'atime' in data['msg'].keys() else 0
+                OrdMsg[key]['stg_name'] = data['stg_name']
+                OrdMsg[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
+                                                                                    data['msg']['b1vol'], data['msg']['min_vol'])
+                OrdMsg[key]['ApiNs']    = ApiNs
+                if 'session_id' in data['msg'].keys():
+                    OrdMsg[key]['Session'] = data['msg']['session_id']
+                else:
+                    OrdMsg[key]['Session'] = 0 
+                OrdMsg[key]['clx_stg']  = "NULL"
+                OrdMsg[key]['msg']      = "NULL"
+        # 策略大类-撤单(撤单msg晚于报单msg)
+        elif data['stg_cat'] == 3:
+            if key in OrdMsg.keys():
+                OrdMsg[key]['clx_stg'] = data['stg_name']
+                if   data['stg_name'] == 'DEAL':
+                    OrdMsg[key]['clx_msg'] = "last {} seconds".format(data['msg']['last_sec'])
+                elif data['stg_name'] == 'TICK':
+                    OrdMsg[key]['clx_msg'] = "b1vol={} < max_vol={}*{}".format(data['msg']['now_b1vol'], data['msg']['min_vol'], data['msg']['decrease_r'])
+                elif data['stg_name'] == 'R1R2':
+                    OrdMsg[key]['clx_msg'] = "r1r2={}, myb1vol={} < {}".format(data['msg']['r1r2'], data['msg']['my_b1vol'], data['msg']['min_vol'])
+                elif data['stg_name'] == 'SELL_CANCEL':
+                    OrdMsg[key]['clx_msg'] = 'sellqty={}, myb1vol={} < {}'.format(data['msg']['sell_qty'], data['msg']['my_b1vol'], data['msg']['min_vol'])
+                elif data['stg_name'] == 'TOTALAMT':
+                    OrdMsg[key]['clx_msg'] = "Totalb1vol={} < {}".format(data['msg']['now_b1vol'], data['msg']['min_vol'])
+                elif data['stg_name'] == 'B1TICK':
+                    OrdMsg[key]['clx_msg'] = "myb1vol={} < pastb1vol={}*{}, b1volahead={}<{} at {} second".format(
+                        data['msg']['now_b1vol'], data['msg']['past_b1vol'], data['msg']['decrease_r'], data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'] 
+                    )
+                elif data['stg_name'] == 'B1VOL':
+                    OrdMsg[key]['clx_msg'] = "myb1vol={} < {} at {} second".format(data['msg']['my_b1vol'], data['msg']['min_vol'], data['msg']['last_sec'])
+                elif data['stg_name'] == 'FIND_DELAY':
+                    OrdMsg[key]['clx_msg'] = "NotFind in {} ms".format(data['msg']['last_sec'])
+                else:
+                    OrdMsg[key]['clx_msg'] = "NULL"
+
+    return OrdMsg
+
+
+def GetWay(way:int):
+    way_map = {
+        QuoteTypes.UplimitInfo.value:"逐笔",
+        QuoteTypes.Tree:"建树",
+        QuoteTypes.Snap:"快照",
+        QuoteTypes.BigOrder:"大单",
+        QuoteTypes.FrontVol:"订单前买一量",
+        QuoteTypes.TradeReport:"成交",
+    }
+    if way not in way_map.keys():
+        return way
+    return way_map[way]
+
+
+def Get_UpGrade_Msg_3(Table, OrdDict: dict):
+    # 需要构造的msg
+    OrdMsg = {}
+    # 获取报单信息msg
+    RedisMsg_Dict = {}
+    # 输出解析后的数据查看结果
+    for data in Table.find():
+        try:
+            market = 1 if data['code'][0] == '6' else 2
+            key = str(data['account_id']) + '_' + str(market) + '_' + str(data['exec_id'])
+
+            # 策略大类-买入
+            if 'stg_cat' in data.keys() and data['stg_cat'] == 1:
+                ApiNs = Get_Nano(data['msg']['atime']) if 'atime' in data['msg'].keys() else 0
+                
+                if key in RedisMsg_Dict.keys():
+                    RedisMsg_Dict[key]['stg_name'] = data['stg_name']
+                else:
+                    RedisMsg_Dict[key] = {'stg_name': data['stg_name']}
+                
+                if data['stg_name'] == 'MinTotalAskVol':
+                    # 3期总卖量压单买入
+                    _time = data['msg']['qtime'] if 'ltime' not in data['msg'].keys() else format_nanoseconds(data['msg']['ltime'])      
+                    Seq = 0 if 'seq' not in data['msg'].keys() else data['msg']['seq']
+                    AskVol = data['msg']['totalaskvol'] - data['msg']['b1vol'] if 'b1vol' in data['msg'].keys() else data['msg']['totalaskvol']
+                    RedisMsg_Dict[key]['send_msg'] = "{},seq={},askvol={}<{},".format(_time, Seq, AskVol, data['msg']['cond_vol'])
+                elif data['stg_name'] == 'Manual':
+                    Time = NanoWithoutNs_to_HHMMSS(data['time']) if 'time' in data.keys() else '00:00:00'
+                    # 3期手动买入
+                    RedisMsg_Dict[key]['stg_name'] = "手动买入"
+                    RedisMsg_Dict[key]['send_msg'] = "{},vol={},price={}".format(Time, data['msg']['vol'], data['msg']['price'])
+                elif data['stg_name'] == 'BuyClocking' or data['stg_name'] == 'BuyClockingProportion':
+                    n = data['msg']['level']
+                    # 3期定时定量/定时定比例买入
+                    RedisMsg_Dict[key]['send_msg'] = "s{}pr={},pr={},sendvol={},sendedvol={},targetvol={}".format(n, data['msg']['sxpr'],
+                            data['msg']['cond_price'],data['msg']['send_vol'], data['msg']['sended_vol'],data['msg']['target_vol'])
+                elif data['stg_name'] == 'BuyCaB2VolStrategy':
+                    RedisMsg_Dict[key]['send_msg'] = "buy2vol={}>{}".format(data['msg']['b2vol'], data['msg']['cond_vol'])
+                else:
+                    # 3期其他买入
+                    if 'ltime' not in data['msg'].keys():
+                        _time = data['msg']['qtime']
+                        RedisMsg_Dict[key]['send_msg'] = "{},b1vol={}>{}".format(_time, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
+                                                                                        data['msg']['cond_vol'])
+                    else:
+                        _time = format_nanoseconds(data['msg']['ltime'])
+                        seq   = data['msg']['seq']
+                        RedisMsg_Dict[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(_time, seq, data['msg']['b1vol'] - data['msg']['totalaskvol'], 
+                                                                                                data['msg']['cond_vol'])
+                RedisMsg_Dict[key]['ApiNs']   = ApiNs
+                RedisMsg_Dict[key]['clx_stg'] = 'NULL'
+                RedisMsg_Dict[key]['clx_msg'] = "NULL"
+            # 策略大类-撤单
+            elif 'stg_cat' in data.keys() and data['stg_cat'] == 3:
+                RedisMsg_Dict[key] = {'clx_stg': data['stg_name']}
+                if 'way' in data['msg'].keys():
+                    Way = GetWay(int(data['msg']['way']))
+                else:
+                    Way = 0
+                if data['stg_name'] == 'CancelByLowB1vol':
+                    if 'totalaskvol' in data['msg'].keys():
+                        b1vol = data['msg']['b1vol'] - data['msg']['totalaskvol']
+                    else:
+                        b1vol = data['msg']['b1vol']
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{} By {}".format(b1vol, data['msg']['cond_vol'], Way)
+                elif data['stg_name'] == 'CancelBySellOrder':
+                    RedisMsg_Dict[key]['clx_msg'] = "sellvol={}>{}".format(data['msg']['sell_vol'], data['msg']['cond_vol'])
+                elif data['stg_name'] == 'CancelAntiHeadshot':
+                    if 'trade_time' in data['msg'].keys():
+                        # 成交撤单
+                        RedisMsg_Dict[key]['clx_msg'] = "TradeTime:{}<{} By {}".format(data['msg']['trade_time'], data['msg']['end_time'], Way)
+                    else:
+                        # 订单前买一量
+                        if data['msg']['front_vol'] < data['msg']['cond_vol']:
+                            RedisMsg_Dict[key]['clx_msg'] = "Frontvol:{}<{} By {}".format(data['msg']['front_vol'], data['msg']['cond_vol'], Way)
+                        else:
+                            RedisMsg_Dict[key]['clx_msg'] = "B1vol:{} < 2X{} By {}".format(data['msg']['b1vol'], data['msg']['cond_vol'], Way)
+                elif data['stg_name'] == 'CancelClocking':
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<last={}*{}% By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
+                elif data['stg_name'] == 'CancelReduceB1vol':
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<last={}*{}% By {}".format(data['msg']['b1vol'], data['msg']['last_b1vol'], data['msg']['ratio'], Way)
+                elif data['stg_name'] == 'CancelB1volFallBack':
+                    RedisMsg_Dict[key]['clx_msg'] = "b1vol={}<{}*max={}%".format(data['msg']['b1vol'], data['msg']['max_b1vol'], 100-data['msg']['ratio'])
+                elif data['stg_name'] == 'CancelCallauction':
+                    RedisMsg_Dict[key]['clx_msg'] = "Cancelvol:{} > {} By {}".format(data['msg']['cancel_vol'], data['msg']['cond_vol'], Way)
+                elif data['stg_name'] == 'CancelManualSingle' or data['stg_name'] == 'CancelManualSell' or data['stg_name'] == 'CancelManualBuy':
+                    RedisMsg_Dict[key]['clx_msg'] = "手动撤单"
+                else:
+                    RedisMsg_Dict[key]['clx_msg'] = "NULL"
+            elif 'msg_type' in data.keys():
+                # 报单-2
+                if data['msg_type'] == 2:
+                    RedisMsg_Dict[key]['Session'] = data['session_id']
+                    if key in RedisMsg_Dict.keys():
+                        RedisMsg_Dict[key]['ApiNs'] = Get_Nano(data['atime'])
+                    else:
+                        RedisMsg_Dict[key] = {'ApiNs': Get_Nano(data['atime'])}
+                        RedisMsg_Dict[key]['stg_name'] = ""
+                        RedisMsg_Dict[key]['send_msg'] = ""
+                        RedisMsg_Dict[key]['clx_stg']  = ""
+                        RedisMsg_Dict[key]['clx_msg']  = ""
+                # 撤单-3
+                elif data['msg_type'] == 3:
+                    pass
+                # 定位-5
+                elif data['msg_type'] == 5:
+                    pass
+        except Exception as e:
+            continue
+
+    # 根据redismsg构造msg_dict(1个key可能对应多个订单,匹配ident_id)
+    for key, value in OrdDict.items():
+        # 匹配报单
+        if value['Ident_id'] in RedisMsg_Dict.keys():
+            OrdMsg[key] = value
+            OrdMsg[key]['stg_name'] = RedisMsg_Dict[value['Ident_id']]['stg_name']
+            OrdMsg[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
+            OrdMsg[key]['ApiNs']    = RedisMsg_Dict[value['Ident_id']]['ApiNs']
+            OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
+            OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
+            if 'Session' in RedisMsg_Dict[value['Ident_id']].keys():
+                OrdMsg[key]['Session'] = RedisMsg_Dict[value['Ident_id']]['Session']
+            else:
+                OrdMsg[key]['Session'] = 0
+        # 匹配撤单
+        if value['clx_ident'] in RedisMsg_Dict.keys() and value['state'] == '已撤':
+            # 如果没有匹配到报单策略
+            if key not in OrdMsg.keys():
+                OrdMsg[key] = value
+                OrdMsg[key]['stg_name'] = 'HAND'
+                OrdMsg[key]['send_msg'] = 'NULL'
+            # 已撤但无clx_ident->手动撤单
+            if value['clx_ident'][-1] == '0':
+                OrdMsg[key]['clx_stg'] = 'HAND'
+                OrdMsg[key]['clx_msg'] = '手动撤单'
+            else:
+                # 如果该订单撤单,则重新赋值撤单策略
+                OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['clx_ident']]['clx_stg']
+                OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['clx_ident']]['clx_msg']
+
+    return OrdMsg
+
+
+def GetOrdMsgDict(BaseDict: dict, OrdMsg_2: dict, OrdMsg_3: dict):
+    NewOrdDict = {}
+    for key, value in BaseDict.items():
+        print(key, value)
+        for _key, _value in value.items():
+            if _value['_id'] in OrdMsg_2.keys():
+                Session = OrdMsg_2[_value['_id']]['Session'] if 'Session' in OrdMsg_2[_value['_id']].keys() else 0
+                _value['msg'] = OrdMsg_2[_value['_id']]['send_msg'] + ', ses:' + str(Session)
+            elif _value['_id'] in OrdMsg_3.keys():
+                Session = OrdMsg_3[_value['_id']]['Session'] if 'Session' in OrdMsg_3[_value['_id']].keys() else 0
+                _value['msg'] = OrdMsg_3[_value['_id']]['send_msg'] + ', ses:' + str(Session)
+
+            if key not in NewOrdDict.keys():
+                NewOrdDict[key] = {_key: [{'msg': _value['msg']}, _value['VolList']]}
+            else:
+                NewOrdDict[key][_key] = [{'msg': _value['msg']}, _value['VolList']]
+                    
+    return NewOrdDict
+
+
+def FindLastUplimit(DataList: list, OrdTime: int):
+    # 对列表降序排序
+    SortDataList = sorted(DataList, reverse=True)
+    MatchTime = SortDataList[-1]
+    for item in SortDataList:
+        if item <= OrdTime:
+            MatchTime = item
+            break
+    
+    return MatchTime
+
+
+def GetSnapShot(OrdDict: dict, Table):
+    SnapshotDict = {}
+    CodeTimeDict = {}
+    SnapShotList = []
+    for data in Table.find():
+        key = data['code'] + '-' + str(data['uplimit_time']).zfill(6)
+        SnapshotDict[key] = data['vol_list']
+        if data['code'] in CodeTimeDict.keys():
+            CodeTimeDict[data['code']].append(data['uplimit_time'])
+        else:
+            CodeTimeDict[data['code']] = [data['uplimit_time']]
+
+    for key, value in OrdDict.items():
+        if key in SnapshotDict.keys():
+            OrdDict[key]['VolList'] = SnapshotDict[key]
+        else:
+            code = key.split('-')[0]
+            # 找到小于当前时间的最近一次涨停切片
+            if code not in CodeTimeDict.keys():
+                continue
+            MatchTime = FindLastUplimit(CodeTimeDict[code], int(key.split('-')[1]))
+            MatchKey = code + '-' + str(MatchTime).zfill(6)
+            OrdDict[key]['VolList'] = SnapshotDict[MatchKey]
+
+        SnapShotList.append({key: OrdDict[key]})
+
+    return SnapShotList
+
+
+def GetOrdMsg(DB, NameDict: dict, SymbolDict: dict):
+    Table = DB['totalSendOrd']
+
+    # 获取2/3期订单dict
+    OrdDict2, OrdDict3, OrdDict = GetOrdDict(Table, NameDict, SymbolDict)
+
+    OrdMsgTable_2   = DB['OrdMsg_2']
+    UpGradeOrdDict2 = Get_UpGrade_Msg_2(OrdMsgTable_2, OrdDict2)
+
+    OrdMsgTable_3   = DB['OrdMsg_3']
+    UpGradeOrdDict3 = Get_UpGrade_Msg_3(OrdMsgTable_3, OrdDict3)
+
+    OrdMsg = list(UpGradeOrdDict2.values()) + list(UpGradeOrdDict3.values())
+
+    # 查找msg,重构OrdDict
+    OrdDict = GetOrdMsgDict(OrdDict, UpGradeOrdDict2, UpGradeOrdDict3)
+
+    # 构造涨停切片Dict
+    Table_Snapshot = DB['uplimit_snapshot']
+    SnapShot = GetSnapShot(OrdDict, Table_Snapshot)
+
+    return OrdMsg, SnapShot
+
+
+app = Flask(__name__)
+
+# 配置MongoDB连接
+_config = './config.ini'
+sec_17 = 'mongo-17'
+ClientLocal = MongoLogin(_config, sec_17)
+
+def is_valid_date(date_str):
+    """检查日期格式是否为YYYYMMDD"""
+    if not re.match(r'^\d{8}$', date_str):
+        return False
+    try:
+        datetime.strptime(date_str, '%Y%m%d')
+        return True
+    except ValueError:
+        return False
+
+@app.route('/', methods=['GET', 'POST'])
+def index():
+    if request.method == 'POST':
+        date_input = request.form.get('date')
+
+        if not isinstance(date_input, str):
+            date_input = str(date_input)  # 转换为字符串
+
+        if not is_valid_date(date_input):
+            return jsonify({
+                'status': 'error',
+                'message': '日期格式不正确,请使用YYYYMMDD格式'
+            })
+        
+        # 数据库名格式为 yyyy_mm_dd
+        inputDB = f"{date_input[:4]}{date_input[4:6]}{date_input[6:]}"
+        
+        # 检查数据库是否存在
+        if inputDB not in ClientLocal.list_database_names():
+            return jsonify({
+                'status': 'error',
+                'message': f'日期 {date_input} 对应的数据库不存在'
+            })
+        
+        '''
+            表格展示项示例格式
+        '''
+        
+        # SymbolDict = {'000001': {'CodeName': '平安银行', 'Max20Close': 12.21}, }
+        # NameDict = {'1600001039': {'acc_id': 96, 'name': 'UST'},  }
+        # AccDict = {96: 'UST', }
+        # Past_Hold = [{'用户名称': 'test', '股票代码': '000001', '股票名称': '平安银行', '持仓数量': 1000} ]
+        # Hold = [{'用户名称': 'test', '股票代码': '000001', '股票名称': '平安银行', '持仓数量': 3000} ] 
+        # UsrStr = [{'用户名称': 'test', '策略时间': '09:50:21', '股票代码': '000001', '股票名称': '平安银行'} ]
+        # Upper20Close = [{'股票代码': '000001', '股票名称': '平安银行', '20收高': 12.21, '当前价格': 13.15} ]
+        # JHBuy2 = [
+        #     {'code': '000001', 'codename': '平安银行', 'time': '092136','buy2vol': [1,2,3,4,5], 'buy2amt': 1234.5678, 'Is_Rise': True},
+        #     {'code': '000002', 'codename': '万科A', 'time': '092316','buy2vol': [3,4,5,6,7], 'buy2amt': 5678.1234, 'Is_Rise': False},
+        # ]
+        # UplimitTime = [
+        #     {'code': '000001', 'codename': '平安银行', 'uptimes': 5},
+        #     {'code': '000002', 'codename': '万科A', 'uptimes': 11}, ...
+        # ]
+        # Rank = [
+        #     {"002436-093541": {'ust':3356256, 'rem': 3356248, 'lc':3356259, 'rem2': 3356261}},
+        #     {"002622-102135": {'ust':8356211, 'rem': 8356261, 'lc':8356235, 'rem2': 8356218}},
+        # ]
+        # UplimitSnapShot = [
+        #     {"001257-093230": {'VolList': [1, 2, 3, 4, 5, 6, 7],         "user1": [{'msg': 'test_11'}, [1, 2]], "user2": [{'msg': 'test_21'}, [3, 6]]}},
+        #     {"600125-102418": {'VolList': [11, 12, 13, 14, 15, 16, 17],  "user1": [{'msg': 'test_12'}, [11, 12]], "user2": [{'msg': 'test_22'}, [15, 17]]}},
+        #     {"300324-132856": {'VolList': [21, 22, 23, 24, 25, 26, 27],  "user1": [{'msg': 'test_13'}, [24, 27]], "user2": [{'msg': 'test_23'}, [21, 25]]}},
+        # ]
+
+        # OrdMsg = [
+        #     {'code': '000001', 'CodeName': '平安银行', 'local_id': 100001, 'vol': 5000, 'state': '已报', 'stg_name': 'B1Vol', 
+        #      'clx_stg': 'B1AMT', 'usr': 'test', 'send_msg': 'Buy_Test_1', 'ApiNs': 123456789, 'Session':5, 'clx_msg': 'Clx_Test_3'},
+        #     {'code': '000002', 'CodeName': '万科A', 'local_id': 100002, 'vol': 8000, 'state': '已报', 'stg_name': 'B1Vol', 
+        #      'clx_stg': 'B1AMT', 'usr': 'test_1', 'send_msg': 'Buy_Test_1', 'ApiNs': 123456789, 'Session':5, 'clx_msg': 'Clx_Test_3'},
+        #     {'code': '600351', 'CodeName': '亚宝药业', 'local_id': 100003, 'vol': 12000, 'state': '已报', 'stg_name': 'B1Vol', 
+        #      'clx_stg': 'B1AMT', 'usr': 'test', 'send_msg': 'Buy_Test_1', 'ApiNs': 123456789, 'Session':5, 'clx_msg': 'Clx_Test_3'},
+        # ]
+
+        '''
+            以下是获取各表格数据
+        ''' 
+        # 获取SymbolDict
+        SymbolDict, UplimitTime = GetSymbolList(ClientLocal[inputDB]['StockFactor'])
+        # 获取用户列表和昨持仓
+        AccDict, NameDict, Past_Hold = GetNameDict(ClientLocal[inputDB]['CustomList'], SymbolDict)
+        # 获取今仓
+        Hold = GetHold(ClientLocal[inputDB]['totalposition'], NameDict, SymbolDict)
+        # 获取策略统计
+        UsrStr = Get_UsrBuyStrCode(ClientLocal[inputDB]['Usr_Str_Code'], SymbolDict)
+        # 获取20日收高
+        Upper20Close = GetUpper20Close(ClientLocal[inputDB]['Upper20Close'], SymbolDict)
+        # 获取集合买二
+        JHBuy2 = GetJHBuy2(ClientLocal[inputDB], SymbolDict)
+        # 获取Rank数据
+        Rank = GetRank(ClientLocal[inputDB]['userorder'])
+        # 获取订单明细和涨停切片数据
+        OrdMsg, UplimitSnapShot = GetOrdMsg(ClientLocal[inputDB], NameDict, SymbolDict)
+
+        # 打包数据
+        tables = [
+            {"name": "昨持仓", "data": Past_Hold, "count": 1},
+            {"name": "今持仓", "data": Hold, "count": 1},
+            {"name": "策略统计", "data": UsrStr, "count": 1},
+            {"name": "Rank", "data": Rank, "count": len(Rank)},
+            {"name": "涨停切片", "data": UplimitSnapShot, "count": 1},
+            {"name": "20日收高", "data": Upper20Close, "count": 1},
+            {"name": "集合买二", "data": JHBuy2, "count": len(JHBuy2)},
+            {"name": "涨停次数", "data": UplimitTime, "count": len(UplimitTime)},
+            {"name": "报单明细", "data": OrdMsg, "count": len(OrdMsg)}
+        ]
+
+        return jsonify({
+            'status': 'success',
+            'date': date_input,
+            'db_name': inputDB,
+            'tables': tables
+        })
+    
+    return render_template('index_history.html')
+
+
+if __name__ == '__main__':
+    app.run(debug=True, port=6001)
+
+
+# Past_Hold = {'用户名称': 'test', '股票代码': '000001', '股票名称': '平安银行', '持仓数量': 1000}
+# Hold = {'用户名称': 'test', '股票代码': '000001', '股票名称': '平安银行', '持仓数量': 3000}
+# UsrStr = {'用户名称': 'test', '策略时间': '09:50:21', '股票代码': '000001', '股票名称': '平安银行'}
+# Upper20Close = {'股票代码': '000001', '股票名称': '平安银行', '20收高': 12.21, '当前价格': 13.15}
+# Rank = [
+#     {"002436-093541": {"ust":3356256, 'rem': 3356248, "lc":3356259, 'rem2': 3356261}},
+#     {"002622-102135": {"ust":8356211, 'rem': 8356261, "lc":8356235, 'rem2': 8356218}},
+# ]
+# UplimitSnapShot = {
+#     "key1": [[1, 2, 3, 4, 5, 6, 7], {"user1": [{'time': 93121152, 'vol': 5000}, [1, 2]], "user2": [{'time': 93121151, 'vol': 3000}, [3, 6]]}]
+# }
+# JHBuy2 = [
+#     {'code': '000001', 'codename': '平安银行', 'time': '092136','buy2vol': [1,2,3,4,5], 'buy2amt': 1234.5678, 'Is_Rise': True},
+#     {'code': '000002', 'codename': '万科A', 'time': '092316','buy2vol': [3,4,5,6,7], 'buy2amt': 5678.1234, 'Is_Rise': False},
+# ]
+# UplimitTime = [
+#     {'code': '000001', 'codename': '平安银行', 'uptimes': 5},
+#     {'code': '000002', 'codename': '万科A', 'uptimes': 11},
+# ]
+# OrdMsg = [
+#     {'code': '000001', 'codename': '平安银行', 'local_id': 100001, 'Vol': 5000, 'State': '已报', 'BuyStr': 'B1Vol', 
+#     'ClxStr': 'B1AMT', 'usr': 'test', 'BuyMsg': 'Buy_Test_1', 'ApiNs': 123456789, 'Session':5, 'ClxMsg': 'Clx_Test_3'},
+# ]

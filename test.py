@@ -1,5 +1,6 @@
-from pymongo import MongoClient as mc
+from pymongo import MongoClient
 import configparser
+from datetime import datetime
 
 
 # 登陆MongoDB
@@ -12,9 +13,12 @@ def MongoLogin(config: str, sec: str):
     port = conf.getint(sec, "port")
     user = conf.get(sec, "user")
     pwd = conf.get(sec, "pwd")
-    uri = 'mongodb://{}:{}@{}:{}'.format(user, pwd, server, port)
+    if user and pwd:
+        uri = 'mongodb://{}:{}@{}:{}'.format(user, pwd, server, port)
+    else:
+        uri = 'mongodb://{}:{}/'.format(server, port)
     print(uri)
-    client  = mc(uri)
+    client  = MongoClient(uri)
 
     return client
 
@@ -50,31 +54,16 @@ def GetUsrOrd(client, basename, tablename):
 
 
 def main():
-    # 登陆47mongo
-    _config = './config.ini'
-    sec_120 = 'mongo-47'
-    client_47 = MongoLogin(_config, sec_120)
+    # 配置MongoDB连接
+    # _config = './config.ini'
+    # sec_17 = 'mongo-17'
+    # ClientLocal = MongoLogin(_config, sec_17)
+    data = {}
+    data['code'] = '600021'
 
-    FilterUptimeDict = {
-        '600190':{"code": '600190', 'codename': "退锦港", "uptimes": 15, 'time': 135710, 'last_pr': 53.53},
-        '600201':{"code": '600201', 'codename': "生物股份", "uptimes": 3, 'time': 135710, 'last_pr': 18.98},
-        '603617':{"code": '603617', 'codename': "君禾股份", "uptimes": 7, 'time': 135710, 'last_pr': 4.30},
-        '603809':{"code": '603809', 'codename': "豪能股份", "uptimes": 5, 'time': 135710, 'last_pr': 4.30},
-        '605255':{"code": '605255', 'codename': "天普股份", "uptimes": 3, 'time': 135710, 'last_pr': 4.30},
-        '002394':{"code": '002394', 'codename': "连发股份", "uptimes": 3, 'time': 135710, 'last_pr': 1.75},
-    }
+    market = 1 if data['code'][0] == '6' else 2
 
-    # 向数据库写入涨停次数
-    Table = client_47['Stock_Info']['StockFactor']
-
-    for key, value in FilterUptimeDict.items():
-        if key[0] == '6':
-            Key = int('1' + key)
-        else:
-            Key = int('2' + key)
-        
-        update = {"$set": {"UplimitTime": value['uptimes']}}
-        Table.update_one({"_id": Key}, update)
+    print(market)
 
 
 if __name__ == '__main__':
