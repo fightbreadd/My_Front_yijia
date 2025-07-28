@@ -4,6 +4,8 @@ import configparser
 import re
 from datetime import datetime
 from enum import IntEnum
+import pandas as pd
+import numpy as np
 
 
 # 订单状态字典
@@ -86,7 +88,7 @@ STRATEGY_MAP = {
     StrayegyCategories.Cancel.value:{
         CancelStrategyTypes.B1vol.value: "封单量撤单",
         CancelStrategyTypes.BigOrder.value: "现卖委托撤单",
-        CancelStrategyTypes.AntiHeadshot.value: "防暴头撤单",
+        CancelStrategyTypes.AntiHeadshot.value: "防爆头撤单",
         CancelStrategyTypes.Clocking.value: "自定义下降比例撤单",
         CancelStrategyTypes.Reduce.value: "下降比例撤单",
         CancelStrategyTypes.FallBack.value: "极值回落撤单",
@@ -487,6 +489,13 @@ def Get_Nano(nanoseconds):
     return ns
 
 
+def NanoToHHMMSS(nanoseconds):
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    formatted_time = dt.strftime('%H:%M:%S')
+    return formatted_time
+
+
 def NanoWithoutNs_to_HHMMSS(Nano):
     nanoseconds = Nano * 1000000000
     seconds = nanoseconds / 1e9
@@ -507,6 +516,7 @@ def Get_UpGrade_Msg_2(Table, OrdDict: dict):
                 OrdMsg[key] = OrdDict[key]
                 ApiNs = Get_Nano(data['msg']['atime']) if 'atime' in data['msg'].keys() else 0
                 OrdMsg[key]['stg_name'] = data['stg_name']
+                OrdMsg[key]['quote_ns'] = data['msg']['ltime']
                 OrdMsg[key]['send_msg'] = "{},seq={},b1vol={}>{}".format(format_nanoseconds(data['msg']['ltime']), data['msg']['seq'], 
                                                                                     data['msg']['b1vol'], data['msg']['min_vol'])
                 OrdMsg[key]['ApiNs']    = ApiNs
@@ -547,7 +557,7 @@ def Get_UpGrade_Msg_2(Table, OrdDict: dict):
 # 校验订单OrdMsg-key值是否齐备
 def CheckOrdMsgKey(DictValue: dict):
     KeyListStr = ['stg_name', 'send_msg', 'clx_stg', 'clx_msg']
-    KeyListInt = ['ApiNs', 'Session']
+    KeyListInt = ['quote_ns', 'ApiNs', 'Session']
     for item in KeyListStr:
         if item not in DictValue.keys():
             DictValue[item] = "NULL"
@@ -594,7 +604,7 @@ def Get_UpGrade_Msg_3(Table, OrdDict: dict):
                 IsCheckKeys = True
             elif data['stg_cat'] == StrayegyCategories.Cancel:
                 clx_stg = GetStrategyName(data['stg_cat'], data['stg_type'])
-                clx_msg = 'Cancel by Hand'
+                clx_msg = '手动撤单'
                 if key in RedisMsg_Dict.keys():
                     RedisMsg_Dict[key]['clx_stg'] = clx_stg
                     RedisMsg_Dict[key]['clx_msg'] = clx_msg
@@ -614,29 +624,30 @@ def Get_UpGrade_Msg_3(Table, OrdDict: dict):
                 WayStr = GetWay(data["msg"]["way"])
                 Seq = data["msg"]["seq"] if "seq" in data["msg"].keys() else 0
                 CondVol = data["msg"]["cond_vol"] if "cond_vol" in data["msg"].keys() else 0
-                QuoteNs = format_nanoseconds(data['msg']['ltime']) if 'ltime' in data["msg"].keys() else 0
+                QuoteNsStr = format_nanoseconds(data['msg']['ltime']) if 'ltime' in data["msg"].keys() else '0'
+                QuoteNs = data['msg']['ltime'] if 'ltime' in data["msg"].keys() else 0
                 # 构造msg
                 if data["stg_type"] == BuyStrategyTypes.CallauctionB2vol.value:
                     b2vol = data["msg"]["b2vol"]
                     if QuoteNs > 0 and Seq > 0:
-                        Msg = "{},seq={},B2vol:{b2vol} > {cond_vol} By {way}".format(QuoteNs,Seq,b2vol=b2vol, cond_vol=CondVol, way=WayStr)
+                        Msg = "{},seq={},B2vol:{b2vol} > {cond_vol} By {way}".format(QuoteNsStr,Seq,b2vol=b2vol, cond_vol=CondVol, way=WayStr)
                     else:
                         Msg = "B2vol:{b2vol} > {cond_vol} By {way}".format(b2vol=b2vol, cond_vol=CondVol, way=WayStr)
                 elif data["stg_type"] == BuyStrategyTypes.B1vol or data["stg_type"] == BuyStrategyTypes.ReUplimit:
                     b1vol = data["msg"]["b1vol"]
                     if "totalaskvol" in data["msg"].keys():
                         b1vol -= data["msg"]["totalaskvol"]
-                    Msg = "{},Seq={seq},B1vol={b1vol}>{cond_vol} By {way}".format(QuoteNs, seq=Seq, b1vol=b1vol, cond_vol=CondVol, way=WayStr)
+                    Msg = "{},Seq={seq},b1vol={b1vol}>{cond_vol} By {way}".format(QuoteNsStr, seq=Seq, b1vol=b1vol, cond_vol=CondVol, way=WayStr)
                 elif data["stg_type"] == BuyStrategyTypes.MinTotalAskVol.value:
                     b1vol = data["msg"]["b1vol"]
                     totalaskvol = data["msg"]["totalaskvol"]
-                    Msg = "seq={seq},TotalAskVol={totalaskvol}<{cond_vol} By {way}".format(QuoteNs, seq=Seq,
+                    Msg = "{},seq={seq},TotalAskVol={totalaskvol}<{cond_vol} By {way}".format(QuoteNsStr, seq=Seq,
                             totalaskvol=totalaskvol-b1vol, cond_vol=CondVol,  way=WayStr)
                 elif data["stg_type"] == BuyStrategyTypes.Manual.value:
                     Time = NanoWithoutNs_to_HHMMSS(data['time']) if 'time' in data.keys() else '00:00:00'
                     VolStr = str(data['msg']['vol'][0]) + '...' if len(data['msg']['vol']) > 1 else str(data['msg']['vol'][0]) 
                     price = data["msg"]["price"]
-                    send_msg = "{} Vol={}, Price={}".format(Time, VolStr, PriceStr)
+                    Msg = "{} Vol={}, Price={}".format(Time, VolStr, price)
                 elif data["stg_type"] == BuyStrategyTypes.Clocking.value or data["stg_type"] == BuyStrategyTypes.ClockingProportion.value:
                     key = "unknown"
                     price = 0.00
@@ -658,17 +669,21 @@ def Get_UpGrade_Msg_3(Table, OrdDict: dict):
                 if key in RedisMsg_Dict.keys():
                     RedisMsg_Dict[key]['send_msg'] = Msg
                     RedisMsg_Dict[key]['stg_name'] = stg_name
+                    RedisMsg_Dict[key]['quote_ns'] = QuoteNs
                 else:
-                    RedisMsg_Dict[key] = {'send_msg': Msg, 'stg_name': stg_name}
+                    RedisMsg_Dict[key] = {'send_msg': Msg, 'stg_name': stg_name, 'quote_ns': QuoteNs}
 
                 IsCheckKeys = True
+            # 撤单策略信息
             elif data['msg_type'] == 1 and data['stg_cat'] == StrayegyCategories.Cancel:
                 stg_name = GetStrategyName(data['stg_cat'], data['stg_type'])
                 WayStr = GetWay(data["msg"]["way"])
                 CondVol = data["msg"]["cond_vol"] if "cond_vol" in data["msg"].keys() else 0
                 if data["stg_type"] == CancelStrategyTypes.B1vol.value:
-                    b1vol -= data["msg"]["totalaskvol"] if "totalaskvol" in data["msg"].keys() else data["msg"]["b1vol"]
-                    Msg = "B1vol:{b1vol} < {cond_vol} By {way}".format(b1vol=b1vol, cond_vol=CondVol, way=WayStr)
+                    b1vol = data["msg"]["b1vol"]
+                    if "totalaskvol" in data["msg"].keys():
+                        b1vol -= data["msg"]["totalaskvol"]
+                    Msg = "b1vol:{b1vol} < {cond_vol} By {way}".format(b1vol=b1vol, cond_vol=CondVol, way=WayStr)
                 elif data["stg_type"] == CancelStrategyTypes.BigOrder.value:
                     sell_vol = data["msg"]["sell_vol"]
                     Msg = "Sellvol:{sell_vol} > {cond_vol}".format(sell_vol=sell_vol, cond_vol=CondVol)
@@ -680,7 +695,7 @@ def Get_UpGrade_Msg_3(Table, OrdDict: dict):
                         if front_vol < cond_vol:
                             Msg = "Frontvol:{front_vol} < {cond_vol} By {way}".format(front_vol=front_vol, cond_vol=CondVol, way=WayStr)
                         else:
-                            Msg = "B1vol:{b1vol} < 2 X {cond_vol} By {way}".format(b1vol=b1vol, cond_vol=CondVol, way=WayStr)
+                            Msg = "b1vol:{b1vol} < 2 X {cond_vol} By {way}".format(b1vol=b1vol, cond_vol=CondVol, way=WayStr)
                     else:
                         trade_time = GetTimeStr(data["msg"]["trade_time"])
                         end_time = GetTimeStr(data["msg"]["end_time"])
@@ -689,12 +704,12 @@ def Get_UpGrade_Msg_3(Table, OrdDict: dict):
                     b1vol = data["msg"]["b1vol"]
                     last_b1vol = data["msg"]["last_b1vol"]
                     ratio = data["msg"]["ratio"]
-                    Msg = "B1vol{b1vol} < {last_b1vol} X {ratio}% By {way}".format(b1vol=b1vol, last_b1vol=last_b1vol, ratio=100-ratio, way=WayStr)
+                    Msg = "b1vol{b1vol} < {last_b1vol} X {ratio}% By {way}".format(b1vol=b1vol, last_b1vol=last_b1vol, ratio=100-ratio, way=WayStr)
                 elif data["stg_type"] == CancelStrategyTypes.FallBack.value:
                     b1vol = data["msg"]["b1vol"]
                     max_b1vol = data["msg"]["max_b1vol"]
                     ratio = data["msg"]["ratio"]
-                    Msg = "B1vol{b1vol} < {max_b1vol} X {ratio}% By {way}".format(b1vol=b1vol, max_b1vol=max_b1vol, ratio=100-ratio, way=WayStr)
+                    Msg = "b1vol{b1vol} < {max_b1vol} X {ratio}% By {way}".format(b1vol=b1vol, max_b1vol=max_b1vol, ratio=100-ratio, way=WayStr)
                 elif data["stg_type"] == CancelStrategyTypes.Callauction.value:
                     cancel_vol = data["msg"]["cancel_vol"]
                     Msg = "Cancelvol:{cancel_vol} > {cond_vol} By {way}".format(cancel_vol=cancel_vol, cond_vol=CondVol, way=WayStr)
@@ -745,6 +760,7 @@ def Get_UpGrade_Msg_3(Table, OrdDict: dict):
             OrdMsg[key]['stg_name'] = RedisMsg_Dict[value['Ident_id']]['stg_name']
             OrdMsg[key]['send_msg'] = RedisMsg_Dict[value['Ident_id']]['send_msg']
             OrdMsg[key]['ApiNs']    = RedisMsg_Dict[value['Ident_id']]['ApiNs']
+            OrdMsg[key]['quote_ns'] = RedisMsg_Dict[value['Ident_id']]['quote_ns']
             OrdMsg[key]['clx_stg']  = RedisMsg_Dict[value['Ident_id']]['clx_stg']
             OrdMsg[key]['clx_msg']  = RedisMsg_Dict[value['Ident_id']]['clx_msg']
             OrdMsg[key]['Session']  = RedisMsg_Dict[value['Ident_id']]['Session']
@@ -826,6 +842,84 @@ def GetSnapShot(OrdDict: dict, Table):
     return SnapShotList
 
 
+def TransFormShowData(DataList: list):
+    if len(DataList) == 0:
+        return DataList
+    df = pd.DataFrame(DataList)
+
+    # 新增行情到柜台列
+    df['行情到柜台'] = np.where(df['quotens'] != 0, df['recvns'] - df['quotens'], 0)
+    # 新增穿柜台时间列
+    df['穿柜台时间'] = df['sendns'] - df['recvns']
+    # 新增回报时间列-转化为ms时间
+    df['回报时间'] = ((df['acptns'] - df['sendns']) / 1000000).round(3)
+
+    # 新增Time, QuoteNs, RecvNs, SendNs, AcptNs列
+    df['QuoteNs'] = np.where(df['quotens'] == 0, 0, df['quotens'].apply(Get_Nano))
+    df['Time'] = np.where(df['quotens'] == 0, df['recvns'].apply(NanoToHHMMSS), df['quotens'].apply(NanoToHHMMSS))
+    df['RecvNs'] = df['recvns'].apply(Get_Nano)
+    df['SendNs'] = df['sendns'].apply(Get_Nano)
+    df['AcptNs'] = df['acptns'].apply(Get_Nano)
+
+    df = df[['usr', 'code', 'CodeName', 'local_id', 'Vol', 'Time', 'QuoteNs', 'RecvNs', 'SendNs', 'AcptNs', '行情到柜台', '穿柜台时间', '回报时间']]
+
+    # 按用户分组并统计每个指标（跳过值为0的数据点）
+    result = pd.DataFrame()
+    
+    # 先统计每个用户的记录总数
+    count_stats = df.groupby('usr').size().reset_index(name='记录总数')
+    
+    for col in ['行情到柜台', '穿柜台时间', '回报时间']:
+        # 筛选当前指标非零的数据并按用户分组统计
+        mask = df[col] != 0
+        col_stats = df[mask].groupby('usr')[col].agg(['max', 'min', 'mean', 'median']).reset_index()
+        
+        # 重命名统计列以区分不同指标
+        col_stats.columns = ['usr'] + [f'{col}_{stat}' for stat in ['max', 'min', 'mean', 'median']]
+        
+        # 合并统计结果
+        if result.empty:
+            result = col_stats
+        else:
+            result = pd.merge(result, col_stats, on='usr', how='outer')
+    
+    # 将记录总数合并到最终结果中
+    result = pd.merge(result, count_stats, on='usr', how='left')
+    
+    return df
+
+
+def GetGTData(OrdMsg_2: dict, OrdMsg_3: dict, NameDict: dict, SymbolDict: dict, Table):
+    if Table.estimated_document_count() <= 0:
+        return []
+    MergDict = OrdMsg_2.copy()
+    MergDict.update(OrdMsg_3)
+
+    OrdList = []
+    for data in Table.find():
+        acc_no = data['acc_no'][:-2] if len(data['acc_no']) >= 14 else data['acc_no']
+        if acc_no in NameDict.keys():
+            AccId = NameDict[acc_no]['acc_id']
+            Name  = NameDict[acc_no]['name']
+        else:
+            AccId = acc_no
+            Name  = acc_no
+        Market = '1' if data['code'][0] == '6' else '2'
+        Key = str(AccId) + '_' + Market + '_' + data['local_id']
+        CodeName = SymbolDict[data['code']]['CodeName'] if data['code'] in SymbolDict.keys() else data['code']
+        QuoteNs  = MergDict[Key]['quote_ns'] if Key in MergDict.keys() else 0
+        OrdList.append(
+            {
+             'usr': Name, 'code': data['code'], 'CodeName': CodeName, 'local_id': data['local_id'], 'Vol': data['Vol'],
+             'quotens': QuoteNs, 'recvns': data['recvns'], 'sendns': data['sendns'], 'acptns': data['acptns']    
+            }
+        )
+
+    dfGTData = TransFormShowData(OrdList)
+    # 这里返回的是一个list
+    return dfGTData.to_dict('records')  
+
+
 def GetOrdMsg(DB, NameDict: dict, SymbolDict: dict):
     Table = DB['totalSendOrd']
 
@@ -847,7 +941,11 @@ def GetOrdMsg(DB, NameDict: dict, SymbolDict: dict):
     Table_Snapshot = DB['uplimit_snapshot']
     SnapShot = GetSnapShot(OrdDict, Table_Snapshot)
 
-    return OrdMsg, SnapShot
+    # 获取当天柜台数据
+    Table_EAG = DB['EagData']
+    GTData = GetGTData(UpGradeOrdDict2, UpGradeOrdDict3, NameDict, SymbolDict, Table_EAG)
+
+    return OrdMsg, SnapShot, GTData
 
 
 app = Flask(__name__)
@@ -928,6 +1026,11 @@ def index():
         #     {'code': '600351', 'CodeName': '亚宝药业', 'local_id': 100003, 'vol': 12000, 'state': '已报', 'stg_name': 'B1Vol', 
         #      'clx_stg': 'B1AMT', 'usr': 'test', 'send_msg': 'Buy_Test_1', 'ApiNs': 123456789, 'Session':5, 'clx_msg': 'Clx_Test_3'},
         # ]
+        
+        # DTDataList = [
+        #     {'usr': '昊阳3号_苏州', 'code': '300872', 'CodeName': '天阳科技', 'local_id': '100021', 'Vol': 291500, 'Time': '14:59:51', 
+        #     'QuoteNs': 0, 'RecvNs': 225951455, 'SendNs': 225952090, 'AcptNs': 228208358, '行情到柜台': 0, '穿柜台时间': 635, '回报时间': 2.256},
+        # ]
 
         '''
             以下是获取各表格数据
@@ -947,7 +1050,7 @@ def index():
         # 获取Rank数据
         Rank = GetRank(ClientLocal[inputDB]['userorder'])
         # 获取订单明细和涨停切片数据
-        OrdMsg, UplimitSnapShot = GetOrdMsg(ClientLocal[inputDB], NameDict, SymbolDict)
+        OrdMsg, UplimitSnapShot, DTDataList = GetOrdMsg(ClientLocal[inputDB], NameDict, SymbolDict)
 
         # 打包数据
         tables = [
@@ -959,7 +1062,8 @@ def index():
             {"name": "20日收高", "data": Upper20Close, "count": 1},
             {"name": "集合买二", "data": JHBuy2, "count": len(JHBuy2)},
             {"name": "涨停次数", "data": UplimitTime, "count": len(UplimitTime)},
-            {"name": "报单明细", "data": OrdMsg, "count": len(OrdMsg)}
+            {"name": "报单明细", "data": OrdMsg, "count": len(OrdMsg)},
+            {"name": "柜台数据明细", "data": DTDataList, "count": len(DTDataList)},
         ]
 
         return jsonify({
@@ -973,7 +1077,7 @@ def index():
 
 
 if __name__ == '__main__':
-    app.run(debug=True, port=6001)
+    app.run(debug=True, port=5007)
 
 
 # Past_Hold = {'用户名称': 'test', '股票代码': '000001', '股票名称': '平安银行', '持仓数量': 1000}

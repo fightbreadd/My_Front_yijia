@@ -496,7 +496,7 @@
                     <input 
                         type="text" 
                         id="uplimit-search-input"
-                        placeholder="请输入股票代码..." 
+                        placeholder="请输入股票代码 ..." 
                         class="px-2 py-1 rounded-lg border-2 border-gray-300 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-lg"
                     >
                 </div>
@@ -505,7 +505,7 @@
                 <div id="order-filter" class="mb-3 hidden filter-container">
                     <div>
                         <label for="codeFilter">股票代码:</label>
-                        <input type="text" id="codeFilter" placeholder="输入股票代码">
+                        <input type="text" id="codeFilter" placeholder="请输入股票代码 ...">
                     </div>
                     <div>
                         <label for="userFilter">用户名称:</label>
@@ -521,8 +521,33 @@
                             <!-- 选项会通过JavaScript动态生成 -->
                         </select>
                     </div>
-                    <button id="filterBtn">筛选</button>
-                    <button id="resetBtn">重置</button>
+                    <button id="filterBtn" class="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors">
+                        <i class="fa fa-filter mr-1"></i>筛选
+                    </button>
+                    <button id="resetBtn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors">
+                        <i class="fa fa-refresh mr-1"></i>重置
+                    </button>
+                </div>
+
+                <!-- 柜台明细筛选条件区域 -->
+                <div id="gt-filter" class="mb-3 hidden filter-container">
+                    <div>
+                        <label for="gt-codeFilter">股票代码:</label>
+                        <input type="text" id="gt-codeFilter" placeholder="请输入股票代码 ...">
+                    </div>
+                    <div>
+                        <label for="gt-userFilter">用户名称:</label>
+                        <select id="gt-userFilter">
+                            <option value="">全部</option>
+                            <!-- 选项会通过JavaScript动态生成 -->
+                        </select>
+                    </div>
+                    <button id="gt-filterBtn" class="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors">
+                        <i class="fa fa-filter mr-1"></i>筛选
+                    </button>
+                    <button id="gt-resetBtn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors">
+                        <i class="fa fa-refresh mr-1"></i>重置
+                    </button>
                 </div>
 
                 <!-- 表格内容 -->
@@ -556,7 +581,7 @@
                     <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mr-4"></div>
                     <div>
                         <h3 class="text-lg font-semibold text-neutral">正在查询数据</h3>
-                        <p class="text-gray-500">请稍候，正在从数据库获取数据...</p>
+                        <p class="text-gray-500">请稍候，正在从数据库获取数据 ...</p>
                     </div>
                 </div>
             </div>
@@ -628,6 +653,7 @@
         <div id="集合买二-headers">股票代码:code,股票名称:codename,时间:time,买二量:buy2vol,买二金额:buy2amt</div>
         <div id="涨停次数-headers">股票代码:code,股票名称:codename,涨停次数:uptimes</div>
         <div id="报单明细-headers">股票代码:code,股票名称:CodeName,LocalID:local_id,数量:vol,状态:state,买入策略:stg_name,撤单策略:clx_stg,用户:usr,买入明细:send_msg,ApiNs:ApiNs,通道:Session,撤单明细:clx_msg</div>
+        <div id="柜台数据明细-headers">用户:usr,股票代码:code,股票名称:CodeName,LocalID:local_id,数量:Vol,订单时间:Time,行情时间:QuoteNs,RecvNs:RecvNs,RecvNs:SendNs,AcptNs:AcptNs,到柜台(ns):行情到柜台,穿柜台(ns):穿柜台时间,回报(ms):回报时间</div>
     </div>
 
     <script>
@@ -665,6 +691,7 @@
         const overlay = document.getElementById('overlay');
         const volPopup = document.getElementById('popup');
         const orderFilter = document.getElementById('order-filter');
+        const GTFilter = document.getElementById('gt-filter');
         let currentBuy2Popup = null; // 记录当前展示的买二列表弹出框
 
         // 显示/隐藏日期提示
@@ -840,6 +867,13 @@
                         orderFilter.classList.remove('show');
                     }
 
+                    // 控制 filter-container 的显示和隐藏
+                    if (table.name === '柜台数据明细') {
+                        GTFilter.classList.add('show');
+                    } else {
+                        GTFilter.classList.remove('show');
+                    }
+
                     // 渲染表格
                     renderTable();
                 });
@@ -897,6 +931,12 @@
             } else {
                 orderFilter.classList.remove('show');
             }
+            // 控制 filter-container 的显示和隐藏
+            if (table.name === '柜台数据明细') {
+                GTFilter.classList.add('show');
+            } else {
+                GTFilter.classList.remove('show');
+            }
 
             // 根据表格名称调用不同的渲染函数
             switch (table.name) {
@@ -923,6 +963,9 @@
                 case "报单明细":
                     renderOrderDetailsTable(data, headersConfig);
                     break;
+                case "柜台数据明细":
+                    renderGTDataDetailsTable(data, headersConfig)
+                    break;
             }
         }
 
@@ -932,7 +975,7 @@
                 // 生成表头
                 headersConfig.forEach(header => {
                     const th = document.createElement('th');
-                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider font-bold';
+                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 tracking-wider font-bold';
                     th.textContent = header.displayName;
                     tableHeader.appendChild(th);
                 });
@@ -973,7 +1016,7 @@
             // 生成表头
             headersConfig.forEach(header => {
                 const th = document.createElement('th');
-                th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider font-bold';
+                th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 tracking-wider font-bold';
                 th.textContent = header.displayName;
                 tableHeader.appendChild(th);
             });
@@ -1073,7 +1116,7 @@
                 // 生成表头
                 headersConfig.forEach(header => {
                     const th = document.createElement('th');
-                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider font-bold';
+                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 tracking-wider font-bold';
                     th.textContent = header.displayName;
                     tableHeader.appendChild(th);
                 });
@@ -1094,7 +1137,7 @@
                         if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
                             td.textContent = new Date(value).toLocaleString();
                         } else {
-                            td.textContent = value || '';
+                            td.textContent = value ?? '';
                         }
 
                         tr.appendChild(td);
@@ -1223,6 +1266,280 @@
             }
         }
 
+        // 渲染柜台数据明细表格
+        function renderGTDataDetailsTable(data, headersConfig) {
+            if (data.length > 0) {
+                // 存储当前排序状态，新增'none'状态表示未排序
+                let currentSort = {
+                    column: null,
+                    direction: 'none' // 'none' | 'asc' | 'desc'
+                };
+                
+                // 生成表头
+                headersConfig.forEach(header => {
+                    const th = document.createElement('th');
+                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 tracking-wider font-bold';
+                    
+                    // 创建表头内容容器
+                    const headerContent = document.createElement('div');
+                    headerContent.className = 'flex items-center';
+                    
+                    // 添加表头文本
+                    const headerText = document.createElement('span');
+                    headerText.textContent = header.displayName;
+                    headerContent.appendChild(headerText);
+                    
+                    // 为特定列添加排序按钮
+                    if (['行情到柜台', '穿柜台时间', '回报时间'].includes(header.dataKey)) {
+                        const sortContainer = document.createElement('div');
+                        sortContainer.className = 'ml-2 flex flex-col';
+                        
+                        // 正序按钮
+                        const sortIconAsc = document.createElement('button');
+                        sortIconAsc.type = 'button';
+                        sortIconAsc.className = 'text-gray-400 hover:text-blue-500 focus:outline-none transition-colors duration-200';
+                        sortIconAsc.innerHTML = '&#x25B2;'; // 上箭头
+                        sortIconAsc.addEventListener('click', () => sortTable(header.dataKey, 'asc'));
+                        
+                        // 逆序按钮
+                        const sortIconDesc = document.createElement('button');
+                        sortIconDesc.type = 'button';
+                        sortIconDesc.className = 'text-gray-400 hover:text-blue-500 focus:outline-none transition-colors duration-200';
+                        sortIconDesc.innerHTML = '&#x25BC;'; // 下箭头
+                        sortIconDesc.addEventListener('click', () => sortTable(header.dataKey, 'desc'));
+                        
+                        // 新增：取消排序按钮
+                        const sortIconNone = document.createElement('button');
+                        sortIconNone.type = 'button';
+                        sortIconNone.className = 'text-gray-400 hover:text-gray-600 focus:outline-none transition-colors duration-200 text-xs mt-1';
+                        sortIconNone.innerHTML = '&#x2715;'; // 叉号图标
+                        sortIconNone.title = '取消排序';
+                        sortIconNone.addEventListener('click', () => {
+                            // 如果当前有排序，才执行取消操作
+                            if (currentSort.column === header.dataKey) {
+                                cancelSort();
+                            }
+                        });
+                        
+                        sortContainer.appendChild(sortIconAsc);
+                        sortContainer.appendChild(sortIconDesc);
+                        sortContainer.appendChild(sortIconNone); // 添加取消排序按钮
+                        headerContent.appendChild(sortContainer);
+                    }
+                    
+                    th.appendChild(headerContent);
+                    tableHeader.appendChild(th);
+                });
+
+                // 生成表格内容（保持不变）
+                data.forEach(record => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-all';
+
+                    headersConfig.forEach(header => {
+                        const td = document.createElement('td');
+                        td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+
+                        // 使用 dataKey 从数据中获取值
+                        const value = record[header.dataKey];
+
+                        // 格式化日期时间
+                        if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+                            td.textContent = new Date(value).toLocaleString();
+                        } else {
+                            td.textContent = value ?? '';
+                        }
+
+                        tr.appendChild(td);
+                    });
+
+                    tableBody.appendChild(tr);
+                });
+
+                // 获取表格数据并初始化筛选下拉框（保持不变）
+                const table = document.querySelector('table');
+                const userFilter = document.getElementById('gt-userFilter');
+                const codeFilter = document.getElementById('gt-codeFilter');
+                const filterBtn = document.getElementById('gt-filterBtn');
+                const resetBtn = document.getElementById('gt-resetBtn');
+                const noResult = document.getElementById('noResult');
+
+                // 收集用户的唯一值（保持不变）
+                const users = new Set();
+                Array.from(table.rows).slice(1).forEach(row => {
+                    const user = row.cells[headersConfig.findIndex(h => h.dataKey === 'usr')].textContent;
+                    users.add(user);
+                });
+                
+                // 清空并填充用户下拉框（保持不变）
+                while (userFilter.options.length > 1) {
+                    userFilter.remove(1);
+                }
+                users.forEach(user => {
+                    const option = document.createElement('option');
+                    option.value = user;
+                    option.textContent = user;
+                    userFilter.appendChild(option);
+                });
+
+                // 筛选功能（保持不变）
+                const filterTable = () => {
+                    const codeValue = codeFilter.value.trim().toLowerCase();
+                    const userValue = userFilter.value;
+                    let visibleRows = 0;
+
+                    Array.from(table.rows).slice(1).forEach(row => {
+                        const code = row.cells[headersConfig.findIndex(h => h.dataKey === 'code')].textContent.toLowerCase();
+                        const user = row.cells[headersConfig.findIndex(h => h.dataKey === 'usr')].textContent;
+
+                        const codeMatch = codeValue === '' || code.includes(codeValue);
+                        const userMatch = userValue === '' || user === userValue;
+                        const isVisible = codeMatch && userMatch;
+                        
+                        row.style.display = isVisible ? '' : 'none';
+                        if (isVisible) visibleRows++;
+                    });
+
+                    noResult.style.display = visibleRows === 0 ? 'block' : 'none';
+                    
+                    // 重新应用当前排序（如果有）
+                    if (currentSort.column && currentSort.direction !== 'none') {
+                        sortTable(currentSort.column, currentSort.direction);
+                    }
+                };
+
+                // 重置功能（增强：重置时同时取消排序）
+                const resetFilters = () => {
+                    codeFilter.value = '';
+                    userFilter.value = '';
+
+                    Array.from(table.rows).slice(1).forEach(row => {
+                        row.style.display = '';
+                    });
+
+                    noResult.style.display = 'none';
+                    
+                    // 重置时取消排序
+                    cancelSort();
+                };
+
+                // 排序功能（优化：处理无排序状态）
+                function sortTable(column, direction) {
+                    // 如果当前是同一列且相同方向，则切换为取消排序
+                    if (currentSort.column === column && currentSort.direction === direction) {
+                        cancelSort();
+                        return;
+                    }
+
+                    const tbody = table.querySelector('tbody');
+                    const rowsArray = Array.from(tbody.rows).filter(row => row.style.display !== 'none');
+                    const columnIndex = headersConfig.findIndex(h => h.dataKey === column);
+                    
+                    // 更新当前排序状态
+                    currentSort.column = column;
+                    currentSort.direction = direction;
+                    
+                    // 重置所有排序按钮样式
+                    document.querySelectorAll('th button').forEach(btn => {
+                        btn.classList.remove('text-blue-500');
+                        btn.classList.add('text-gray-400');
+                    });
+                    
+                    // 高亮当前排序按钮
+                    const sortButtons = table.querySelectorAll(`th:nth-child(${columnIndex + 1}) button`);
+                    sortButtons[direction === 'asc' ? 0 : 1].classList.remove('text-gray-400');
+                    sortButtons[direction === 'asc' ? 0 : 1].classList.add('text-blue-500');
+                    
+                    // 排序函数
+                    rowsArray.sort((rowA, rowB) => {
+                        const cellA = rowA.cells[columnIndex];
+                        const cellB = rowB.cells[columnIndex];
+                        
+                        const valueA = parseFloat(cellA.textContent) || 0;
+                        const valueB = parseFloat(cellB.textContent) || 0;
+                        
+                        if (valueA === 0) return 1;
+                        if (valueB === 0) return -1;
+                        
+                        return direction === 'asc' ? valueA - valueB : valueB - valueA;
+                    });
+                    
+                    // 重新插入行
+                    rowsArray.forEach(row => tbody.appendChild(row));
+                }
+
+                // 新增：取消排序功能
+                function cancelSort() {
+                    // 1. 重置排序状态
+                    currentSort = {
+                        column: null,
+                        direction: 'none'
+                    };
+                    
+                    // 2. 重置所有排序按钮样式
+                    document.querySelectorAll('th button').forEach(btn => {
+                        btn.classList.remove('text-blue-500');
+                        btn.classList.add('text-gray-400');
+                    });
+                    
+                    // 3. 恢复原始数据顺序（基于传入的data数组）
+                    const tbody = table.querySelector('tbody');
+                    // 清空现有行
+                    while (tbody.firstChild) {
+                        tbody.removeChild(tbody.firstChild);
+                    }
+                    // 重新添加原始顺序的行（只添加当前可见的行）
+                    const visibleCodes = new Set();
+                    const visibleUsers = new Set();
+                    // 收集当前筛选条件
+                    const codeValue = codeFilter.value.trim().toLowerCase();
+                    const userValue = userFilter.value;
+                    
+                    // 重新生成符合筛选条件的行
+                    data.forEach(record => {
+                        // 检查是否符合当前筛选条件
+                        const codeMatch = codeValue === '' || record.code.toLowerCase().includes(codeValue);
+                        const userMatch = userValue === '' || record.usr === userValue;
+                        
+                        if (codeMatch && userMatch) {
+                            const tr = document.createElement('tr');
+                            tr.className = 'hover:bg-gray-50 transition-all';
+                            
+                            headersConfig.forEach(header => {
+                                const td = document.createElement('td');
+                                td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                                const value = record[header.dataKey];
+                                
+                                if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+                                    td.textContent = new Date(value).toLocaleString();
+                                } else {
+                                    td.textContent = value ?? '';
+                                }
+                                
+                                tr.appendChild(td);
+                            });
+                            
+                            tbody.appendChild(tr);
+                        }
+                    });
+                }
+
+                // 绑定事件（保持不变）
+                filterBtn.addEventListener('click', filterTable);
+                resetBtn.addEventListener('click', resetFilters);
+                
+                [codeFilter, userFilter].forEach(element => {
+                    element.addEventListener('keypress', (e) => {
+                        if (e.key === 'Enter') filterTable();
+                    });
+                });
+                
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') resetFilters();
+                });
+            }
+        }
+
         // 渲染Rank表格
         function renderRankTable(data, headersConfig) {
             // 生成表头
@@ -1230,7 +1547,7 @@
             tableHeader.innerHTML = '';
             headersConfig.forEach(header => {
                 const th = document.createElement('th');
-                th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider';
+                th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 tracking-wider';
                 th.textContent = header.displayName;
                 tableHeader.appendChild(th);
             });

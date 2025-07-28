@@ -122,15 +122,14 @@ def QueryStream(client, key: str, stream_id: int, NameDict: dict):
                 PrintLog("UnicodeDecodeError:{}".format(err))
                 continue
             except json.JSONDecodeError as errjson:
-                PrintLog("Problematic JSON:{}".format(errjson.doc[errjson.pos:errjson.pos+50]))  # 打印出出错的 JSON 部分
+                PrintLog("Problematic JSON:{}".format(errjson.doc[errjson.pos:errjson.pos+50]))  # 打印出错的 JSON 部分
                 continue
             if dict_data['msg_type'] == 8 and dict_data['strategy'] == 1:
                 if dict_data['account_id'] in NameDict.keys():
                     Name = NameDict[dict_data['account_id']]
                 else:
                     Name = dict_data['account_id']
-                _id = dict_data['account_id'] * 1000000 + int(dict_data['code'])
-                list_data.append({'_id': _id, 'acc_id':dict_data['account_id'], 'time': dict_data['time'], 'name': Name, 'code': dict_data['code']})
+                list_data.append({'acc_id':dict_data['account_id'], 'time': dict_data['time'], 'name': Name, 'code': dict_data['code']})
             
         PrintLog("read {} get {}/{} data stream_id:{}".format(
             key, len(list_data), len(list_stream_data), stream_id.decode()))

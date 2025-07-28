@@ -104,7 +104,7 @@ def Upper20Close(SymbolList, SourceTB, db):
     client_47   47数据库
     client_120  120数据库
 '''
-def DownLoadMongoData(client_17, client_47, client_120):
+def DownLoadMongoData(client_17, client_47, client_120, Today):
     '''
     获取需要复制的表
     '''
@@ -113,6 +113,7 @@ def DownLoadMongoData(client_17, client_47, client_120):
     UsrStr     = client_120['REM_Cloud']['Usr_Str_Code']                # 用户策略统计表
     TotalOrd   = client_120['REM_Cloud']['totalSendOrd']                # 用户报单统计表
     TickLevel  = client_120['REM_Cloud']['ticklevel']
+    EagData    = client_120['REM_Record'][Today]
     
     SymbolList = client_47['Stock_Info']['StockFactor']                 # 股票列表+20日收
     JHBuy2     = client_47['Stock_Info']['CallauctionUplimitStock']     # 集合买二表
@@ -133,6 +134,7 @@ def DownLoadMongoData(client_17, client_47, client_120):
                     'JHBuy2List':                   JHBuy2List,
                     'userorder':                    UserOrd2,
                     'uplimit_snapshot':             SnapShot,
+                    'EagData':                      EagData,
                     }
     
     # 错误信息
@@ -242,13 +244,13 @@ def main():
     redis_sec_47 = 'redis-47'
     redis47 = RedisLogin(_config, redis_sec_47)
 
-    err_mongod = DownLoadMongoData(mongo17, mongo47, mongo120)
+    Today = datetime.now().strftime("%Y%m%d")
+    db = mongo17[Today]
+
+    err_mongod = DownLoadMongoData(mongo17, mongo47, mongo120, Today)
     err_redis  = DownLoadRedisData(mongo17, redis120, redis47)
 
     err_list = [err_mongod, err_redis]
-
-    Today = datetime.now().strftime("%Y%m%d")
-    db = mongo17[Today]
 
     stats = db.command('dbStats')
 
@@ -298,8 +300,6 @@ def main():
     # 登陆redis向redis写出结果
     ListName = 'systemlog'
     To_Redis(redis47, ListName, msg, err_list)
-
-    
 
 
 if __name__ == '__main__':

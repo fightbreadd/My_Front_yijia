@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>柜台信息</title>
+    <style>
+        /* 表格容器样式 */
+       .popup-table-container {
+            max-height: calc(80vh - 120px);
+            overflow-y: auto;
+        }
+
+       .table-container {
+            margin: 0;
+            padding: 0;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden;
+            max-height: calc(100vh - 120px);
+            overflow: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: max-content;
+        }
+
+        th,
+        td {
+            border: 1px solid #e0e0e0;
+            padding: 12px;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        th {
+            background-color: #333;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        th:first-child {
+            border-top-left-radius: 8px;
+        }
+
+        th:last-child {
+            border-top-right-radius: 8px;
+        }
+
+        tr:last-child td:first-child {
+            border-bottom-left-radius: 8px;
+        }
+
+        tr:last-child td:last-child {
+            border-bottom-right-radius: 8px;
+        }
+
+        h2 {
+            margin: 0;
+            padding: 10px 0;
+            height: 40px;
+            line-height: 40px;
+        }
+
+        /* 按钮样式 */
+       .button {
+            padding: 10px 20px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-weight: bold;
+            border-radius: 5px;
+            transition: background-color 0.3s ease;
+        }
+
+       .button:hover {
+            background-color: #0056b3;
+        }
+
+        /* 关闭按钮的样式 */
+        .close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+       .sort-button {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            margin-left: 5px;
+        }
+
+       .sort-button:hover {
+            text-decoration: underline;
+        }
+
+        .close:hover {
+            color: #333;
+            transform: scale(1.1);
+        }
+
+        .close:active {
+            transform: scale(0.9);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 右侧下半右 -->
+    <div class="right-bottom-right">
+        <h3>柜台信息</h3>
+        <div class="button-container">
+            <button onclick="showModal('明细')">柜台信息明细</button>
+            <button onclick="showModal('统计')">柜台信息统计</button>
+        </div>
+    </div>
+
+    <!-- 模态框 -->
+    <div id="modal">
+        <div id="modal-content">
+            <span id="close">&times;</span>
+            <div id="search-filters" style="display: none;">
+                <input type="text" id="code-search" placeholder="按 code 搜索">
+                <input type="text" id="usr-filter" placeholder="按 usr 筛选" list="usr-list" value="全部">
+                <datalist id="usr-list"></datalist>
+                <button id="filter-button">筛选</button>
+                <button id="reset-button">重置</button>
+            </div>
+            <table id="data-table">
+                <thead id="table-header" style="display: none;">
+                    <tr>
+                        <th data-column="usr">usr</th>
+                        <th data-column="code">code</th>
+                        <th data-column="CodeName">CodeName</th>
+                        <th data-column="local_id">local_id</th>
+                        <th data-column="Time">Time</th>
+                        <th data-column="RecvNs">RecvNs</th>
+                        <th data-column="SendNs">SendNs</th>
+                        <th data-column="AcptNs">AcptNs</th>
+                        <th data-column="行情到柜台">行情到柜台
+                            <button class="sort-button" onclick="sortColumn('行情到柜台', 1)">↑</button>
+                            <button class="sort-button" onclick="sortColumn('行情到柜台', -1)">↓</button>
+                        </th>
+                        <th data-column="穿柜台时间">穿柜台时间
+                            <button class="sort-button" onclick="sortColumn('穿柜台时间', 1)">↑</button>
+                            <button class="sort-button" onclick="sortColumn('穿柜台时间', -1)">↓</button>
+                        </th>
+                        <th data-column="回报时间">回报时间
+                            <button class="sort-button" onclick="sortColumn('回报时间', 1)">↑</button>
+                            <button class="sort-button" onclick="sortColumn('回报时间', -1)">↓</button>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const detailData = {{ data|tojson }};
+        const statsData = {{ stats|tojson }};
+        let currentData = [];
+        let sortDirection = {};
+        // 定义要显示的列
+        const displayColumns = ['usr', 'code', 'CodeName', 'local_id', 'Time', 'RecvNs', 'SendNs', 'AcptNs', '行情到柜台', '穿柜台时间', '回报时间'];
+
+        function showModal(type) {
+            const modal = document.getElementById('modal');
+            modal.style.display = 'block';
+            currentData = type === '明细' ? detailData : statsData;
+            populateUsrList();
+            updateTable();
+
+            if (type === '明细') {
+                const searchFilters = document.getElementById('search-filters');
+                const tableHeader = document.getElementById('table-header');
+                searchFilters.style.display = 'block';
+                tableHeader.style.display = 'table-header-group';
+            } else {
+                const searchFilters = document.getElementById('search-filters');
+                const tableHeader = document.getElementById('table-header');
+                searchFilters.style.display = 'none';
+                tableHeader.style.display = 'none';
+            }
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('modal');
+            modal.style.display = 'none';
+        }
+
+        function populateUsrList() {
+            const usrList = document.getElementById('usr-list');
+            usrList.innerHTML = '';
+            const usrs = [...new Set(currentData.map(item => item.usr))];
+            usrs.forEach(usr => {
+                const option = document.createElement('option');
+                option.value = usr;
+                usrList.appendChild(option);
+            });
+        }
+
+        function updateTable() {
+            const codeSearch = document.getElementById('code-search').value.toLowerCase();
+            let usrFilter = document.getElementById('usr-filter').value.toLowerCase();
+            if (usrFilter === '全部') {
+                usrFilter = '';
+            }
+
+            const filteredData = currentData.filter(item => {
+                const code = typeof item.code === 'string' ? item.code.toLowerCase() : '';
+                return (code.includes(codeSearch)) &&
+                    (usrFilter === '' || item.usr.toLowerCase().includes(usrFilter));
+            });
+
+            const tableBody = document.getElementById('table-body');
+            tableBody.innerHTML = '';
+
+            filteredData.forEach(item => {
+                const row = document.createElement('tr');
+                displayColumns.forEach(column => {
+                    const cell = document.createElement('td');
+                    if (item[column] === 0) {
+                        cell.textContent = '0';
+                    } else {
+                        cell.textContent = item[column]!== undefined? item[column] : '';
+                    }
+                    row.appendChild(cell);
+                });
+                tableBody.appendChild(row);
+            });
+        }
+
+        function sortColumn(column, direction) {
+            currentData.sort((a, b) => {
+                if (typeof a[column] === 'string' && typeof b[column] === 'string') {
+                    return direction * a[column].localeCompare(b[column]);
+                }
+                return direction * (a[column] - b[column]);
+            });
+            updateTable();
+        }
+
+        function resetFilters() {
+            document.getElementById('code-search').value = '';
+            document.getElementById('usr-filter').value = '全部';
+            updateTable();
+        }
+
+        document.getElementById('close').addEventListener('click', closeModal);
+        document.getElementById('filter-button').addEventListener('click', updateTable);
+        document.getElementById('reset-button').addEventListener('click', resetFilters);
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                updateTable();
+            } else if (event.key === 'Escape') {
+                resetFilters();
+            }
+        });
+
+        document.getElementById('code-search').addEventListener('input', updateTable);
+        document.getElementById('usr-filter').addEventListener('input', updateTable);
+    </script>
+</body>
+
+</html>

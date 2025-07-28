@@ -1,5 +1,7 @@
 from pymongo import MongoClient
 import configparser
+from datetime import datetime
+import sys
 
 
 # 登陆MongoDB
@@ -22,37 +24,31 @@ def MongoLogin(config: str, sec: str):
     return client
 
 
-def GetBaseData(Table):
-    datalist = []
-    for doc in Table.find():
-        DateLine = doc['send_time'].split(' ')[0].split('-')
-        Date = int(DateLine[0] + DateLine[1] + DateLine[2])
-
-        if Date > 20250715:
-            datalist.append(doc)
-
-    return datalist
-
-
 def main():
+    if len(sys.argv) > 1:
+        Date = sys.argv[1]
+    else:
+        Date = datetime.now().strftime("%Y%m%d")
+
     # 登陆120/8mongo
     _config = './config.ini'
-    sec_47 = 'mongo-47'
-    client_47 = MongoLogin(_config, sec_47)
+    sec_17 = 'mongo-17'
+    client_17 = MongoLogin(_config, sec_17)
 
-    sec_8 = 'mongo-8'
-    client_8 = MongoLogin(_config, sec_8)
+    sec_120 = 'mongo-120'
+    client_120 = MongoLogin(_config, sec_120)
 
-    # 获取8服务器用户报单数据
-    SourceTable = client_8['REM_Cloud']['userconfig']
-    DataList = GetBaseData(SourceTable)
+    # SourcTB = client_17[Date]['totalSendOrd']
+    SourcTB = client_120['REM_Record'][Date]
+    BaseTB  = client_17[Date]['EagData']
+    
+    DataList = []
+    for data in SourcTB.find():
+        DataList.append(data)
 
-    # 指定47服务器表位置
-    Table = client_47['Stock_Info']['userconfig']
-    if Table.estimated_document_count() > 0:
-        Table.delete_many({})
-
-    Table.insert_many(DataList)
+    if BaseTB.estimated_document_count() > 0:
+        BaseTB.delete_many({})
+    BaseTB.insert_many(DataList)
 
 
 if __name__ == '__main__':
