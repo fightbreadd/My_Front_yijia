@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>柜台数据单元测试</title>
+    <style>
+        /* 保持原有样式不变 */
+       .container {
+            display: flex;
+            min-height: 100vh;
+        }
+       .left {
+            background-color: #f0f0f0;
+            padding: 20px;
+            display: flex;
+            max-height: 95vh;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+       .collapsible-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 80px;
+            height: 100vh;
+            background: #f8f9fa;
+            border-right: 1px solid #e9ecef;
+            transition: width 0.3s ease;
+            z-index: 800;
+        }
+        
+       .toggle-btn {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 80px;
+            height: 40px;
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+            z-index: 1001;
+        }
+        
+       .toggle-btn:hover {
+            background-color: #0056b3;
+        }
+        
+       .data-content {
+            padding: 20px;
+            padding-top: 60px;
+            height: calc(100vh - 80px);
+            overflow-y: auto;
+            display: none;
+        }
+        
+       .collapsible-container.expanded.data-content {
+            display: block;
+        }
+
+       .no-result {
+            padding: 50px 20px;
+            text-align: center;
+            color: #666;
+            font-size: 16px;
+            display: none;
+        }
+
+       .right {
+            flex-grow: 1;
+            display: flex;
+            max-height: 100vh;
+            flex-direction: column;
+            transition: margin-left 0.3s ease;
+            margin-left: 60px;
+        }
+
+       .right-top {
+            flex: 7;
+            display: flex;
+            overflow-y: auto;
+        }
+
+       .right-top-left {
+            flex: 3;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+       .right-top-right {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+       .right-bottom {
+            flex: 3;
+            display: flex;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #e0e0e0;
+        }
+
+       .right-bottom-left {
+            flex: 7;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #e0e0e0;
+        }
+
+       .active {
+            font-weight: bold;
+        }
+
+       .search-box {
+            margin-bottom: 6px;
+        }
+
+       .search-box input {
+            padding: 6px;
+            font-size: 14px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+       .search-and-stat-container {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+       .search-and-stat-container > * {
+            margin-right: 30px;
+        }
+
+       .search-and-stat-container > *:last-child {
+            margin-right: 0;
+        }
+
+        #stat-container {
+            font-weight: bold;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+       .button-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+        }
+
+       .button-container button {
+            padding: 10px;
+            font-size: 16px;
+            color: black;
+            background-color: #e9ecef;
+            border-radius: 5px;
+            border: none;
+            box-sizing: border-box;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: box-shadow 0.3s ease;
+            max-width: 180px;
+        }
+
+       .button-container button:hover {
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+       .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+            z-index: 999;
+        }
+        
+       .popup {
+            display: none;
+            position: fixed;
+            top: 10%;
+            left: 10%;
+            width: 85%;
+            bottom: 3%;
+            transform: translate(-10%, -10%);
+            background-color: white;
+            padding: 20px;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+            max-height: 95vh;
+            z-index: 1000;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+       .popup-title-container {
+            position: sticky;
+            top: 0;
+            background-color: #fefefe;
+            padding: 20px;
+            z-index: 1;
+        }
+       .popup-title {
+            margin: 0;
+        }
+
+       .popup-close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+       .popup-close:hover {
+            color: #333;
+            transform: scale(1.1);
+        }
+
+       .popup-close:active {
+            transform: scale(0.9);
+        }
+
+       .legend-area {
+            margin: 10px; 
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+       .add-legend-container {
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+       .add-legend-container input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            outline: none;
+            font-size: 14px;
+        }
+
+       .add-legend-container button {
+            padding: 8px 16px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s ease;
+        }
+
+       .add-legend-container button:hover {
+            background-color: #0056b3;
+        }
+
+       .legend {
+            margin: 0;
+            padding: 20px;
+            border-radius: 0;
+            box-shadow: none;
+            background-color: #f9f9f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: auto;
+            overflow: hidden;
+        }
+
+       .legend-color {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            margin-right: 8px;
+            vertical-align: middle;
+            border-radius: 8px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+       .legend-item {
+            display: inline-block;
+            margin-right: 10px;
+            margin-bottom: 5px;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+       .legend-item.checked {
+            background-color: inherit;
+            color: inherit;
+        }
+
+       .legend-item.unchecked {
+            background-color: transparent;
+            color: inherit;
+        }
+
+       .new-legend {
+            margin-top: 10px;
+            padding: 10px;
+            border-top: 1px solid #ccc;
+            display: none;
+        }
+
+       .popup-table-container {
+            max-height: calc(80vh - 120px);
+            overflow-y: auto;
+        }
+        
+       .table-container {
+            margin: 0;
+            padding: 0;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden;
+            max-height: calc(100vh - 120px);
+            overflow: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: max-content;
+        }
+        
+        th, td {
+            border: 1px solid #e0e0e0;
+            padding: 12px;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        th {
+            background-color: #333;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        th:first-child {
+            border-top-left-radius: 8px;
+        }
+        
+        th:last-child {
+            border-top-right-radius: 8px;
+        }
+        
+        tr:last-child td:first-child {
+            border-bottom-left-radius: 8px;
+        }
+        
+        tr:last-child td:last-child {
+            border-bottom-right-radius: 8px;
+        }
+        
+        h2 {
+            margin: 0;
+            padding: 10px 0;
+            height: 40px;
+            line-height: 40px;
+        }
+        
+       .button {
+            padding: 10px 20px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-weight: bold;
+            border-radius: 5px;
+            transition: background-color 0.3s ease;
+        }
+       .button:hover {
+            background-color: #0056b3;
+        }
+
+       .close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+       .close:hover {
+            color: #333;
+            transform: scale(1.1);
+        }
+
+       .close:active {
+            transform: scale(0.9);
+        }
+        
+       .highlight {
+            color: white;
+            background-color: red
+        }
+
+       .key-bold {
+            font-weight: bold;
+        }
+
+       .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            background-color: #e0e0e0;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            color: #777;
+            transition: all 0.3s ease;
+        }
+
+       .close-btn:hover {
+            background-color: #d0d0d0;
+            color: #555;
+            transform: scale(1.1);
+        }
+
+       .filter-container {
+            margin-bottom: 15px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+       .filter-container select,
+       .filter-container input,
+       .filter-container button {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+       .filter-container button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        
+       .filter-container button:hover {
+            background-color: #0056b3;
+        }
+        
+       .filter-label {
+            font-weight: 500;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="right">
+            <div class="right-bottom">
+                <div class="right-bottom-left">
+                </div>
+
+                <div class="right-bottom-right">
+                    <h3>柜台信息</h3>
+                    <div class="button-container" id="gt-buttons">
+                        <!-- 点击时强制重新获取并渲染最新数据 -->
+                        <button onclick="showGtModal('明细')">柜台信息明细</button>
+                        <button onclick="showGtModal('统计')">柜台信息统计</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay" id="gt-overlay"></div>
+    
+    <div class="popup" id="gt-popup">
+        <div class="popup-title-container">
+            <h2 class="popup-title" id="gt-popup-title">柜台信息明细</h2>
+            <span class="popup-close" onclick="closeGtModal()">&times;</span>
+        </div>
+        
+        <div class="filter-container">
+            <span class="filter-label">用户名称：</span>
+            <select id="gt-userFilter">
+                <option value="">所有用户</option>
+            </select>
+            <input type="text" id="gt-codeFilter" placeholder="输入代码搜索...">
+            <button id="gt-filterBtn">筛选</button>
+            <button id="gt-resetBtn">重置</button>
+        </div>
+        
+        <div class="popup-table-container">
+            <div class="table-container">
+                <table id="gt-data-table">
+                    <thead id="gt-table-header">
+                        <!-- 表头将由JS动态生成 -->
+                    </thead>
+                    <tbody id="gt-table-body">
+                        <!-- 表格内容将由JS动态生成 -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="no-result" id="gt-noResult">没有找到匹配的数据</div>
+        </div>
+    </div>
+
+    <script>
+        // 全局排序状态
+        let currentSort = {
+            column: null,
+            direction: 'none' // 'none' | 'asc' | 'desc'
+        };
+
+        // 表头配置
+        const headersConfig = [
+            { dataKey: 'usr', displayName: '用户' },
+            { dataKey: 'code', displayName: '代码' },
+            { dataKey: 'CodeName', displayName: '名称' },
+            { dataKey: 'local_id', displayName: 'LocalId' },
+            { dataKey: 'Vol', displayName: 'Vol' },
+            { dataKey: 'Time', displayName: '时间' },
+            { dataKey: 'QuoteNs', displayName: 'QuoteNs' },
+            { dataKey: 'RecvNs', displayName: 'RecvNs' },
+            { dataKey: 'SendNs', displayName: 'SendNs' },
+            { dataKey: 'AcptNs', displayName: 'AcptNs' },
+            { dataKey: '行情到柜台', displayName: '行情到柜台(ms)' },
+            { dataKey: '穿柜台时间', displayName: '穿柜台时间(ms)' },
+            { dataKey: '回报时间', displayName: '回报时间(ms)' }
+        ];
+
+        // 从Python获取最新的gtdata（每次点击按钮时重新解析）
+        function getLatestGtData() {
+            // 每次调用都重新解析模板注入的最新数据
+            return JSON.parse('{{ gtdata|tojson|safe }}');
+        }
+
+        function openTab(evt, tabName) {
+            var i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName('tabcontent');
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = 'none';
+            }
+            tablinks = document.getElementsByClassName('tablinks');
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(' active', '');
+            }
+            document.getElementById(tabName).style.display = 'block';
+            evt.currentTarget.className += ' active';
+        }
+
+        function openTab_2(evt, tabName) {
+            var i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName('tabcontent_2');
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = 'none';
+            }
+            tablinks = document.getElementsByClassName('tablinks_2');
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(' active', '');
+            }
+            document.getElementById(tabName).style.display = 'block';
+            evt.currentTarget.className += ' active';
+        }
+
+        // 显示弹窗（核心修改：每次打开明细时获取最新数据并渲染）
+        function showGtModal(type) {
+            const overlay = document.getElementById('gt-overlay');
+            const popup = document.getElementById('gt-popup');
+            const title = document.getElementById('gt-popup-title');
+    
+            title.textContent = `柜台信息${type}`;
+            overlay.style.display = 'block';
+            popup.style.display = 'block';
+            
+            if (type === '明细') {
+                // 1. 重置排序状态
+                currentSort = { column: null, direction: 'none' };
+                // 2. 重置筛选条件
+                document.getElementById('gt-userFilter').value = '';
+                document.getElementById('gt-codeFilter').value = '';
+                // 3. 获取最新数据并重新渲染表格
+                const latestData = getLatestGtData();
+                renderGTDataDetailsTable(latestData, headersConfig);
+            }
+        }
+
+        // 关闭柜台信息弹窗
+        function closeGtModal() {
+            const overlay = document.getElementById('gt-overlay');
+            const popup = document.getElementById('gt-popup');
+            
+            overlay.style.display = 'none';
+            popup.style.display = 'none';
+        }
+
+        // 点击柜台信息遮罩层关闭弹窗
+        document.getElementById('gt-overlay').addEventListener('click', closeGtModal);
+
+        // 渲染柜台数据明细表格（确保使用传入的最新数据）
+        function renderGTDataDetailsTable(data, headersConfig) {
+            const tableHeader = document.getElementById('gt-table-header');
+            const tableBody = document.getElementById('gt-table-body');
+            const noResult = document.getElementById('gt-noResult');
+            
+            // 强制清空旧数据（关键步骤）
+            tableHeader.innerHTML = '';
+            tableBody.innerHTML = '';
+            noResult.style.display = 'none';
+            
+            if (data.length > 0) {
+                // 生成表头
+                headersConfig.forEach(header => {
+                    const th = document.createElement('th');
+                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 tracking-wider font-bold';
+                    
+                    const headerContent = document.createElement('div');
+                    headerContent.className = 'flex items-center';
+                    
+                    const headerText = document.createElement('span');
+                    headerText.textContent = header.displayName;
+                    headerContent.appendChild(headerText);
+                    
+                    // 排序功能
+                    if (['行情到柜台', '穿柜台时间', '回报时间'].includes(header.dataKey)) {
+                        const sortContainer = document.createElement('div');
+                        sortContainer.className = 'ml-2 flex flex-col';
+                        
+                        const sortIconAsc = document.createElement('button');
+                        sortIconAsc.type = 'button';
+                        sortIconAsc.className = 'text-gray-400 hover:text-blue-500 focus:outline-none transition-colors duration-200';
+                        sortIconAsc.innerHTML = '&#x25B2;';
+                        sortIconAsc.addEventListener('click', () => sortTable(header.dataKey, 'asc', data));
+                        
+                        const sortIconDesc = document.createElement('button');
+                        sortIconDesc.type = 'button';
+                        sortIconDesc.className = 'text-gray-400 hover:text-blue-500 focus:outline-none transition-colors duration-200';
+                        sortIconDesc.innerHTML = '&#x25BC;';
+                        sortIconDesc.addEventListener('click', () => sortTable(header.dataKey, 'desc', data));
+                        
+                        const sortIconNone = document.createElement('button');
+                        sortIconNone.type = 'button';
+                        sortIconNone.className = 'text-gray-400 hover:text-gray-600 focus:outline-none transition-colors duration-200 text-xs mt-1';
+                        sortIconNone.innerHTML = '&#x2715;';
+                        sortIconNone.title = '取消排序';
+                        sortIconNone.addEventListener('click', () => {
+                            if (currentSort.column === header.dataKey) {
+                                cancelSort(data);
+                            }
+                        });
+                        
+                        sortContainer.appendChild(sortIconAsc);
+                        sortContainer.appendChild(sortIconDesc);
+                        sortContainer.appendChild(sortIconNone);
+                        headerContent.appendChild(sortContainer);
+                    }
+                    
+                    th.appendChild(headerContent);
+                    tableHeader.appendChild(th);
+                });
+
+                // 生成表格内容（使用传入的最新数据）
+                data.forEach(record => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-all';
+
+                    headersConfig.forEach(header => {
+                        const td = document.createElement('td');
+                        td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+
+                        const value = record[header.dataKey];
+
+                        if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+                            td.textContent = new Date(value).toLocaleString();
+                        } else {
+                            td.textContent = value?? '';
+                        }
+
+                        tr.appendChild(td);
+                    });
+
+                    tableBody.appendChild(tr);
+                });
+
+                // 初始化筛选功能（绑定当前数据）
+                initFilters(data);
+            } else {
+                // 无数据时显示提示
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td colspan="${headersConfig.length}" style="text-align:center">没有可用数据</td>`;
+                tableBody.appendChild(tr);
+            }
+        }
+
+        // 初始化筛选功能（确保使用最新数据）
+        function initFilters(data) {
+            const table = document.getElementById('gt-data-table');
+            const userFilter = document.getElementById('gt-userFilter');
+            const codeFilter = document.getElementById('gt-codeFilter');
+            const filterBtn = document.getElementById('gt-filterBtn');
+            const resetBtn = document.getElementById('gt-resetBtn');
+
+            // 清空并重新填充用户下拉框（使用最新数据）
+            while (userFilter.options.length > 1) {
+                userFilter.remove(1);
+            }
+            const users = new Set();
+            data.forEach(record => {
+                users.add(record.usr);
+            });
+            users.forEach(user => {
+                const option = document.createElement('option');
+                option.value = user;
+                option.textContent = user;
+                userFilter.appendChild(option);
+            });
+
+            // 筛选功能（基于当前数据）
+            const filterTable = () => {
+                const codeValue = codeFilter.value.trim().toLowerCase();
+                const userValue = userFilter.value;
+                let visibleRows = 0;
+
+                const rows = table.querySelector('tbody').querySelectorAll('tr');
+                rows.forEach((tr, index) => {
+                    const record = data[index];
+                    if (!record) return;
+
+                    const code = record.code.toLowerCase();
+                    const user = record.usr;
+
+                    const codeMatch = codeValue === '' || code.includes(codeValue);
+                    const userMatch = userValue === '' || user === userValue;
+                    const isVisible = codeMatch && userMatch;
+                    
+                    tr.style.display = isVisible? '' : 'none';
+                    if (isVisible) visibleRows++;
+                });
+
+                document.getElementById('gt-noResult').style.display = visibleRows === 0? 'block' : 'none';
+                
+                // 重新应用排序（如果有）
+                if (currentSort.column && currentSort.direction!== 'none') {
+                    sortTable(currentSort.column, currentSort.direction, data);
+                }
+            };
+
+            // 重置功能
+            const resetFilters = () => {
+                codeFilter.value = '';
+                userFilter.value = '';
+
+                const rows = table.querySelector('tbody').querySelectorAll('tr');
+                rows.forEach(tr => {
+                    tr.style.display = '';
+                });
+
+                document.getElementById('gt-noResult').style.display = 'none';
+                cancelSort(data);
+            };
+
+            // 绑定事件（先移除旧事件，避免重复绑定）
+            filterBtn.onclick = filterTable;
+            resetBtn.onclick = resetFilters;
+            
+            [codeFilter, userFilter].forEach(element => {
+                element.onkeypress = (e) => {
+                    if (e.key === 'Enter') filterTable();
+                };
+            });
+        }
+
+        // 排序功能（基于当前数据）
+        function sortTable(column, direction, data) {
+            const allZeros = checkAllZeros(column, data);
+            if (allZeros) return;
+
+            if (currentSort.column === column && currentSort.direction === direction) {
+                cancelSort(data);
+                return;
+            }
+
+            const tbody = document.querySelector('#gt-data-table tbody');
+            const rowsArray = Array.from(tbody.rows).filter(row => row.style.display!== 'none');
+            const columnIndex = headersConfig.findIndex(h => h.dataKey === column);
+            
+            currentSort.column = column;
+            currentSort.direction = direction;
+            
+            // 更新排序图标状态
+            document.querySelectorAll('th button').forEach(btn => {
+                btn.classList.remove('text-blue-500');
+                btn.classList.add('text-gray-400');
+            });
+            const sortButtons = document.querySelectorAll(`th:nth-child(${columnIndex + 1}) button`);
+            sortButtons[direction === 'asc'? 0 : 1].classList.remove('text-gray-400');
+            sortButtons[direction === 'asc'? 0 : 1].classList.add('text-blue-500');
+            
+            // 执行排序
+            rowsArray.sort((rowA, rowB) => {
+                const valueA = parseFloat(rowA.cells[columnIndex].textContent) || 0;
+                const valueB = parseFloat(rowB.cells[columnIndex].textContent) || 0;
+                
+                if (valueA === 0) return 1;
+                if (valueB === 0) return -1;
+                
+                return direction === 'asc'? valueA - valueB : valueB - valueA;
+            });
+            
+            // 重新插入排序后的行
+            rowsArray.forEach(row => tbody.appendChild(row));
+        }
+
+        // 检查某列是否所有数据都为0（基于当前数据）
+        function checkAllZeros(column, data) {
+            const columnIndex = headersConfig.findIndex(h => h.dataKey === column);
+            const visibleRows = Array.from(document.querySelectorAll('#gt-data-table tbody tr'))
+               .filter(row => row.style.display!== 'none');
+            
+            if (visibleRows.length === 0) return false;
+            
+            return visibleRows.every(row => {
+                const value = parseFloat(row.cells[columnIndex].textContent) || 0;
+                return value === 0;
+            });
+        }
+
+        // 取消排序（恢复原始顺序，基于当前数据）
+        function cancelSort(data) {
+            currentSort = { column: null, direction: 'none' };
+            
+            // 重置排序图标
+            document.querySelectorAll('th button').forEach(btn => {
+                btn.classList.remove('text-blue-500');
+                btn.classList.add('text-gray-400');
+            });
+            
+            // 重新生成原始顺序的行
+            const tbody = document.querySelector('#gt-data-table tbody');
+            tbody.innerHTML = '';
+            
+            data.forEach(record => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-all';
+                
+                headersConfig.forEach(header => {
+                    const td = document.createElement('td');
+                    td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                    const value = record[header.dataKey];
+                    
+                    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+                        td.textContent = new Date(value).toLocaleString();
+                    } else {
+                        td.textContent = value?? '';
+                    }
+                    
+                    tr.appendChild(td);
+                });
+                
+                tbody.appendChild(tr);
+            });
+            
+            // 重新应用筛选
+            const codeValue = document.getElementById('gt-codeFilter').value.trim().toLowerCase();
+            const userValue = document.getElementById('gt-userFilter').value;
+            if (codeValue || userValue) {
+                Array.from(tbody.querySelectorAll('tr')).forEach((tr, index) => {
+                    const record = data[index];
+                    if (!record) return;
+                    
+                    const codeMatch = codeValue === '' || record.code.toLowerCase().includes(codeValue);
+                    const userMatch = userValue === '' || record.usr === userValue;
+                    tr.style.display = codeMatch && userMatch? '' : 'none';
+                });
+            }
+        }
+
+        // ESC键处理
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const gtPopup = document.getElementById('gt-popup');
+                if (gtPopup.style.display === 'block') { 
+                    const codeFilter = document.getElementById('gt-codeFilter');
+                    const userFilter = document.getElementById('gt-userFilter');
+                    const hasFilter = codeFilter.value.trim()!== '' || userFilter.value!== '';
+                    const hasSort = currentSort.column!== null;
+                    
+                    if (hasFilter || hasSort) {
+                        document.getElementById('gt-resetBtn').click(); // 触发重置
+                    } else {
+                        closeGtModal();
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

@@ -490,10 +490,11 @@ def Get_Nano(nanoseconds):
 
 
 def NanoToHHMMSS(nanoseconds):
-    seconds = nanoseconds / 1e9
-    dt = datetime.fromtimestamp(seconds)
-    formatted_time = dt.strftime('%H:%M:%S')
-    return formatted_time
+    s = nanoseconds // 1_000_000_000
+    h, r = divmod(s, 3600)
+    h = h % 24 + 8
+    m, s = divmod(r, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
 
 
 def NanoWithoutNs_to_HHMMSS(Nano):

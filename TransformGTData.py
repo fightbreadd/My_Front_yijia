@@ -48,9 +48,8 @@ def setup_logger(log_file: str = "mongo_operations.log") -> logging.Logger:
     return logger
 
 
-
 # 登陆MongoDB
-def MongoLogin(config: str, sec: str):
+def MongoLogin(config: str, sec: str, logger: logging.Logger = None):
     conf = configparser.ConfigParser()
     conf.read(config)
 
@@ -60,11 +59,14 @@ def MongoLogin(config: str, sec: str):
     user = conf.get(sec, "user")
     pwd = conf.get(sec, "pwd")
     if user and pwd:
-        uri = 'mongodb://{}:{}@{}:{}'.format(user, pwd, server, port)
+        url = 'mongodb://{}:{}@{}:{}'.format(user, pwd, server, port)
     else:
-        uri = 'mongodb://{}:{}/'.format(server, port)
-    print(uri)
-    client  = MongoClient(uri)
+        url = 'mongodb://{}:{}/'.format(server, port)
+    if logger:
+        logger.info("登录MongoDB, url={}".format(url))
+    else:
+        print(url)
+    client  = MongoClient(url)
 
     return client
 
@@ -106,19 +108,22 @@ def GetYMD(df):
     YMD_Dict = {}
     for _, row in df_YMD_GT.iterrows():
         key = f"{row['股票代码']}-{row['数量']}"
-        YMD_Dict[key] = {'acc_no': row['资金账户'], 'local_id': row['客户端单号'], 'Vol': int(row['数量']), 'recv': PickGTTime(row['采集点'])}
+        RecvTime = PickGTTime(row['采集点'])
+        YMD_Dict[key] = {'acc_no': row['资金账户'], 'code': row['股票代码'],  'local_id': row['客户端单号'], 
+                         'Vol': int(row['数量']), 'recvns': RecvTime}
 
     for _, row in df_YMD_WG.iterrows():
         key = f"{row['股票代码']}-{int(int(row['数量'])/100)}"
         if key in YMD_Dict.keys():
             GTtoWG, WGtoGT = PickWGTime(row['采集点'])
-            YMD_Dict[key]['send'] = GTtoWG
-            YMD_Dict[key]['acpt'] = WGtoGT
+            YMD_Dict[key]['sendns'] = GTtoWG
+            YMD_Dict[key]['acptns'] = WGtoGT
     
     Final_Dict = {}
     for key, value in YMD_Dict.items():
-        if len(value) > 4: 
-            Key = value['acc_no'] + '_' + value['local_id']
+        if len(value) > 5: 
+            Market = '1' if value['code'][0] == '6' else '2'
+            Key = value['acc_no'] + '_' + Market + '_' + value['local_id']
             Final_Dict[Key] = value
 
     return Final_Dict
@@ -132,8 +137,8 @@ def TransFormGTData(log: str, StartLine: int):
     df = pd.read_csv(log, encoding='utf-8', dtype=str)
     df = df[StartLine - 1 :]
     # 剔除卖单
-    df = df[df['柜台方向'].apply(lambda x: x != '2')]
-    df = df[df['网关方向'].apply(lambda x: x != '2')]
+    df = df[df['柜台方向'].apply(lambda x: x == '0' or x == '1')]
+    df = df[df['网关方向'].apply(lambda x: x != '0' or x == '1')]
     # 填补股票代码
     df['股票代码'] = df['股票代码'].apply(lambda x: str(x).zfill(6))
     # 处理预埋单
@@ -144,13 +149,14 @@ def TransFormGTData(log: str, StartLine: int):
     # 处理一般订单
     Ord_Dict = {}
     for _, row in df.iterrows():
-        Key = row['资金账户'] + '_' + row['客户端单号']
+        Market = '1' if row['股票代码'][0] == '6' else '2'
+        Key = row['资金账户'] + '_' + Market + '_' + row['客户端单号']
         if Key not in YMD_Dict.keys():
             # 拒绝单数量处理(柜台和网关倍率不一致)
             Vol = int(int(row['数量'])/100) if pd.notna(row['柜台单号']) else int(row['数量'])
             GTtime, GTtoWG, WGtoGT = GetAllTime(row['采集点'])
-            Ord_Dict[Key] = {'acc_no': row['资金账户'], 'local_id': row['客户端单号'], 'Vol': Vol,
-                             'recv': GTtime, 'send': GTtoWG, 'acpt': WGtoGT}
+            Ord_Dict[Key] = {'acc_no': row['资金账户'], 'code': row['股票代码'], 'local_id': row['客户端单号'], 
+                             'Vol': Vol, 'recvns': GTtime, 'sendns': GTtoWG, 'acptns': WGtoGT}
         else:
             Ord_Dict[Key] = YMD_Dict[Key]
 
@@ -206,41 +212,63 @@ def main():
         date = sys.argv[1]
 
     # 配置日志
-    LogPath = './log/Eag{}.log'.format(date)
+    LogPath = './log/{}.log'.format(date)
     logger = setup_logger(LogPath)
     logger.info("===== 开始执行上传柜台信息 =====")
 
-    # 登录Mongod
+    # 获取配置
     _config = './Mongo.ini'
+    sec = 'main'
+    conf = configparser.ConfigParser()
+    conf.read(_config)
+    try:
+        Test = bool(conf.get(sec, "Is_Test"))
+    except Exception as e:
+        Test = False
+    IsTest = Test
+    
+    # 登录Mongod
     sec = 'mongo-120'
-    clien_120 = MongoLogin(_config, sec)
+    clien_120 = MongoLogin(_config, sec, logger=logger)
     # 为本次程序赋值表名
     Table = clien_120['REM_Record'][date]
     
-    log = './Eag_{}.csv'.format(date)
+    log = './GT_Data/Eag_{}.csv'.format(date)
 
     now = int(datetime.now().strftime("%H%M%S"))
     start = 90100   # 设置开始时间为9:01:00
     end   = 151000  # 设置结束时间为15:10:00
     StartLine = 1   # 设置读取数据起始行
 
-    # try:
-    #     OrdDict = TransFormGTData(log, StartLine)
-    #     UpdatetoMongoDB(Table, OrdDict, logger=logger)
-    # except Exception as e:
-    #     logger.error(f"程序运行出错: {str(e)}")
+    if IsTest:
+        try:
+            OrdDict = TransFormGTData(log, StartLine)
+            UpdatetoMongoDB(Table, OrdDict, logger=logger)
+        except Exception as e:
+            logger.error(f"程序运行出错: {str(e)}")
+    else:
+        while now < end:
+            if now < start:
+                time.sleep(NotTradeSleep)
+            else:
+                try:
+                    OrdDict = TransFormGTData(log, StartLine)
+                    UpdatetoMongoDB(Table, OrdDict, logger=logger)
+                except Exception as e:
+                    logger.error(f"程序运行出错: {str(e)}")
 
-    while now < end:
-        if now < start:
-            time.sleep(NotTradeSleep)
-        else:
-            try:
-                OrdDict = TransFormGTData(log, StartLine)
-                UpdatetoMongoDB(Table, OrdDict, now, logger=logger)
-            except Exception as e:
-                logger.error(f"程序运行出错: {str(e)}")
+                time.sleep(TradeSleep)
+        
+        now = int(datetime.now().strftime("%H%M%S"))
+        
+        # 超过设定时间后再执行一次退出
+        try:
+            OrdDict = TransFormGTData(log, StartLine)
+            UpdatetoMongoDB(Table, OrdDict, logger=logger)
+        except Exception as e:
+            logger.error(f"程序运行出错: {str(e)}")
 
-            time.sleep(TradeSleep)
+    logger.info("===== 操作结束 =====")
     
 
 if __name__ == "__main__":

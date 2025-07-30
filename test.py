@@ -1,6 +1,6 @@
 from pymongo import MongoClient
 import configparser
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 # 登陆MongoDB
@@ -53,17 +53,37 @@ def GetUsrOrd(client, basename, tablename):
             print(item)
 
 
+from datetime import datetime, timedelta
+import timeit
+import time
+
+def NanoToHHMMSS(nanoseconds):
+    s = nanoseconds // 1_000_000_000
+    h, r = divmod(s, 3600)
+    h = h % 24 + 8
+    m, s = divmod(r, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def date_Meth(nanoseconds):
+    seconds = nanoseconds / 1e9
+    local_time_tuple = time.localtime(seconds)
+    return time.strftime('%H:%M:%S', local_time_tuple)
+
+
 def main():
     # 配置MongoDB连接
     # _config = './config.ini'
     # sec_17 = 'mongo-17'
     # ClientLocal = MongoLogin(_config, sec_17)
-    data = {}
-    data['code'] = '600021'
 
-    market = 1 if data['code'][0] == '6' else 2
+    print(NanoToHHMMSS(1753755521647076947))
+    print(date_Meth(1753755521647076947))
 
-    print(market)
+    use_time = timeit.timeit(lambda: NanoToHHMMSS(1753755521647076947), number=1_000_000)
+    met_time = timeit.timeit(lambda: date_Meth(1753755521647076947), number=1_000_000)
+
+    print("usetime = {} {}".format(use_time, met_time))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> 订单数据单元测试 </title>
+    <style>
+        /* 整体布局 */
+       .container {
+            display: flex;
+            min-height: 100vh;
+        }
+        /* 左侧部分 */
+       .left {
+            background-color: #f0f0f0;
+            padding: 20px;
+            display: flex;
+            max-height: 95vh;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .collapsible-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 80px; /* 默认折叠宽度 */
+            height: 100vh;
+            background: #f8f9fa;
+            border-right: 1px solid #e9ecef;
+            transition: width 0.3s ease;
+            z-index: 800;
+        }
+        
+        .toggle-btn {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 80px;
+            height: 40px;
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+            z-index: 1001;
+        }
+        
+        .toggle-btn:hover {
+            background-color: #0056b3;
+        }
+        
+        .data-content {
+            padding: 20px;
+            padding-top: 60px;
+            height: calc(100vh - 80px);
+            overflow-y: auto;
+            display: none; /* 默认隐藏内容 */
+        }
+        
+        .collapsible-container.expanded .data-content {
+            display: block; /* 展开时显示内容 */
+        }
+
+        .no-result {
+            padding: 50px 20px;
+            text-align: center;
+            color: #666;
+            font-size: 16px;
+            display: none;
+        }
+
+        /* 右侧部分 */
+       .right {
+            flex-grow: 1;
+            display: flex;
+            max-height: 100vh;
+            flex-direction: column;
+            transition: margin-left 0.3s ease; /* 增加过渡动画 */
+            margin-left: 60px; /* 折叠时的边距 */
+        }
+
+        .right-top {
+            flex: 7;
+            display: flex;
+            overflow-y: auto;
+        }
+
+        .right-top-left {
+            flex: 3;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .right-top-right {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        /* 右侧底部部分 */
+        .right-bottom {
+            flex: 3;
+            display: flex;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #e0e0e0;
+        }
+
+        /* 右侧底部左侧区域 */
+        .right-bottom-left {
+            flex: 7;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #e0e0e0;
+        }
+
+       .active {
+            font-weight: bold;
+        }
+
+        /* 搜索框样式调整（整合到按钮容器中） */
+       .search-box {
+            margin-bottom: 10px;
+            width: 100%;
+        }
+
+       .search-box input {
+            width: 100%;
+            padding: 8px;
+            font-size: 14px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        /* Rank区域搜索框和统计行 */
+       .search-and-stat-container {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+       .search-and-stat-container > * {
+            margin-right: 30px;
+        }
+
+       .search-and-stat-container > *:last-child {
+            margin-right: 0;
+        }
+
+       #stat-container {
+            font-weight: bold;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 按钮容器样式（包含搜索框） */
+       .button-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            padding: 10px 0;
+        }
+
+        /* 让搜索框在按钮容器中占满一行 */
+       .button-container.search-box {
+            grid-column: 1 / -1; /* 跨所有列 */
+        }
+
+       .button-container button {
+            padding: 10px;
+            font-size: 16px;
+            color: black;
+            background-color: #f0f0f0; /* 修复原背景色错误 */
+            border-radius: 5px;
+            border: none;
+            box-sizing: border-box;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: box-shadow 0.3s ease;
+            max-width: 180px;
+        }
+
+       .button-container button:hover {
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 遮罩层样式 */
+       .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+            z-index: 999;
+        }
+        
+        /* popup 框样式 */
+       .popup {
+            display: none;
+            position: fixed;
+            top: 10%;
+            left: 10%;
+            width: 85%;
+            bottom: 3%;
+            transform: translate(-10%, -10%);
+            background-color: white;
+            padding: 20px;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+            max-height: 95vh;
+            z-index: 1000;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        /* popup标题样式 */
+       .popup-title-container {
+            position: sticky;
+            top: 0;
+            background-color: #fefefe;
+            padding: 20px;
+            z-index: 1;
+        }
+       .popup-title {
+            margin: 0;
+        }
+
+       .popup-close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+       .popup-close:hover {
+            transform: scale(1.1);
+        }
+
+       .popup-close:active {
+            transform: scale(0.9);
+        }
+
+       .legend-area {
+            margin: 10px; 
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        /* 新增自助添加图例输入框样式 */
+       .add-legend-container {
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+       .add-legend-container input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            outline: none;
+            font-size: 14px;
+        }
+
+       .add-legend-container button {
+            padding: 8px 16px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s ease;
+        }
+
+       .add-legend-container button:hover {
+            background-color: #0056b3;
+        }
+
+       .legend {
+            margin: 0;
+            padding: 20px;
+            background-color: #f9f9f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: auto;
+            overflow: hidden;
+        }
+
+        /* 图例颜色块样式 */
+        .legend-color {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            margin-right: 8px;
+            vertical-align: middle;
+            border-radius: 8px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+       .legend-item {
+            display: inline-block;
+            margin-right: 10px;
+            margin-bottom: 5px;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+       .legend-item.checked {
+            background-color: inherit;
+            color: inherit;
+        }
+
+       .legend-item.unchecked {
+            background-color: transparent;
+            color: inherit;
+        }
+
+       .new-legend {
+            margin-top: 10px;
+            padding: 10px;
+            border-top: 1px solid #ccc;
+            display: none;
+        }
+
+        /* 表格容器样式 */
+       .popup-table-container {
+            max-height: calc(80vh - 120px);
+            overflow-y: auto;
+        }
+        
+        .table-container {
+            margin: 0;
+            padding: 0;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden;
+            max-height: calc(100vh - 120px);
+            overflow: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: max-content;
+        }
+        
+        th, td {
+            border: 1px solid #e0e0e0;
+            padding: 12px;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        th {
+            background-color: #333;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        th:first-child {
+            border-top-left-radius: 8px;
+        }
+        
+        th:last-child {
+            border-top-right-radius: 8px;
+        }
+        
+        tr:last-child td:first-child {
+            border-bottom-left-radius: 8px;
+        }
+        
+        tr:last-child td:last-child {
+            border-bottom-right-radius: 8px;
+        }
+        
+        h2 {
+            margin: 0;
+            padding: 10px 0;
+            height: 40px;
+            line-height: 40px;
+        }
+        
+        /* 按钮样式 */
+       .button {
+            padding: 10px 20px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-weight: bold;
+            border-radius: 5px;
+            transition: background-color 0.3s ease;
+        }
+       .button:hover {
+            background-color: #0056b3;
+        }
+
+        /* 关闭按钮的样式 */
+        .close {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            font-size: 48px;
+            color: #333;
+            transition: all 0.3s ease;
+            z-index: 101;
+            line-height: 1;
+        }
+
+        .close:hover {
+            transform: scale(1.1);
+        }
+
+        .close:active {
+            transform: scale(0.9);
+        }
+        
+       .highlight {
+            color: white;
+            background-color: red
+        }
+
+        /* 设置 key 列宽度占比为 20% 并加粗 */
+        .key-bold {
+            font-weight: bold;
+        }
+
+        /* 关闭按钮的样式 */
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            background-color: #e0e0e0;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            color: #777;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            background-color: #d0d0d0;
+            color: #555;
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+
+        <!-- 右侧区域 -->
+        <div class="right">
+            <!-- 右侧下半部分 -->
+            <div class="right-bottom">
+                <!-- 右侧下半左 -->
+                <div class="right-bottom-left">
+                    <!-- 按钮容器（包含搜索框和按钮） -->
+                    <div class="button-container" id="qx-buttons">
+                        <!-- 搜索框整合到按钮容器中 -->
+                        <div class="search-box">
+                            <input type="text" id="search-input-qx" placeholder="请输入股票代码...">
+                        </div>
+                        
+                        <!-- 按钮列表 -->
+                        {% for item in snap_list %}
+                            {% for key, value in item.items() %}
+                                <button 
+                                    data-value='{{ value.VolList|tojson }}'
+                                    data-usr='{{ value|tojson }}'
+                                    onclick="showPopup(this)">{{ key }}</button>
+                            {% endfor %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+            <!-- 遮罩层 -->
+            <div class="overlay" id="overlay"></div>
+            <!-- popup 框 -->
+            <div class="popup" id="popup">
+                <div class="legend-area">
+                    <div class="add-legend-container">
+                        <input type="text" id="add-legend-input" placeholder="输入 usr-数量，如 usr1-10,20,...">
+                        <button onclick="addLegend()">添加</button>
+                        <button onclick="generateNewLegend()">生成</button>
+                    </div>
+                    <div class="legend" id="legend"></div>
+                    <div class="new-legend" id="new-legend"></div>
+                </div>
+                <div class="popup-title-container">
+                    <h3 class="popup-title" id="popup-title"></h3>
+                    <span class="popup-close" onclick="closePopup()">&times;</span>
+                </div>
+                <div class="popup-table-container">
+                    <table id="popup-table"></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openTab(evt, tabName) {
+            var i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName('tabcontent');
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = 'none';
+            }
+            tablinks = document.getElementsByClassName('tablinks');
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(' active', '');
+            }
+            document.getElementById(tabName).style.display = 'block';
+            evt.currentTarget.className += ' active';
+        }
+
+        function openTab_2(evt, tabName) {
+            var i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName('tabcontent_2');
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = 'none';
+            }
+            tablinks = document.getElementsByClassName('tablinks_2');
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(' active', '');
+            }
+            document.getElementById(tabName).style.display = 'block';
+            evt.currentTarget.className += ' active';
+        }
+
+        let currentDataUsr = {};
+        let currentColors = {};
+
+        function showPopup(button) {
+            // 解析VolList数据（表格主体内容）
+            const volList = JSON.parse(button.getAttribute('data-value'));
+            // 解析用户数据（包含user1、user2等）
+            currentDataUsr = JSON.parse(button.getAttribute('data-usr'));
+
+            const overlay = document.getElementById('overlay');
+            const popup = document.getElementById('popup');
+            overlay.style.display = 'block';
+            popup.style.display = 'block';
+
+            // 设置弹窗标题为按钮的key
+            const popupTitle = document.getElementById('popup-title');
+            popupTitle.textContent = button.textContent;
+
+            // 清空表格并重新生成
+            const popupTable = document.getElementById('popup-table');
+            popupTable.innerHTML = '';
+
+            // 初始化颜色映射
+            currentColors = {};
+            let colorIndex = 0;
+            const userColors = [
+                '#FF0000', '#32CD32', '#0000FF', '#FFFF00', '#9932CC', 
+                '#FF00FF', '#00FFFF', '#FF8C00', '#6600FF', '#006400',
+                '#CC99FF', '#8B0000', '#CC6660', '#FF1493', '#006666', '#808080'
+            ];
+
+            // 生成表格（每20个元素一行）
+            for (let i = 0; i < volList.length; i += 20) {
+                const row = document.createElement('tr');
+                for (let j = 0; j < 20; j++) {
+                    const index = i + j;
+                    if (index < volList.length) {
+                        const value = volList[index];
+                        const cell = document.createElement('td');
+                        cell.textContent = value;
+
+                        // 高亮用户数据中的value[1]部分
+                        for (const user in currentDataUsr) {
+                            // 过滤掉VolList本身，只处理用户数据
+                            if (user!== 'VolList' && currentDataUsr.hasOwnProperty(user)) {
+                                // 用户数据结构是[{'msg':...}, [需要高亮的值列表]]
+                                const userHighlightValues = currentDataUsr[user][1];
+                                
+                                if (userHighlightValues.includes(value)) {
+                                    // 分配颜色
+                                    if (!currentColors[user]) {
+                                        currentColors[user] = userColors[colorIndex++ % userColors.length];
+                                    }
+                                    cell.style.backgroundColor = currentColors[user];
+
+                                    // 根据背景色亮度自动调整文字颜色
+                                    const color = currentColors[user].replace('#', '');
+                                    const r = parseInt(color.slice(0, 2), 16);
+                                    const g = parseInt(color.slice(2, 4), 16);
+                                    const b = parseInt(color.slice(4, 6), 16);
+                                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                                    cell.style.color = brightness > 128? 'black' : 'white';
+                                }
+                            }
+                        }
+
+                        row.appendChild(cell);
+                    } else {
+                        // 填充空单元格
+                        const emptyCell = document.createElement('td');
+                        row.appendChild(emptyCell);
+                    }
+                }
+                popupTable.appendChild(row);
+            }
+
+            // 更新图例
+            updateLegend();
+            const newLegend = document.getElementById('new-legend');
+            newLegend.style.display = 'none';
+
+            // 添加键盘事件监听
+            document.addEventListener('keydown', handleKeyDown);
+        }
+
+        const usedColors = [];
+
+        function addLegend() {
+            const input = document.getElementById('add-legend-input');
+            const inputValue = input.value;
+            const [user, valuesStr] = inputValue.split('-').map(item => item.trim());
+            if (user && valuesStr) {
+                const values = valuesStr.split(',').map(item => parseInt(item.trim()));
+                const popupTable = document.getElementById('popup-table');
+
+                // 新用户颜色池
+                const newUserColors = [
+                    '#FF6666', '#4682B4', '#D2B48C', '#A0522D', '#FFD700', 
+                    '#1E90FF', '#808000', '#4B0082', '#483D8B', '#FF6600',
+                    '#DA70D6', '#2E8B57', '#00FF00', '#008B8B', '#9370DB'
+                ];
+
+                // 分配颜色
+                let colorIndex = usedColors.length % newUserColors.length;
+                let newColor = newUserColors[colorIndex];
+                usedColors.push(newColor);
+                currentColors[user] = newColor;
+                // 存储用户数据结构：[{'msg': '自定义'}, [高亮值列表]]
+                currentDataUsr[user] = [{'msg': 'custom'}, values];
+
+                // 更新表格高亮
+                const tableCells = popupTable.getElementsByTagName('td');
+                for (let i = 0; i < tableCells.length; i++) {
+                    const cell = tableCells[i];
+                    const cellValue = parseInt(cell.textContent);
+                    if (values.includes(cellValue)) {
+                        cell.style.backgroundColor = newColor;
+                        const rgbColor = hexToRgb(newColor);
+                        const brightness = (rgbColor.r * 299 + rgbColor.g * 587 + rgbColor.b * 114) / 1000;
+                        cell.style.color = brightness > 128? 'black' : 'white';
+                    }
+                }
+
+                // 更新图例
+                updateLegend();
+            }
+            input.value = '';
+        }
+
+        function updateLegend() {
+            const legend = document.getElementById('legend');
+            legend.innerHTML = '';
+            const popupTable = document.getElementById('popup-table');
+
+            // 生成图例项
+            for (const user in currentColors) {
+                if (currentColors.hasOwnProperty(user) && user!== 'VolList') {
+                    const legendItem = document.createElement('span');
+                    legendItem.classList.add('legend-item', 'checked');
+                    
+                    // 复选框控制显示/隐藏
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.checked = true;
+                    checkbox.addEventListener('change', function () {
+                        const userValues = currentDataUsr[user][1]; // 取用户数据的value[1]部分
+                        const tableCells = popupTable.getElementsByTagName('td');
+                        
+                        for (let i = 0; i < tableCells.length; i++) {
+                            const cell = tableCells[i];
+                            const cellValue = parseInt(cell.textContent);
+                            if (userValues.includes(cellValue)) {
+                                if (this.checked) {
+                                    cell.style.backgroundColor = currentColors[user];
+                                    const color = currentColors[user].replace('#', '');
+                                    const r = parseInt(color.slice(0, 2), 16);
+                                    const g = parseInt(color.slice(2, 4), 16);
+                                    const b = parseInt(color.slice(4, 6), 16);
+                                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                                    cell.style.color = brightness > 128? 'black' : 'white';
+                                    legendItem.classList.add('checked');
+                                    legendItem.classList.remove('unchecked');
+                                } else {
+                                    cell.style.backgroundColor = '';
+                                    cell.style.color = '';
+                                    legendItem.classList.remove('checked');
+                                    legendItem.classList.add('unchecked');
+                                }
+                            }
+                        }
+                    });
+                    
+                    legendItem.appendChild(checkbox);
+                    legendItem.style.backgroundColor = currentColors[user];
+                    legendItem.style.padding = '5px';
+                    legendItem.style.marginRight = '5px';
+
+                    // 显示用户和对应的高亮值列表
+                    const userData = `${user}: [${currentDataUsr[user][1].join(', ')}]`;
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = userData;
+                    legendItem.appendChild(textSpan);
+
+                    // 自动调整文字颜色
+                    const color = currentColors[user].replace('#', '');
+                    const r = parseInt(color.slice(0, 2), 16);
+                    const g = parseInt(color.slice(2, 4), 16);
+                    const b = parseInt(color.slice(4, 6), 16);
+                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                    legendItem.style.color = brightness > 128? 'black' : 'white';
+
+                    legend.appendChild(legendItem);
+                }
+            }
+        }
+
+        function generateNewLegend() {
+            const newLegend = document.getElementById('new-legend');
+            newLegend.innerHTML = '';
+            const legendItems = document.querySelectorAll('.legend-item');
+
+            // 生成选中项的新图例
+            legendItems.forEach((item) => {
+                const checkbox = item.querySelector('input[type="checkbox"]');
+                if (checkbox.checked) {
+                    const user = item.textContent.split(':')[0].trim();
+                    const legendItem = document.createElement('span');
+                    legendItem.style.backgroundColor = currentColors[user];
+                    legendItem.style.padding = '5px';
+                    legendItem.style.marginRight = '5px';
+
+                    const userData = `${user}: [${currentDataUsr[user][1].join(', ')}]`;
+                    legendItem.textContent = userData;
+
+                    // 自动调整文字颜色
+                    const color = currentColors[user].replace('#', '');
+                    const r = parseInt(color.slice(0, 2), 16);
+                    const g = parseInt(color.slice(2, 4), 16);
+                    const b = parseInt(color.slice(4, 6), 16);
+                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                    legendItem.style.color = brightness > 128? 'black' : 'white';
+
+                    newLegend.appendChild(legendItem);
+                }
+            });
+            newLegend.style.display = 'block';
+        }
+
+        // 十六进制转RGB
+        function hexToRgb(hexColor) {
+            const r = parseInt(hexColor.slice(1, 3), 16);
+            const g = parseInt(hexColor.slice(3, 5), 16);
+            const b = parseInt(hexColor.slice(5, 7), 16);
+            return { r, g, b };
+        }
+
+        function closePopup() {
+            const overlay = document.getElementById('overlay');
+            const popup = document.getElementById('popup');
+            overlay.style.display = 'none';
+            popup.style.display = 'none';
+
+            // 重置颜色使用记录
+            usedColors.length = 0;
+
+            // 移除键盘事件监听
+            document.removeEventListener('keydown', handleKeyDown);
+        }
+        
+        // 点击遮罩层关闭弹窗
+        document.getElementById('overlay').addEventListener('click', closePopup);
+
+        // 键盘事件处理
+        function handleKeyDown(event) {
+            if (event.key === 'Escape') {
+                closePopup();
+            }
+            if (event.key === 'Enter') {
+                addLegend();
+            }
+        }
+
+        // 页面加载完成后清空搜索框
+        window.addEventListener('DOMContentLoaded', function () {
+            const searchInput_qx = document.getElementById('search-input-qx');
+            searchInput_qx.value = '';
+        });
+
+        // 搜索框过滤功能
+        document.getElementById('search-input-qx').addEventListener('input', function(e) {
+            const searchValue = e.target.value.toLowerCase();
+            const buttons = document.querySelectorAll('#qx-buttons button');
+            
+            buttons.forEach(button => {
+                const buttonText = button.textContent.toLowerCase();
+                if (buttonText.includes(searchValue)) {
+                    button.style.display = 'block';
+                } else {
+                    button.style.display = 'none';
+                }
+            });
+        });
+
+        function updateSnapShot() {
+            // 调用后端接口获取最新数据
+            fetch('/get_uplimit_snapshot')
+           .then(response => {
+                    if (!response.ok) {
+                        throw new Error('数据刷新失败');
+                    }
+                    return response.json();
+                })
+           .then(newData => {
+                    // 获取按钮容器
+                    const buttonContainer = document.getElementById('qx-buttons');
+                    if (!buttonContainer) return;
+
+                    // 保存搜索框元素（避免刷新时丢失）
+                    const searchBox = buttonContainer.querySelector('.search-box');
+                    if (!searchBox) return;
+
+                    // 清空容器（保留搜索框）
+                    buttonContainer.innerHTML = '';
+                    buttonContainer.appendChild(searchBox);
+
+                    // 根据新数据生成按钮
+                    newData.forEach(item => {
+                        for (const key in item) {
+                            if (item.hasOwnProperty(key)) {
+                                const value = item[key];
+                                const button = document.createElement('button');
+                                button.textContent = key;
+                                // 设置数据属性（供弹窗使用）
+                                button.setAttribute('data-value', JSON.stringify(value.VolList));
+                                button.setAttribute('data-usr', JSON.stringify(value));
+                                button.onclick = function() { showPopup(this); };
+                                buttonContainer.appendChild(button);
+                            }
+                        }
+                    });
+
+                    // 触发一次搜索过滤（保持当前搜索状态）
+                    const searchInput = document.getElementById('search-input-qx');
+                    if (searchInput.value) {
+                        const event = new Event('input', { bubbles: true });
+                        searchInput.dispatchEvent(event);
+                    }
+
+                    console.log('数据已更新');
+                })
+           .catch(error => {
+                    console.error('刷新错误:', error);
+                });
+        }
+
+        function updateAllGroups() {
+            updateSnapShot();
+        }
+
+        // 修复重复赋值window.onload的问题
+        window.onload = function() {
+            updateAllGroups(); // 加载时更新数据
+        };
+
+        // 每3秒自动刷新一次
+        setInterval(updateAllGroups, 3000);
+    </script>
+</body>
+</html>

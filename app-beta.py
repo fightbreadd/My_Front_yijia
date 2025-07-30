@@ -1,4 +1,4 @@
-from flask import Flask, request, render_template, jsonify
+from flask import Flask, render_template, jsonify
 from pymongo import MongoClient as mc
 from datetime import datetime, timedelta
 from enum import IntEnum
@@ -552,20 +552,68 @@ def GetUsrOrdDict(ord_list: list, NameDict: dict):
             OrdDict[key][_key] = _value
 
     return OrdDict
+
+
+def GetOrdMsgDict(BaseDict: dict, OrdMsg_2: dict, OrdMsg_3: dict):
+    NewOrdDict = {}
+
+    for key, value in BaseDict.items():
+        for _key, _value in value.items():
+            if _value['_id'] in OrdMsg_2.keys():
+                Session = OrdMsg_2[_value['_id']]['Session'] if 'Session' in OrdMsg_2[_value['_id']].keys() else 0
+                _value['msg'] = OrdMsg_2[_value['_id']]['send_msg'] + ', ses:' + str(Session)
+            elif _value['_id'] in OrdMsg_3.keys():
+                Session = OrdMsg_3[_value['_id']]['Session'] if 'Session' in OrdMsg_3[_value['_id']].keys() else 0
+                _value['msg'] = OrdMsg_3[_value['_id']]['send_msg'] + ', ses:' + str(Session)
+
+            if key not in NewOrdDict.keys():
+                NewOrdDict[key] = {_key: [{'msg': _value['msg']}, _value['VolList']]}
+            else:
+                NewOrdDict[key][_key] = [{'msg': _value['msg']}, _value['VolList']]
+                    
+    return NewOrdDict
     
 
-def GetUplimitSnapShot(client, basename: str, tablename: str, ord_dict: dict):
-    db = client.get_database(basename)
-    table = db.get_collection(tablename)
+def FindLastUplimit(DataList: list, OrdTime: int):
+    # 对列表降序排序
+    SortDataList = sorted(DataList, reverse=True)
+    MatchTime = SortDataList[-1]
+    for item in SortDataList:
+        if item <= OrdTime:
+            MatchTime = item
+            break
+    
+    return MatchTime
 
-    dict_data = {}
-    for data in table.find():
-        # 如果存在报单
-        if data['code'] in ord_dict.keys():
-            key = data['code'] + '-' + str(data['uplimit_time']).zfill(6)
-            dict_data[key] = [data['vol_list'], ord_dict[data['code']]]
 
-    return dict_data
+def GetUplimitSnapShot(client, basename: str, tablename: str, OrdDict: dict):
+    SnapshotDict = {}
+    CodeTimeDict = {}
+    SnapShotList = []
+    Table = client[basename][tablename]
+    for data in Table.find():
+        key = data['code'] + '-' + str(data['uplimit_time']).zfill(6)
+        SnapshotDict[key] = data['vol_list']
+        if data['code'] in CodeTimeDict.keys():
+            CodeTimeDict[data['code']].append(data['uplimit_time'])
+        else:
+            CodeTimeDict[data['code']] = [data['uplimit_time']]
+
+    for key, value in OrdDict.items():
+        if key in SnapshotDict.keys():
+            OrdDict[key]['VolList'] = SnapshotDict[key]
+        else:
+            code = key.split('-')[0]
+            # 找到小于当前时间的最近一次涨停切片
+            if code not in CodeTimeDict.keys():
+                continue
+            MatchTime = FindLastUplimit(CodeTimeDict[code], int(key.split('-')[1]))
+            MatchKey = code + '-' + str(MatchTime).zfill(6)
+            OrdDict[key]['VolList'] = SnapshotDict[MatchKey]
+
+        SnapShotList.append({key: OrdDict[key]})
+
+    return SnapShotList
 
 
 def GetUsrSendOrdList(client, basename: str, tablename: str):
@@ -637,19 +685,21 @@ def GetAllSendOrdDict(client, basename: str, tablename: str, NameDict: dict, Sym
                             }
 
         # 构造报单字典(用于展示全息图例)
-        if data['code'] not in data_dict.keys():
+        _Key = data['code'] + '-' + str(data['order_time']).zfill(6)
+        if _Key not in data_dict.keys():
             # vol 转换为手
-            data_dict[data['code']] = {Usr: [int(data['vol'] / 100)]}
+            data_dict[_Key] = {Usr: {'msg': '', 'VolList': [int(data['vol'] / 100)], '_id': Key}}
         else:
-            if Usr not in data_dict[data['code']].keys():
-                data_dict[data['code']][Usr] = [int(data['vol'] / 100)]
+            if Usr not in data_dict[_Key].keys():
+                data_dict[_Key][Usr] = {'msg': '','VolList': [int(data['vol'] / 100)], '_id': Key}
             else:
-                data_dict[data['code']][Usr].append(int(data['vol'] / 100))
+                data_dict[_Key][Usr]['VolList'].append(int(data['vol'] / 100))
 
     for key, value in data_dict.items():
         for _key, _value in value.items():
-            _value = list(set(_value))
-            data_dict[key][_key] = _value
+            if _key == 'VolList':
+                _value = list(set(_value))
+                data_dict[key][_key]['VolList'] = _value
 
     return ord_dict_2, ord_dict_3, data_dict
 
@@ -950,10 +1000,11 @@ def Get_Nano(nanoseconds):
 
 
 def NanoToHHMMSS(nanoseconds):
-    seconds = nanoseconds / 1e9
-    dt = datetime.fromtimestamp(seconds)
-    formatted_time = dt.strftime('%H%M%S')
-    return int(formatted_time)
+    s = nanoseconds // 1_000_000_000
+    h, r = divmod(s, 3600)
+    h = h % 24 + 8
+    m, s = divmod(r, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
 
 
 def NanoWithoutNs_to_HHMMSS(Nano):
@@ -1289,7 +1340,7 @@ def TransFormShowData(DataList: list):
     df['SendNs'] = df['sendns'].apply(Get_Nano)
     df['AcptNs'] = df['acptns'].apply(Get_Nano)
 
-    df = df[['usr', 'code', 'CodeName', 'local_id', 'Time', 'QuoteNs', 'RecvNs', 'SendNs', 'AcptNs', '行情到柜台', '穿柜台时间', '回报时间']]
+    df = df[['usr', 'code', 'CodeName', 'local_id', 'Vol', 'Time', 'QuoteNs', 'RecvNs', 'SendNs', 'AcptNs', '行情到柜台', '穿柜台时间', '回报时间']]
 
     # 按用户分组并统计每个指标（跳过值为0的数据点）
     result = pd.DataFrame()
@@ -1314,11 +1365,10 @@ def TransFormShowData(DataList: list):
     # 将记录总数合并到最终结果中
     result = pd.merge(result, count_stats, on='usr', how='left')
     
-    return df, result
+    return df
     
 
 def GetEagData(Table, OrdMsg: dict, NameDict: dict, SymbolDict: dict):
-    # print("Get EagData, table={}, dictlen={}".format(Table, len(OrdMsg)))
     OrdList = []
     for data in Table.find():
         acc_no = data['acc_no'][:-2] if len(data['acc_no']) >= 14 else data['acc_no']
@@ -1334,14 +1384,14 @@ def GetEagData(Table, OrdMsg: dict, NameDict: dict, SymbolDict: dict):
         QuoteNs  = OrdMsg[Key]['quote_ns'] if Key in OrdMsg.keys() else 0
         OrdList.append(
             {
-             'usr': Name, 'code': data['code'], 'CodeName': CodeName, 'local_id': data['local_id'],
+             'usr': Name, 'code': data['code'], 'CodeName': CodeName, 'local_id': data['local_id'], 'Vol': data['Vol'],
              'quotens': QuoteNs, 'recvns': data['recvns'], 'sendns': data['sendns'], 'acptns': data['acptns']    
             }
         )
 
-    GTDataDict = TransFormShowData(OrdList)
-
-    return GTDataDict
+    dfGTData = TransFormShowData(OrdList)
+    # 这里返回的是一个list
+    return dfGTData.to_dict('records')  
 
 
 def GetTickLevel(CYB_Dict, KCB_Dict, UpTimeDict):
@@ -1927,21 +1977,15 @@ def update_rank():
 def update_snapshot():
     global UplimitSnapShot
     global OrdMsg
-    global GTData
+    global GTDataList
 
-    UplimitSnapShot = {
-        # "key1": [[1, 2, 3, 4, 5, 6, 7], {"user1": [1, 2], "user2": [3, 6]}]
-    }
-    GTData = {
-        '''
-        usr    code CodeName  local_id  Quote  QuoteNs     RecvNs     SendNs     AcptNs  行情到柜台  穿柜台时间     回报时间
-        usr1   000886     海南高速  91511001      0        0  478469887  478470654  480783552      0    767  2312898
-        user2  000001     平安银行    100002      0        0      18530      19266    2441563      0    736  2422297
-        user2  000001     平安银行    100001      0        0      48871      49637    2614805      0    766  2565168
-        user3  000001     平安银行    100001      0        0      55277      56043    2653353      0    766  2597310
-        user4  000001     平安银行    100001      0        0      57959      58738    2742403      0    779  2683665
-        '''
-    }
+    UplimitSnapShot = [
+        # "key1": [[1, 2, 3, 4, 5, 6, 7], {"user1": [{'time': 93121152, 'vol': 5000}, [1, 2]], "user2": [{'time': 93121151, 'vol': 3000}, [3, 6]]}]
+    ]
+    GTDataList = [
+        # {'usr': '昊阳3号_苏州', 'code': '300872', 'CodeName': '天阳科技', 'local_id': '100021', 'Vol': 291500, 'Time': '14:59:51', 
+        # 'QuoteNs': 0, 'RecvNs': 225951455, 'SendNs': 225952090, 'AcptNs': 228208358, '行情到柜台': 0, '穿柜台时间': 635, '回报时间': 2.256},
+    ]
     
     OrdMsg       = []
     UsrOrdDict   = {}
@@ -1964,17 +2008,16 @@ def update_snapshot():
         OrdMsg_2, RedisLocat_2 = GetUpGradeMsg_2(OrdMsg_2, MongoOrd_2, RedisLocat_2)
         OrdMsg_3, RedisLocat_3 = GetUpGradeMsg_3(OrdMsg_3, MongoOrd_3, RedisLocat_3)
 
+        # 查找msg,重构OrdDict
+        UsrOrdDict = GetOrdMsgDict(UsrOrdDict, OrdMsg_2, OrdMsg_3)
+
         # 更新涨停股票切片
         UplimitSnapShot = GetSnapShot(UsrOrdDict)
         # 集合订单数据List
         OrdMsg = list(OrdMsg_2.values()) + list(OrdMsg_3.values())
 
         # 获取当天柜台数据
-        GTData = GetGTData(OrdMsg_2, OrdMsg_3, Today, NameDict)
-
-        for key, value in UplimitSnapShot.items():
-            value[0] = json.dumps(value[0])
-            value[1] = json.dumps(value[1])
+        GTDataList = GetGTData(OrdMsg_2, OrdMsg_3, Today, NameDict)
 
         # 判断是否跨天,跨天则清除缓存
         if now.strftime("%Y%m%d") != Today:
@@ -1984,8 +2027,8 @@ def update_snapshot():
             MongoOrd_2      = {}
             MongoOrd_3      = {}
             OrdMsg          = []
-            UplimitSnapShot = {}
-            GTData          = {}
+            UplimitSnapShot = []
+            GTDataList      = []
 
             Today = now.strftime("%Y%m%d")
 
@@ -2036,7 +2079,8 @@ def index():
                            byd20close   = Upper20Close,
                            jhup         = JHBuy2up,
                            rank         = Rank,
-                           snap_dict    = UplimitSnapShot,
+                           snap_list    = UplimitSnapShot,
+                           gtdata       = GTDataList,
                            upraterank   = UpRateRank,
                            UplimitNum   = FilterUptimeDict,
                         )
@@ -2094,21 +2138,6 @@ def get_upraterank():
 @app.route('/get_uplimitnum')
 def get_uplimitnum():
     return jsonify(FilterUptimeDict)
-
-# # 路由11 
-# @app.route('/GT_data', methods=['POST'])
-# def GT_data():
-#     data = request.get_json()
-#     year = data.get('year')
-#     month = data.get('month')
-#     day = data.get('day')
-#     # 这里可以进行实际的查询逻辑
-#     if year and month and day:
-#         date = int(f"{year}{month:02d}{day:02d}")
-#     else:
-#         date = None
-#     GTResult = update_GTdata(date)
-#     return jsonify(GTResult)
 
 
 if __name__ == '__main__':
