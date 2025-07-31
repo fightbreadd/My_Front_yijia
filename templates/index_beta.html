@@ -1513,6 +1513,15 @@
                 '#CC99FF', '#8B0000', '#CC6660', '#FF1493', '#006666', '#808080'
             ];
 
+            // 提前为所有用户分配颜色（无论是否有匹配值）
+            for (const user in currentDataUsr) {
+                if (user!== 'VolList' && currentDataUsr.hasOwnProperty(user)) {
+                    if (!currentColors[user]) {
+                        currentColors[user] = userColors[colorIndex++ % userColors.length];
+                    }
+                }
+            }
+
             // 生成表格（每20个元素一行）
             for (let i = 0; i < volList.length; i += 20) {
                 const row = document.createElement('tr');
@@ -1532,9 +1541,9 @@
                                 
                                 if (userHighlightValues.includes(value)) {
                                     // 分配颜色
-                                    if (!currentColors[user]) {
-                                        currentColors[user] = userColors[colorIndex++ % userColors.length];
-                                    }
+                                    // if (!currentColors[user]) {
+                                    //     currentColors[user] = userColors[colorIndex++ % userColors.length];
+                                    // }
                                     cell.style.backgroundColor = currentColors[user];
 
                                     // 根据背景色亮度自动调整文字颜色

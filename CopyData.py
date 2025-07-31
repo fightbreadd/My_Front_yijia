@@ -30,7 +30,7 @@ def main():
     else:
         Date = datetime.now().strftime("%Y%m%d")
 
-    # 登陆120/8mongo
+    # 登陆120/47mongo
     _config = './config.ini'
     sec_17 = 'mongo-17'
     client_17 = MongoLogin(_config, sec_17)
@@ -38,9 +38,12 @@ def main():
     sec_120 = 'mongo-120'
     client_120 = MongoLogin(_config, sec_120)
 
-    # SourcTB = client_17[Date]['totalSendOrd']
-    SourcTB = client_120['REM_Record'][Date]
-    BaseTB  = client_17[Date]['EagData']
+    sec_47 = 'mongo-47'
+    client_47 = MongoLogin(_config, sec_47)
+
+    SourcTB = client_47['Stock_Info']['JHBuy2List']
+    # SourcTB = client_120['REM_Record'][Date]
+    BaseTB  = client_17[Date]['JHBuy2List']
     
     DataList = []
     for data in SourcTB.find():

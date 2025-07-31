@@ -599,21 +599,27 @@ def GetUplimitSnapShot(client, basename: str, tablename: str, OrdDict: dict):
         else:
             CodeTimeDict[data['code']] = [data['uplimit_time']]
 
+    # 添加一个dict,当客户在涨停之后报单时,写入同一个dict
+    FinalDict = {}
     for key, value in OrdDict.items():
         if key in SnapshotDict.keys():
-            OrdDict[key]['VolList'] = SnapshotDict[key]
+            FinalDict[key] = value
+            FinalDict[key]['VolList'] = SnapshotDict[key]
         else:
             code = key.split('-')[0]
-            # 找到小于当前时间的最近一次涨停切片
+            # 找到不大于当前时间的最近一次涨停切片
             if code not in CodeTimeDict.keys():
                 continue
             MatchTime = FindLastUplimit(CodeTimeDict[code], int(key.split('-')[1]))
             MatchKey = code + '-' + str(MatchTime).zfill(6)
-            OrdDict[key]['VolList'] = SnapshotDict[MatchKey]
+            if MatchKey in FinalDict.keys():
+                for _key, _value in value.items():
+                    FinalDict[MatchKey][_key] = _value
+            else:
+                FinalDict[MatchKey] = value
+                FinalDict[MatchKey]['VolList'] = SnapshotDict[MatchKey]
 
-        SnapShotList.append({key: OrdDict[key]})
-
-    return SnapShotList
+    return [FinalDict]
 
 
 def GetUsrSendOrdList(client, basename: str, tablename: str):
@@ -1323,7 +1329,7 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
 
 def TransFormShowData(DataList: list):
     if len(DataList) == 0:
-        return DataList
+        return pd.DataFrame()
     df = pd.DataFrame(DataList)
 
     # 新增行情到柜台列
@@ -2010,7 +2016,6 @@ def update_snapshot():
 
         # 查找msg,重构OrdDict
         UsrOrdDict = GetOrdMsgDict(UsrOrdDict, OrdMsg_2, OrdMsg_3)
-
         # 更新涨停股票切片
         UplimitSnapShot = GetSnapShot(UsrOrdDict)
         # 集合订单数据List
