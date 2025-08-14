@@ -640,8 +640,8 @@ def Get_UpGrade_Msg_3(Table, OrdDict: dict):
                         b1vol -= data["msg"]["totalaskvol"]
                     Msg = "{},Seq={seq},b1vol={b1vol}>{cond_vol} By {way}".format(QuoteNsStr, seq=Seq, b1vol=b1vol, cond_vol=CondVol, way=WayStr)
                 elif data["stg_type"] == BuyStrategyTypes.MinTotalAskVol.value:
-                    b1vol = data["msg"]["b1vol"]
-                    totalaskvol = data["msg"]["totalaskvol"]
+                    b1vol = data["msg"]["b1vol"] if 'b1vol' in data['msg'].keys() else 0
+                    totalaskvol = data["msg"]["totalaskvol"] if 'totalaskvol' in data['msg'].keys() else 0
                     Msg = "{},seq={seq},TotalAskVol={totalaskvol}<{cond_vol} By {way}".format(QuoteNsStr, seq=Seq,
                             totalaskvol=totalaskvol-b1vol, cond_vol=CondVol,  way=WayStr)
                 elif data["stg_type"] == BuyStrategyTypes.Manual.value:

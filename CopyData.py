@@ -41,9 +41,9 @@ def main():
     sec_47 = 'mongo-47'
     client_47 = MongoLogin(_config, sec_47)
 
-    SourcTB = client_47['Stock_Info']['JHBuy2List']
-    # SourcTB = client_120['REM_Record'][Date]
-    BaseTB  = client_17[Date]['JHBuy2List']
+    # SourcTB = client_47['Stock_Info']['JHBuy2List']
+    SourcTB = client_120['REM_Record'][Date]
+    BaseTB  = client_17[Date]['EagData']
     
     DataList = []
     for data in SourcTB.find():

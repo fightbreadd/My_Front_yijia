@@ -1,5 +1,6 @@
-from flask import Flask, render_template, jsonify
+from flask import Flask, render_template, jsonify, request
 from pymongo import MongoClient as mc
+from pymongo.errors import PyMongoError
 from datetime import datetime, timedelta
 from enum import IntEnum
 import threading
@@ -9,6 +10,8 @@ import time
 import json
 import pandas as pd
 import numpy as np
+from io import BytesIO
+import uuid
 
 
 '''
@@ -23,6 +26,7 @@ JH_Buy2_Interval          = 3                                     # 集合买二
 LastPr_Interval           = 5                                     # 查询当前价格的间隔
 Rank_Inerval              = 30                                    # 更新各系统报单排名数据
 NotTrade_Interval         = 60                                    # 不在交易时间的更新间隔(单位s)
+StockList_Interval        = 1.5                                   # 校验代码表是否上传至mongodb间隔
 
 
 # 订单状态字典
@@ -238,7 +242,7 @@ def GetPastHoldUst(client, basename: str, tablename: str, SymbolDict: dict):
     # 设置查询条件
     qurey = {
                 "$or": [
-                {"account_id": 6},
+                {"account_id": 9},
                 {"account_id": 8}
                 ]
             }
@@ -250,7 +254,7 @@ def GetPastHoldUst(client, basename: str, tablename: str, SymbolDict: dict):
         else:
             CodeName = data['code']
         # 匹配用户名称
-        if data['account_id'] == 6:
+        if data['account_id'] == 4:
             Name = "UST"
         else:
             Name = "LC"
@@ -589,7 +593,6 @@ def FindLastUplimit(DataList: list, OrdTime: int):
 def GetUplimitSnapShot(client, basename: str, tablename: str, OrdDict: dict):
     SnapshotDict = {}
     CodeTimeDict = {}
-    SnapShotList = []
     Table = client[basename][tablename]
     for data in Table.find():
         key = data['code'] + '-' + str(data['uplimit_time']).zfill(6)
@@ -840,7 +843,7 @@ def GetSendOrdUst(client, basename: str, tablename: str):
     table = db.get_collection(tablename)
     
     namedict = {
-        6: 'UST',
+        9: 'UST',
         7: 'SJ',
         8: 'LC',
         9: 'WYY'
@@ -938,6 +941,63 @@ def Get_Redis_Hq(client, Code_Set: set, stream_name: str, KeyName: str):
     return msg_dic
 
 
+def validate_csv_columns(period, df):
+    """验证CSV是否包含所需的列"""
+    # 定义各周期所需的列
+    if period == '2期':
+        required_columns = ['symbol', 'type']
+    elif period == '3期':
+        required_columns = ['symbol', 'temp']
+    else:
+        return pd.DataFrame(), False, "无效的按钮"
+    
+    # 检查所需列是否都在DataFrame中
+    missing_columns = [col for col in required_columns if col not in df.columns]
+    
+    if missing_columns:
+        return pd.DataFrame(), False, f"缺少必要的列：{', '.join(missing_columns)}"
+    else:
+        df = df[required_columns].copy()
+        value_counts = df['symbol'].value_counts()
+        # 验证重复项
+        duplicates = value_counts[value_counts > 1].index.tolist()
+
+        if len(duplicates) > 0:
+            return pd.DataFrame(), False, f"以下代码存在重复项:{duplicates}"
+
+        df['_id'] = df['symbol'].astype(int)
+
+        return df, True, "验证通过"
+
+
+def process_csv_file(period, df):
+    """处理上传的CSV文件并存储到数据库"""
+    # 确定要操作的集合
+    collection_name = f'StockList_{period[0]}'  # 从"2期"或"3期"中提取数字
+    collection = client_47['Stock_Info'][collection_name]
+
+    df, Verfy, msg = validate_csv_columns(period, df)
+    if not Verfy:
+        return Verfy, msg
+    
+    collection.delete_many({})
+    
+    try:
+        data = df.to_dict('records')
+        
+        # 批量插入数据
+        if data:
+            result = collection.insert_many(data)
+            msg = f"成功插入 {len(result.inserted_ids)} 条数据到 {period} 数据库"
+            return True, msg
+        else:
+            msg = f"{period} 代码表为空"
+            return False, msg      
+    except PyMongoError as e:
+        error_msg = f"MongoDB操作失败 {str(e)}"
+        return False, error_msg
+
+
 # 获取昨仓
 def GetPastHold():
     # 获取用户昨持仓,并将acc_no和name记入内存
@@ -1023,7 +1083,7 @@ def NanoWithoutNs_to_HHMMSS(Nano):
 
 def Get_UpGrade_Msg_2(client, OrdMsg: dict, OrdDict: dict, Locat: int):
     # 获取2期订单报撤明细
-    list_data = client.lrange('StgLog', Locat, -1)
+    list_data = client.lrange('StgLog', 0, -1)
     parsed_data = []
     # 逐条解析JSON格式的数据，并添加异常处理
     for item in list_data:
@@ -1110,7 +1170,7 @@ def GetTimeStr(timestamp:int):
 
 def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
     # 获取3期订单报撤明细
-    list_data   = client.lrange('StgLog', Locat, -1)
+    list_data   = client.lrange('StgLog', 0, -1)
     parsed_data = []
     # 逐条解析JSON格式的数据，并添加异常处理
     for item in list_data:
@@ -1181,8 +1241,8 @@ def Get_UpGrade_Msg_3(client, OrdMsg: list, OrdDict: dict, Locat: int):
                         b1vol -= data["msg"]["totalaskvol"]
                     Msg = "{},Seq={seq},b1vol={b1vol}>{cond_vol} By {way}".format(QuoteNsStr, seq=Seq, b1vol=b1vol, cond_vol=CondVol, way=WayStr)
                 elif data["stg_type"] == BuyStrategyTypes.MinTotalAskVol.value:
-                    b1vol = data["msg"]["b1vol"]
-                    totalaskvol = data["msg"]["totalaskvol"]
+                    b1vol = data["msg"]["b1vol"] if 'b1vol' in data['msg'].keys() else 0
+                    totalaskvol = data["msg"]["totalaskvol"] if 'totalaskvol' in data['msg'].keys() else 0
                     Msg = "{},seq={seq},TotalAskVol={totalaskvol}<{cond_vol} By {way}".format(QuoteNsStr, seq=Seq,
                             totalaskvol=totalaskvol-b1vol, cond_vol=CondVol,  way=WayStr)
                 elif data["stg_type"] == BuyStrategyTypes.Manual.value:
@@ -1556,6 +1616,14 @@ def GetRedisMsg(CodeSet: set):
     return List50dic, ListQxdic
 
 
+# 清除数据库数据
+def ClearDataBase(client, BaseName: str, TableNameList: list):
+    for item in TableNameList:
+        Table = client[BaseName][item]
+        if Table.estimated_document_count() > 0:
+            Table.delete_many({})
+
+
 # 创建 Flask 应用实例
 app = Flask(__name__)
 
@@ -1647,6 +1715,7 @@ UplimitSnapShot   = {}
 Rank              = []
 UpRateRank        = {}
 FilterUptimeDict  = {}
+StockListLen      = {"Ver2": 0, "Ver3": 0}
 
 
 '''
@@ -2041,6 +2110,35 @@ def update_snapshot():
         now = datetime.now()                              # 刷新时间
 
 
+# 全局变量：跟踪上传任务状态（线程安全）
+upload_lock  = threading.Lock()  # 确保上传操作的线程安全
+task_lock    = threading.Lock()  # 保护upload_tasks的线程锁
+upload_tasks = {}
+
+
+# 更新代码表
+def update_stocklist():
+    global StockListLen
+
+    now = datetime.now()                                             # 获取当前时间
+    Today = now.strftime("%Y%m%d")                                   # 获取当前日期
+
+    while True:
+        # 判断是否跨天,跨天则清除缓存
+        if now.strftime("%Y%m%d") != Today:
+            TableNameList = ['StockList_2', 'StockList_3']
+            ClearDataBase(client_47, 'Stock_Info', TableNameList)
+
+            Today = now.strftime("%Y%m%d")
+        else:
+            with upload_lock:
+                StockListLen['Ver2'] = client_47['Stock_Info']['StockList_2'].count_documents({})
+                StockListLen['Ver3'] = client_47['Stock_Info']['StockList_3'].count_documents({})
+
+        time.sleep(StockList_Interval)
+        now = datetime.now()
+
+
 '''
     启动更新数据的线程
     页面上需要更新的数据,分多个线程进行更新
@@ -2064,6 +2162,8 @@ threads = [
     threading.Thread(target=update_rank),
     # 线程8 更新所有用户排单及涨停队列
     threading.Thread(target=update_snapshot),
+    # 线程9 更新用户上传代码表
+    threading.Thread(target=update_stocklist),
 ]
 
 
@@ -2088,6 +2188,7 @@ def index():
                            gtdata       = GTDataList,
                            upraterank   = UpRateRank,
                            UplimitNum   = FilterUptimeDict,
+                           stocklist    = StockListLen,
                         )
 
 '''
@@ -2143,6 +2244,88 @@ def get_upraterank():
 @app.route('/get_uplimitnum')
 def get_uplimitnum():
     return jsonify(FilterUptimeDict)
+
+# 路由11 更新mongod-stocklist数据库状态
+@app.route('/updateStockList')
+def update_stock_list():
+    return jsonify(StockListLen)
+
+# 路由12 更新上传代码表结果msg
+@app.route('/upload', methods=['POST'])
+def upload_file():
+    """处理文件上传"""
+    if 'file' not in request.files:
+        return jsonify({"success": False, "message": "未找到文件"})
+    
+    file = request.files['file']
+    period = request.form.get('period')
+    
+    if not period or period not in ['2期', '3期']:
+        return jsonify({"success": False, "message": "无效的按钮"})
+    
+    if file.filename == '':
+        return jsonify({"success": False, "message": "未选择文件"})
+    
+    if file and file.filename.endswith('.csv'):
+        try:
+            # 读取文件内容，尝试支持多种编码
+            file_binary = BytesIO(file.stream.read())
+            try:
+                df = pd.read_csv(file_binary, encoding='gbk')
+            except UnicodeDecodeError:
+                file_binary.seek(0)  # 重置文件指针
+                df = pd.read_csv(file_binary, encoding='utf-8')
+            
+            # 生成唯一任务ID
+            task_id = str(uuid.uuid4())
+            # 初始化任务状态
+            with task_lock:
+                upload_tasks[task_id] = {
+                    'status': 'processing',
+                    'message': f"{period}代码表正在上传处理中"
+                }
+            
+            # 处理CSV文件（带任务ID跟踪）
+            def process_and_update(task_id):
+                with upload_lock:  # 确保与更新线程互斥
+                    success, message = process_csv_file(period, df)
+                # 更新任务状态
+                with task_lock:
+                    if success:
+                        upload_tasks[task_id] = {
+                            'status': 'success',
+                            'message': message
+                        }
+                    else:
+                        upload_tasks[task_id] = {
+                            'status': 'failure',
+                            'message': message
+                        }
+                # 30秒后清理任务（避免内存泄漏）
+                threading.Timer(30, lambda: upload_tasks.pop(task_id, None)).start()
+            
+            threading.Thread(target=process_and_update, args=(task_id,)).start()
+            return jsonify({
+                "success": True, 
+                "task_id": task_id,
+                "message": "文件上传中，请稍候..."
+            })
+        except Exception as e:
+            return jsonify({"success": False, "message": f"上传失败: {str(e)}"})
+    else:
+        return jsonify({"success": False, "message": "请上传CSV格式的文件"})
+    
+# 路由13：代码表上传任务状态
+@app.route('/get_upload_status/<task_id>')
+def get_upload_status(task_id):
+    with task_lock:
+        if task_id in upload_tasks:
+            return jsonify(upload_tasks[task_id])
+        else:
+            return jsonify({
+                'status': 'invalid', 
+                'message': '任务ID不存在'
+            })
 
 
 if __name__ == '__main__':

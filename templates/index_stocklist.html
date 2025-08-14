@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>上传代码表单元测试</title>
+    <style>
+        .button-container button {
+            padding: 10px;
+            font-size: 16px;
+            color: black;
+            background-color: #ffffff;
+            border-radius: 5px;
+            border: none;
+            box-sizing: border-box;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: box-shadow 0.3s ease;
+            max-width: 180px;
+            cursor: pointer;
+            margin: 0.3rem;
+        }
+
+        .button-container button:hover {
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 文字红黄色闪烁效果 */
+        .text-blinking {
+            animation: colorBlink 1s linear infinite;
+        }
+
+        @keyframes colorBlink {
+            0% { color: #ff0000; }   /* 红色 */
+            50% { color: blue; }     /* 蓝色 */
+            100% { color: #ff0000; } /* 红色 */
+        }
+
+        /* 上传完成状态 - 覆盖基础样式 */
+        .upload-completed {
+            color: #000000 !important; /* 黑色文字 */
+            background-color: #ffff00 !important; /* 黄色背景 */
+        }
+
+        /* 弹窗样式 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .modal h3 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        .file-input-container {
+            margin: 1.5rem 0;
+            padding: 1rem;
+            border: 2px dashed #ccc;
+            border-radius: 4px;
+            text-align: center;
+            transition: border-color 0.3s ease;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .file-label {
+            color: #007bff;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        .file-info {
+            margin-top: 1rem;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .error-message {
+            color: #dc3545;
+            margin-top: 0.5rem;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        /* 弹窗按钮样式 - 与主按钮风格统一 */
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .modal-button {
+            padding: 10px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: none;
+            box-sizing: border-box;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: box-shadow 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-btn {
+            background-color: #165DFF; 
+            color: white;
+            transition: background-color 0.3s ease; /* 增加颜色过渡动画 */
+        }
+
+        .upload-btn:hover {
+            background-color: #0E42D2; /* hover时略深，增强交互反馈 */
+            box-shadow: 0 6px 12px rgba(22, 93, 255, 0.3); /* 轻微同色系阴影 */
+        }
+
+        .cancel-btn {
+            background-color: #6c757d;
+            color: white;
+        }
+
+        .upload-btn:hover, .cancel-btn:hover {
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .right-bottom-right {
+            margin: 20px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 右侧下半右 -->
+    <div class="right-bottom-right">
+        <h3>代码表</h3>
+        <div class="button-container" id="stocklist-buttons">
+            <button id="btn-2期" onclick="showUploadModal('2期')">
+                <span id="span-2期" class="text-">2期代码表</span>
+            </button>
+            <button id="btn-3期" onclick="showUploadModal('3期')">
+                <span id="span-3期" class="text-">3期代码表</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 上传弹窗 -->
+    <div class="modal-overlay" id="uploadModal">
+        <div class="modal">
+            <h3 id="modalTitle">上传代码表</h3>
+            <p>请选择并上传CSV格式的文件</p>
+            
+            <div class="file-input-container">
+                <input type="file" id="fileInput" class="file-input" accept=".csv" />
+                <label for="fileInput" class="file-label">点击选择文件或拖拽文件到此处</label>
+                <div class="file-info" id="fileInfo">未选择任何文件</div>
+                <div class="error-message" id="errorMessage">请上传CSV格式的文件</div>
+            </div>
+            
+            <div class="modal-buttons">
+                <button class="modal-button cancel-btn" onclick="cancelUpload()">取消</button>
+                <button class="modal-button upload-btn" onclick="uploadFile()">上传</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPeriod = ''; // 记录当前是哪一期
+        const uploadModal = document.getElementById('uploadModal');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const errorMessage = document.getElementById('errorMessage');
+        const modalTitle = document.getElementById('modalTitle');
+
+        // 显示上传弹窗
+        function showUploadModal(period) {
+            currentPeriod = period;
+            modalTitle.textContent = `上传${period}代码表`;
+            uploadModal.style.display = 'flex';
+            resetFileInput(); // 重置文件输入
+            
+            // 添加ESC键监听
+            document.addEventListener('keydown', handleEscKey);
+        }
+
+        // 处理ESC键
+        function handleEscKey(e) {
+            if (e.key === 'Escape') {
+                cancelUpload();
+            }
+        }
+
+        // 关闭弹窗
+        function closeModal() {
+            uploadModal.style.display = 'none';
+            resetFileInput();
+            
+            // 移除ESC键监听
+            document.removeEventListener('keydown', handleEscKey);
+        }
+
+        // 重置文件输入
+        function resetFileInput() {
+            fileInput.value = '';
+            fileInfo.textContent = '未选择任何文件';
+            errorMessage.style.display = 'none';
+        }
+
+        // 处理文件选择
+        fileInput.addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                const file = e.target.files[0];
+                // 校验文件格式
+                if (file.name.endsWith('.csv')) {
+                    fileInfo.textContent = `已选择: ${file.name}`;
+                    errorMessage.style.display = 'none';
+                } else {
+                    fileInfo.textContent = '';
+                    errorMessage.style.display = 'block';
+                }
+            }
+        });
+
+        // 取消上传
+        function cancelUpload() {
+            resetFileInput();
+            closeModal();
+        }
+
+        function uploadFile() {
+            if (fileInput.files.length === 0) {
+                errorMessage.textContent = '请先选择文件';
+                errorMessage.style.display = 'block';
+                return;
+            }
+            
+            const file = fileInput.files[0];
+            if (!file.name.endsWith('.csv')) {
+                errorMessage.style.display = 'block';
+                return;
+            }
+            
+            // 创建FormData对象
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('period', currentPeriod);
+            
+            // 显示上传中状态
+            const uploadBtn = document.querySelector('.upload-btn');
+            const cancelBtn = document.querySelector('.cancel-btn');
+            uploadBtn.textContent = '上传中...';
+            uploadBtn.disabled = true;
+            cancelBtn.disabled = true;  // 禁止取消上传
+            
+            // 发送文件到后端
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // 开始轮询任务状态（每500ms一次）
+                    const taskId = data.task_id;
+                    const statusPoll = setInterval(() => {
+                        fetch(`/get_upload_status/${taskId}`)
+                            .then(res => res.json())
+                            .then(status => {
+                                // 更新显示状态
+                                fileInfo.textContent = status.message;
+                                
+                                if (status.status === 'success') {
+                                    // 成功：3秒后自动关闭弹窗
+                                    clearInterval(statusPoll);
+                                    errorMessage.style.display = 'none';
+                                    setTimeout(() => {
+                                        closeModal();
+                                        // 恢复按钮状态
+                                        uploadBtn.textContent = '上传';
+                                        uploadBtn.disabled = false;
+                                        cancelBtn.disabled = false;
+                                    }, 1500);
+                                } else if (status.status === 'failure') {
+                                    // 失败：允许客户重新上传
+                                    clearInterval(statusPoll);
+                                    fileInfo.textContent = '';
+                                    errorMessage.textContent = status.message;
+                                    errorMessage.style.display = 'block';
+                                    uploadBtn.textContent = '重新上传';
+                                    uploadBtn.disabled = false;
+                                    cancelBtn.disabled = false;
+                                } else if (status.status === 'invalid') {
+                                    // 任务无效
+                                    clearInterval(statusPoll);
+                                    fileInfo.textContent = '';
+                                    errorMessage.textContent = status.message;
+                                    errorMessage.style.display = 'block';
+                                    uploadBtn.textContent = '上传';
+                                    uploadBtn.disabled = false;
+                                    cancelBtn.disabled = false;
+                                }
+                            })
+                            .catch(error => {
+                                clearInterval(statusPoll);
+                                console.error('查询状态失败:', error);
+                                fileInfo.textContent = '';
+                                errorMessage.textContent = '查询状态失败，请重试';
+                                errorMessage.style.display = 'block';
+                                uploadBtn.textContent = '上传';
+                                uploadBtn.disabled = false;
+                                cancelBtn.disabled = false;
+                            });
+                    }, 500);
+                } else {
+                    // 上传请求本身失败
+                    fileInfo.textContent = ''; // 清空灰色信息
+                    errorMessage.textContent = data.message;
+                    errorMessage.style.display = 'block';
+                    uploadBtn.textContent = '上传';
+                    uploadBtn.disabled = false;
+                    cancelBtn.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('上传失败:', error);
+                fileInfo.textContent = '';
+                errorMessage.textContent = '上传失败，请重试';
+                errorMessage.style.display = 'block';
+                uploadBtn.textContent = '上传';
+                uploadBtn.disabled = false;
+                cancelBtn.disabled = false;
+            });
+        }
+
+        // 拖拽功能支持
+        const fileContainer = document.querySelector('.file-input-container');
+
+        fileContainer.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            fileContainer.style.borderColor = '#007bff';
+        });
+
+        fileContainer.addEventListener('dragleave', function() {
+            fileContainer.style.borderColor = '#ccc';
+        });
+
+        fileContainer.addEventListener('drop', function(e) {
+            e.preventDefault();
+            fileContainer.style.borderColor = '#ccc';
+            
+            if (e.dataTransfer.files.length > 0) {
+                const file = e.dataTransfer.files[0];
+                if (file.name.endsWith('.csv')) {
+                    // 手动设置文件到input
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(file);
+                    fileInput.files = dataTransfer.files;
+                    
+                    fileInfo.textContent = `已选择: ${file.name}`;
+                    errorMessage.style.display = 'none';
+                } else {
+                    fileInfo.textContent = '';
+                    errorMessage.style.display = 'block';
+                }
+            }
+        });
+
+        // 定时更新股票代码表状态
+        function updateStockListStatus() {
+            fetch('/updateStockList')
+                .then(response => response.json())
+                .then(data => {
+                    // 更新2期按钮状态
+                    const span2 = document.getElementById('span-2期');
+                    const btn2 = document.getElementById('btn-2期');
+                    
+                    if (data.Ver2 === 0) {
+                        span2.classList.add('text-blinking');
+                        btn2.classList.remove('upload-completed');
+                    } else {
+                        span2.classList.remove('text-blinking');
+                        btn2.classList.add('upload-completed');
+                    }
+                    
+                    // 更新3期按钮状态
+                    const span3 = document.getElementById('span-3期');
+                    const btn3 = document.getElementById('btn-3期');
+                    
+                    if (data.Ver3 === 0) {
+                        span3.classList.add('text-blinking');
+                        btn3.classList.remove('upload-completed');
+                    } else {
+                        span3.classList.remove('text-blinking');
+                        btn3.classList.add('upload-completed');
+                    }
+                })
+                .catch(error => console.error('更新状态失败:', error));
+        }
+
+        // 初始加载时更新一次
+        updateStockListStatus();
+        
+        // 每3秒更新一次状态
+        setInterval(updateStockListStatus, 3000);
+    </script>
+</body>
+</html>
