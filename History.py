@@ -1028,7 +1028,7 @@ def index():
         #      'clx_stg': 'B1AMT', 'usr': 'test', 'send_msg': 'Buy_Test_1', 'ApiNs': 123456789, 'Session':5, 'clx_msg': 'Clx_Test_3'},
         # ]
         
-        # DTDataList = [
+        # GTDataList = [
         #     {'usr': '昊阳3号_苏州', 'code': '300872', 'CodeName': '天阳科技', 'local_id': '100021', 'Vol': 291500, 'Time': '14:59:51', 
         #     'QuoteNs': 0, 'RecvNs': 225951455, 'SendNs': 225952090, 'AcptNs': 228208358, '行情到柜台': 0, '穿柜台时间': 635, '回报时间': 2.256},
         # ]
@@ -1051,7 +1051,7 @@ def index():
         # 获取Rank数据
         Rank = GetRank(ClientLocal[inputDB]['userorder'])
         # 获取订单明细和涨停切片数据
-        OrdMsg, UplimitSnapShot, DTDataList = GetOrdMsg(ClientLocal[inputDB], NameDict, SymbolDict)
+        OrdMsg, UplimitSnapShot, GTDataList = GetOrdMsg(ClientLocal[inputDB], NameDict, SymbolDict)
 
         # 打包数据
         tables = [
@@ -1064,7 +1064,7 @@ def index():
             {"name": "集合买二", "data": JHBuy2, "count": len(JHBuy2)},
             {"name": "涨停次数", "data": UplimitTime, "count": len(UplimitTime)},
             {"name": "报单明细", "data": OrdMsg, "count": len(OrdMsg)},
-            {"name": "柜台数据明细", "data": DTDataList, "count": len(DTDataList)},
+            {"name": "柜台数据明细", "data": GTDataList, "count": len(GTDataList)},
         ]
 
         return jsonify({

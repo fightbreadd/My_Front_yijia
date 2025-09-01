@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交易监控系统 - 交易终端</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#36CFC9',
+                        success: '#52C41A',
+                        warning: '#FAAD14',
+                        danger: '#FF4D4F',
+                        dark: '#1D2129',
+                        'light-dark': '#4E5969',
+                        'extra-light': '#F2F3F5'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .main-container { @apply flex w-full; }
+            .left-container { @apply w-[60%] flex flex-col h-[88vh] mr-4; }
+            .left-top { @apply w-full h-full bg-white rounded-lg shadow p-4 overflow-auto; }
+            .right-container { @apply w-[40%] flex flex-col h-[88vh]; }
+            .right-top { @apply w-full h-[70%] bg-white rounded-lg shadow p-4 overflow-auto; }
+            .right-bottom { @apply w-full h-[30%] bg-white rounded-lg shadow p-4 mt-4 flex flex-col; }
+            
+            .right-tab-header { @apply px-3 py-1.5 cursor-pointer transition-colors text-light-dark hover:text-primary text-sm; }
+            .right-tab-header.active { @apply text-primary border-b-2 border-primary font-medium; }
+            .right-tab-content { @apply mt-2 flex-1 overflow-auto hidden; }
+            .right-tab-content.active { @apply block; }
+            
+            .tab-header { @apply px-4 py-2 cursor-pointer transition-colors text-light-dark hover:text-primary; }
+            .tab-header.active { @apply text-primary border-b-2 border-primary font-medium; }
+            .tab-content { @apply mt-1 hidden; }
+            .tab-content.active { @apply block; }
+            
+            .modal-overlay { @apply fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden; }
+            .modal-content { @apply bg-white rounded-lg w-full max-w-md p-6 shadow-xl animate-slide; }
+            
+            .data-table { @apply w-full border-collapse; }
+            .data-table th { @apply py-2 px-3 bg-extra-light text-light-dark text-center; }
+            .data-table td { @apply py-2 px-3 border-t border-gray-200 text-center; }
+            
+            .stock-grid { @apply grid grid-cols-1 md:grid-cols-2 gap-4 mt-3; }
+            .stock-card { @apply p-3 border border-gray-200 rounded-lg; }
+
+            .highlight-vol { 
+                @apply bg-primary/15 text-primary font-medium; /* 浅蓝色背景+蓝色文字，突出显示 */
+            }
+            
+            /* 新增：小尺寸按钮基础样式（统一缩小按钮） */
+            .btn-sm { @apply px-1.5 py-0.5 text-xs rounded transition-colors; }
+            
+            .animate-fade { animation: fadeIn 0.3s ease-in-out; }
+            .animate-slide { animation: slideDown 0.3s ease-in-out; }
+            @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+            @keyframes slideDown { from { transform: translateY(-10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 p-4 md:p-6">
+    <!-- 顶部导航栏 -->
+    <div class="flex justify-between items-center mb-6">
+        <div class="flex items-center">
+            <h1 class="text-[clamp(1.2rem,2vw,1.5rem)] font-bold text-dark">交易终端</h1>
+            <button id="config-btn" class="ml-3 px-3 py-1 text-sm text-light-dark hover:text-primary border border-gray-300 rounded hover:bg-primary/5 transition-colors">
+                配置用户
+            </button>
+            {% if not has_config %}
+            <span class="ml-3 text-warning text-sm flex items-center">
+                <i class="fa fa-exclamation-triangle mr-1"></i>请先配置显示账户
+            </span>
+            {% endif %}
+        </div>
+        <div class="flex items-center">
+            <span class="text-light-dark mr-4">欢迎，{{ username }}</span>
+            <a href="{{ url_for('logout') }}" class="text-danger hover:text-danger/80 transition-colors">
+                <i class="fa fa-sign-out mr-1"></i>登出
+            </a>
+        </div>
+    </div>
+
+    <!-- 主布局（左右分栏） -->
+    <div class="main-container">
+        <!-- 左侧区域：占满高度，仅显示撤单/买入选项卡 -->
+        <div class="left-container">
+            <div class="left-top">
+                <!-- 左侧选项卡头部 -->
+                <div class="flex border-b border-gray-200">
+                    <div class="tab-header active" data-tab="cancel-order">
+                        <i class="fa fa-times-circle mr-1"></i>撤单界面
+                    </div>
+                    <div class="tab-header" data-tab="buy-order">
+                        <i class="fa fa-shopping-cart mr-1"></i>买入界面
+                    </div>
+                </div>
+
+                <!-- 撤单界面内容（一行2个卡片，占满高度） -->
+                <div class="tab-content active" id="cancel-order">
+                    {% if has_config and ord_msg %}
+                        <div class="stock-grid">
+                            {% for code, data in ord_msg.items() %}
+                            <div class="stock-card">
+                                <div class="flex justify-between items-center mb-2">
+                                    <div>
+                                        <span class="font-medium text-dark">{{ code }} - {{ data.name }}</span>
+                                    </div>
+                                    <div class="text-sm text-red-500 font-bold text-lg">剩手: {{ data.remaining }}</div>
+                                    <div class="flex items-center space-x-1.5">
+                                        <!-- 核心修改1：左侧撤单按钮组（缩小+状态切换） -->
+                                        <!-- 关闭/开启撤单按钮：根据 data.canceloff（对应OrdMsgInLine[canceloff]）切换状态 -->
+                                        <button class="btn-sm {% if data.canceloff %}bg-primary text-white border border-primary{% else %}bg-danger text-white border border-danger{% endif %}">
+                                            {% if data.canceloff %}开启撤单{% else %}关闭撤单{% endif %}
+                                        </button>
+                                        <!-- 全息按钮：仅缩小尺寸 -->
+                                        <button class="btn-sm hologram-btn bg-blue-100 text-blue-800 border border-blue-300 hover:bg-blue-200" 
+                                                data-code="{{ code }}"> <!-- 关联当前股票代码 -->
+                                            全息
+                                        </button>
+                                        <!-- 撤单按钮：仅缩小尺寸 -->
+                                        <button class="btn-sm bg-green-100 text-green-800 border border-green-300 hover:bg-green-200">
+                                            撤单
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="data-table text-sm">
+                                        <thead>
+                                        </thead>
+                                        <tbody>
+                                            {% for i in range(5) %}
+                                            <tr>
+                                                {% for j in range(10) %}
+                                                    <!-- 1. 获取当前单元格值（处理数组越界） -->
+                                                    {% set idx = i*10 + j %}
+                                                    {% set cell_val = data.List50[idx] if idx < data.List50|length else '' %}
+                                                    <!-- 2. 判断是否需要高亮（UsrList[vol]可能不存在，默认空数组） -->
+                                                    {% set need_highlight = cell_val in data.UsrList.vol|default([]) %}
+                                                    <!-- 3. 渲染单元格，添加高亮类 -->
+                                                    <td {% if need_highlight %}class="highlight-vol"{% endif %}>{{ cell_val }}</td>
+                                                {% endfor %}
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="flex items-center justify-center h-full text-light-dark">
+                            {% if not has_config %}
+                            <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
+                            {% else %}
+                            <span><i class="fa fa-file-text-o mr-2"></i>暂无撤单数据</span>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- 买入界面内容 -->
+                <div class="tab-content" id="buy-order">
+                    <div class="flex items-center justify-center h-full text-light-dark">
+                        <i class="fa fa-lock mr-2"></i>功能待开发
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧区域：上半部分持仓等，下半部分选项卡（互斥切换） -->
+        <div class="right-container">
+            <!-- 右侧上半部分（持仓/账号信息/委托记录） -->
+            <div class="right-top">
+                <div class="flex border-b border-gray-200 flex-wrap">
+                    <div class="tab-header active" data-tab="hold">
+                        <i class="fa fa-archive mr-1"></i>持仓
+                    </div>
+                    <div class="tab-header" data-tab="asset">
+                        <i class="fa fa-money mr-1"></i>账号信息
+                    </div>
+                    <div class="tab-header" data-tab="buy-record">
+                        <i class="fa fa-list-alt mr-1"></i>买委托
+                    </div>
+                    <div class="tab-header" data-tab="sell-record">
+                        <i class="fa fa-list mr-1"></i>卖委托
+                    </div>
+                </div>
+
+                <!-- 持仓内容 -->
+                <div class="tab-content active" id="hold">
+                    {% if has_config and hold %}
+                    <div class="overflow-x-auto">
+                        <table class="data-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>用户</th>
+                                    <th>代码</th>
+                                    <th>名称</th>
+                                    <th>可卖量</th>
+                                    <th>当前量</th>
+                                    <th>市值</th>
+                                    <th>盈亏</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in hold %}
+                                <tr class="cursor-pointer hover:bg-primary/5" 
+                                    data-sysid="{{ item.sysid }}"
+                                    data-usr="{{ item.usr }}"
+                                    data-code="{{ item.code }}"
+                                    data-codename="{{ item.codename }}"
+                                    data-sellable="{{ item.sellable }}"
+                                    data-curvol="{{ item.curvol }}"
+                                    data-cost="{{ item.cost }}">
+                                    <td>{{ item.usr }}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.sellable }}</td>
+                                    <td>{{ item.curvol }}</td>
+                                    <td>{{ "%.2f"|format(item.value) }}</td>
+                                    <td class="{% if item.profit >= 0 %}text-danger{% else %}text-success{% endif %}">
+                                        {{ "%.2f"|format(item.profit) }}
+                                    </td>
+                                    <td>
+                                        {% if item.sellable > 0 %}
+                                            <!-- 核心修改2：右侧持仓按钮（状态切换） -->
+                                            <!-- 根据 item.off（对应Hold[off]）切换文本和样式 -->
+                                            <button class="btn-sm {% if item.off %}bg-primary text-white border border-primary{% else %}bg-danger text-white border border-danger{% endif %}">
+                                                {% if item.off %}启动卖出{% else %}关闭卖出{% endif %}
+                                            </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="flex items-center justify-center h-full text-light-dark">
+                        {% if not has_config %}
+                        <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
+                        {% else %}
+                        <span><i class="fa fa-file-text-o mr-2"></i>暂无持仓数据</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- 账号信息内容 -->
+                <div class="tab-content" id="asset">
+                    {% if has_config and usr_asset %}
+                    <div class="overflow-x-auto">
+                        <table class="data-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>用户</th>
+                                    <th>深市总资产</th>
+                                    <th>深市可用</th>
+                                    <th>沪市总资产</th>
+                                    <th>沪市可用</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in usr_asset %}
+                                <tr>
+                                    <td>{{ item.usr }}</td>
+                                    <td>{{ item.SZtotal }}</td>
+                                    <td>{{ item.SZava }}</td>
+                                    <td>{{ item.SHtotal }}</td>
+                                    <td>{{ item.SHava }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="flex items-center justify-center h-full text-light-dark">
+                        {% if not has_config %}
+                        <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
+                        {% else %}
+                        <span><i class="fa fa-file-text-o mr-2"></i>暂无账号信息</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- 买委托内容 -->
+                <div class="tab-content" id="buy-record">
+                    {% if has_config and buy_ordin %}
+                    <div class="overflow-x-auto">
+                        <table class="data-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>用户</th>
+                                    <th>代码</th>
+                                    <th>名称</th>
+                                    <th>数量</th>
+                                    <th>已成交</th>
+                                    <th>未成交</th>
+                                    <th>价格</th>
+                                    <th>状态</th>
+                                    <th>报单号</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in buy_ordin %}
+                                <tr>
+                                    <td>{{ item.usr }}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.vol }}</td>
+                                    <td>{{ item.tradevol }}</td>
+                                    <td>{{ item.notradevol }}</td>
+                                    <td>{{ item.price }}</td>
+                                    <td>
+                                        {% if item.state == '已报' %}
+                                            <span class="bg-primary text-white px-1.5 py-0.5 rounded text-xs">已报</span>
+                                        {% elif item.state == '全部成交' %}
+                                            <span class="bg-success text-white px-1.5 py-0.5 rounded text-xs">全部成交</span>
+                                        {% elif item.state == '部分成交' %}
+                                            <span class="bg-warning text-white px-1.5 py-0.5 rounded text-xs">部分成交</span>
+                                        {% elif item.state == '已撤' %}
+                                            <span class="bg-gray-400 text-white px-1.5 py-0.5 rounded text-xs">已撤</span>
+                                        {% elif item.state == '已拒绝' %}
+                                            <span class="bg-danger text-white px-1.5 py-0.5 rounded text-xs">已拒绝</span>
+                                        {% elif item.state == '部成部撤' %}
+                                            <span class="bg-orange-500 text-white px-1.5 py-0.5 rounded text-xs">部成部撤</span>
+                                        {% else %}
+                                            <span class="bg-gray-200 text-dark px-1.5 py-0.5 rounded text-xs">{{ item.state }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ item.local_id }}</td>
+                                    <td>
+                                        {% if item.state in ['已报', '部分成交'] %}
+                                            <button class="px-2 py-1 bg-red-100 text-red-800 border border-red-300 rounded hover:bg-red-200 transition-colors">
+                                                撤单
+                                            </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="flex items-center justify-center h-full text-light-dark">
+                        {% if not has_config %}
+                        <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
+                        {% else %}
+                        <span><i class="fa fa-file-text-o mr-2"></i>暂无买委托数据</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- 卖委托内容 -->
+                <div class="tab-content" id="sell-record">
+                    {% if has_config and sell_ordin %}
+                    <div class="overflow-x-auto">
+                        <table class="data-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>用户</th>
+                                    <th>代码</th>
+                                    <th>名称</th>
+                                    <th>委托量</th>
+                                    <th>成交量</th>
+                                    <th>未成交量</th>
+                                    <th>价格</th>
+                                    <th>状态</th>
+                                    <th>报单号</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in sell_ordin %}
+                                <tr>
+                                    <td>{{ item.usr }}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.vol }}</td>
+                                    <td>{{ item.tradevol }}</td>
+                                    <td>{{ item.notradevol }}</td>
+                                    <td>{{ item.price }}</td>
+                                    <td>
+                                        {% if item.state == '已报' %}
+                                            <span class="bg-primary text-white px-1.5 py-0.5 rounded text-xs">已报</span>
+                                        {% elif item.state == '全部成交' %}
+                                            <span class="bg-success text-white px-1.5 py-0.5 rounded text-xs">全部成交</span>
+                                        {% elif item.state == '部分成交' %}
+                                            <span class="bg-warning text-white px-1.5 py-0.5 rounded text-xs">部分成交</span>
+                                        {% elif item.state == '已撤' %}
+                                            <span class="bg-gray-400 text-white px-1.5 py-0.5 rounded text-xs">已撤</span>
+                                        {% elif item.state == '已拒绝' %}
+                                            <span class="bg-danger text-white px-1.5 py-0.5 rounded text-xs">已拒绝</span>
+                                        {% elif item.state == '部成部撤' %}
+                                            <span class="bg-orange-500 text-white px-1.5 py-0.5 rounded text-xs">部成部撤</span>
+                                        {% else %}
+                                            <span class="bg-gray-200 text-dark px-1.5 py-0.5 rounded text-xs">{{ item.state }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ item.local_id }}</td>
+                                    <td>
+                                        {% if item.state in ['已报', '部分成交'] %}
+                                        <button class="px-2 py-1 bg-red-100 text-red-800 border border-red-300 rounded hover:bg-red-200 transition-colors">
+                                            撤单
+                                        </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="flex items-center justify-center h-full text-light-dark">
+                        {% if not has_config %}
+                        <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
+                        {% else %}
+                        <span><i class="fa fa-file-text-o mr-2"></i>暂无卖委托数据</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 右侧下半部分：选项卡（卖出 + 消息列表，互斥切换） -->
+            <div class="right-bottom">
+                <!-- 选项卡头部 -->
+                <div class="flex border-b border-gray-200">
+                    <div class="right-tab-header active" data-right-tab="sell">
+                        <i class="fa fa-sign-out mr-1"></i>卖出
+                    </div>
+                    <div class="right-tab-header" data-right-tab="message">
+                        <i class="fa fa-bell mr-1"></i>消息列表
+                    </div>
+                </div>
+
+                <!-- 选项卡1：卖出（默认激活显示） -->
+                <div class="right-tab-content active" id="sell-tab">
+                    <form id="sell-form" class="space-y-2 text-xs h-full overflow-y-auto pr-1">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-light-dark mb-0.5 text-xs">股票代码</label>
+                                <input type="text" id="sell-code" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" readonly placeholder="请选择持仓股票">
+                            </div>
+                            <div>
+                                <label class="block text-light-dark mb-0.5 text-xs">股票名称</label>
+                                <input type="text" id="sell-codename" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" readonly placeholder="请选择持仓股票">
+                            </div>
+                            <div>
+                                <label class="block text-light-dark mb-0.5 text-xs">当前用户</label>
+                                <input type="text" id="sell-usr" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" readonly placeholder="请选择持仓股票">
+                            </div>
+                            <div>
+                                <label class="block text-light-dark mb-0.5 text-xs">可卖数量</label>
+                                <input type="text" id="sell-sellable" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" readonly placeholder="请选择持仓股票">
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">
+                            <div>
+                                <label class="block text-light-dark mb-0.5 text-xs">卖出数量</label>
+                                <div class="flex items-center">
+                                    <input type="number" id="sell-vol" class="flex-1 px-1.5 py-0.5 border border-gray-300 rounded text-xs" min="1" max="0" placeholder="请输入数量" disabled>
+                                    <button type="button" id="fill-max-vol" class="ml-1 px-1.5 py-0.5 bg-primary/10 text-primary rounded hover:bg-primary/20 transition-colors text-xs" disabled>
+                                        最大可卖
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-light-dark mb-0.5 text-xs">卖出价格</label>
+                                <input type="number" id="sell-price" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" step="0.01" min="0" placeholder="请输入价格" disabled>
+                            </div>
+                        </div>
+                        <button type="submit" id="sell-submit" class="w-full py-1.5 bg-danger text-white rounded hover:bg-danger/90 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed text-xs mt-1">
+                            <i class="fa fa-paper-plane mr-1"></i>提交卖出委托
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 选项卡2：消息列表（默认隐藏，点击切换显示） -->
+                <div class="right-tab-content" id="message-tab">
+                    <div class="flex justify-between items-center mb-2">
+                    </div>
+                    <div id="msg-content" class="overflow-y-auto h-[calc(100%-2rem)] text-sm">
+                        {% if msg_list %}
+                            {% for msg in msg_list %}
+                            <div class="mb-2 p-2 rounded-lg 
+                                        {% if msg.type == 'success' %}bg-success/10 text-success
+                                        {% elif msg.type == 'warning' %}bg-warning/10 text-warning
+                                        {% elif msg.type == 'danger' %}bg-danger/10 text-danger
+                                        {% else %}bg-primary/10 text-primary{% endif %}">
+                                <div class="flex justify-between">
+                                    <span>{{ msg.content }}</span>
+                                    <span class="text-xs text-light-dark">{{ msg.time }}</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center text-light-dark py-2">暂无消息</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 配置弹窗 -->
+    <div class="modal-overlay" id="config-modal">
+        <div class="modal-content max-w-md">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-dark">配置显示账户</h2>
+                <button id="close-modal" class="text-light-dark hover:text-danger">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="mb-4">
+                <p class="text-sm text-light-dark mb-2">选择需要在交易终端中显示的账户：</p>
+                <div id="user-list" class="space-y-2 max-h-60 overflow-y-auto p-2 border border-gray-200 rounded">
+                    <!-- 动态加载账户列表 -->
+                </div>
+            </div>
+            <div class="flex justify-end">
+                <button id="save-config" class="px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition-colors">
+                    <i class="fa fa-save mr-1"></i>保存配置
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全息弹窗 -->
+    <div class="modal-overlay" id="hologram-modal">
+        <div class="modal-content max-w-3xl"> <!-- 加宽弹窗适配表格 -->
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-dark" id="hologram-title">全息数据 - [股票代码]</h2>
+                <button id="close-hologram-modal" class="text-light-dark hover:text-danger transition-colors">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="mb-4 overflow-x-auto">
+                <h3 class="text-sm font-medium text-dark mb-2">QxList 详细数据</h3>
+                <table class="data-table text-sm" id="hologram-qx-table">
+                    <thead>
+                        <tr id="hologram-qx-thead"></tr> <!-- 动态生成10列表头 -->
+                    </thead>
+                    <tbody id="hologram-qx-tbody"></tbody> <!-- 动态渲染QxList数据 -->
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 1. 左侧选项卡切换逻辑（撤单/买入）
+            const tabHeaders = document.querySelectorAll('.tab-header');
+            tabHeaders.forEach(header => {
+                header.addEventListener('click', function() {
+                    const tabId = this.getAttribute('data-tab');
+                    const parentContainer = this.closest('.left-top, .right-top');
+                    
+                    parentContainer.querySelectorAll('.tab-header').forEach(h => h.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    parentContainer.querySelectorAll('.tab-content').forEach(content => {
+                        content.classList.remove('active');
+                    });
+                    parentContainer.querySelector(`#${tabId}`).classList.add('active');
+                });
+            });
+
+            // 2. 右侧下半部分选项卡切换逻辑（核心：确保互斥）
+            const rightTabHeaders = document.querySelectorAll('.right-tab-header');
+            rightTabHeaders.forEach(header => {
+                header.addEventListener('click', function() {
+                    const targetTab = this.getAttribute('data-right-tab');
+                    const targetContentId = `${targetTab}-tab`;
+                    const parentContainer = this.closest('.right-bottom');
+
+                    parentContainer.querySelectorAll('.right-tab-header').forEach(h => {
+                        h.classList.remove('active');
+                    });
+                    this.classList.add('active');
+
+                    parentContainer.querySelectorAll('.right-tab-content').forEach(content => {
+                        content.classList.remove('active');
+                    });
+                    parentContainer.querySelector(`#${targetContentId}`).classList.add('active');
+                });
+            });
+
+            // 3. 配置弹窗逻辑
+            const configBtn = document.getElementById('config-btn');
+            const configModal = document.getElementById('config-modal');
+            const userList = document.getElementById('user-list');
+            const closeModal = document.getElementById('close-modal');
+            const saveConfigBtn = document.getElementById('save-config');
+            let selectedSysids = [];
+
+            configBtn.addEventListener('click', async function() {
+                try {
+                    const response = await fetch('/api/get_configurable_users');
+                    if (!response.ok) throw new Error('请求失败');
+                    const data = await response.json();
+                    if (data.status !== 'success') throw new Error(data.msg || '请求失败');
+                    
+                    userList.innerHTML = '';
+                    data.data.forEach(user => {
+                        const userItem = document.createElement('div');
+                        userItem.className = 'flex items-center justify-between w-full';
+                        userItem.innerHTML = `
+                            <input type="checkbox" value="${user.sysid}" class="mr-2" id="user-${user.sysid}">
+                            <label for="user-${user.sysid}" class="flex-1 truncate">${user.display_name}(ID:${user.sysid})</label>
+                        `;
+                        userList.appendChild(userItem);
+                    });
+                    configModal.classList.remove('hidden');
+                } catch (error) {
+                    console.error('加载用户列表失败:', error);
+                    alert('加载用户列表失败，请检查网络连接或联系管理员');
+                }
+            });
+
+            closeModal.addEventListener('click', function() {
+                configModal.classList.add('hidden');
+            });
+            configModal.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    configModal.classList.add('hidden');
+                }
+            });
+
+            userList.addEventListener('change', function(e) {
+                const checkbox = e.target;
+                const sysid = parseInt(checkbox.value);
+                if (checkbox.checked) {
+                    if (!selectedSysids.includes(sysid)) {
+                        selectedSysids.push(sysid);
+                    }
+                } else {
+                    selectedSysids = selectedSysids.filter(id => id !== sysid);
+                }
+            });
+
+            saveConfigBtn.addEventListener('click', function() {
+                if (selectedSysids.length === 0) {
+                    alert('请至少选择一个账户');
+                    return;
+                }
+                fetch('/api/save_config', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ selected_sysids: selectedSysids })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success' || data.success) {
+                        alert('配置保存成功，页面将刷新');
+                        window.location.reload();
+                    } else {
+                        alert('配置保存失败：' + (data.msg || '未知错误'));
+                    }
+                })
+                .catch(error => {
+                    console.error('保存配置出错：', error);
+                    alert('保存配置出错，请重试');
+                });
+            });
+
+            // 5. 持仓点击联动（填充卖出表单）
+            const holdTable = document.querySelector('#hold .data-table tbody');
+            if (holdTable) {
+                holdTable.addEventListener('click', function(e) {
+                    const row = e.target.closest('tr');
+                    if (row) {
+                        const usr = row.getAttribute('data-usr');
+                        const code = row.getAttribute('data-code');
+                        const codename = row.getAttribute('data-codename');
+                        const sellable = row.getAttribute('data-sellable');
+                        const cost = row.getAttribute('data-cost');
+
+                        document.getElementById('sell-code').value = code;
+                        document.getElementById('sell-codename').value = codename;
+                        document.getElementById('sell-usr').value = usr;
+                        document.getElementById('sell-sellable').value = sellable;
+
+                        const sellVol = document.getElementById('sell-vol');
+                        const sellPrice = document.getElementById('sell-price');
+                        const fillMaxVol = document.getElementById('fill-max-vol');
+                        const sellSubmit = document.getElementById('sell-submit');
+
+                        sellVol.disabled = false;
+                        sellPrice.disabled = false;
+                        fillMaxVol.disabled = false;
+                        sellSubmit.disabled = false;
+                        sellVol.max = sellable;
+                        sellVol.placeholder = `1-${sellable}`;
+                        sellPrice.value = parseFloat(cost).toFixed(2);
+                    }
+                });
+            }
+
+            // 6. 填充最大可卖数量
+            document.getElementById('fill-max-vol').addEventListener('click', function() {
+                const sellable = document.getElementById('sell-sellable').value;
+                document.getElementById('sell-vol').value = sellable;
+            });
+
+            // 7. 卖出表单提交
+            document.getElementById('sell-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const code = document.getElementById('sell-code').value;
+                const vol = document.getElementById('sell-vol').value;
+                const price = document.getElementById('sell-price').value;
+
+                if (!vol || !price) {
+                    alert('请填写完整的卖出数量和价格');
+                    return;
+                }
+
+                alert(`卖出委托已提交：\n股票代码:${code}\n卖出数量:${vol}\n卖出价格:${price}`);
+            });
+
+            // ======================================
+            // 8. 全息弹窗
+            // ======================================
+            const hologramBtns = document.querySelectorAll('.hologram-btn');
+            const hologramModal = document.getElementById('hologram-modal');
+            const closeHologramModal = document.getElementById('close-hologram-modal');
+            const hologramTitle = document.getElementById('hologram-title');
+            const hologramQxThead = document.getElementById('hologram-qx-thead');
+            const hologramQxTbody = document.getElementById('hologram-qx-tbody');
+
+            // 步骤1：存储后端传递的ord_msg数据到全局（供全息弹窗访问）
+            {% if has_config and ord_msg %}
+                window.ordMsgData = {{ ord_msg|tojson }}; // Jinja2转JSON，确保前端可访问
+            {% endif %}
+
+            // 步骤2：“全息”按钮点击事件
+            hologramBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const code = this.getAttribute('data-code'); // 获取当前股票代码
+                    // 校验数据是否存在
+                    if (!window.ordMsgData || !window.ordMsgData[code]) {
+                        alert('未找到该股票的全息数据，请刷新重试');
+                        return;
+                    }
+
+                    // 获取当前股票的完整数据
+                    const stockData = window.ordMsgData[code];
+                    const qxList = stockData.QxList || []; // QxList数据（后端需传递）
+                    const usrVolList = stockData.UsrList?.vol || []; // 需要高亮的vol值列表（后端需传递）
+
+                    // 步骤3：渲染弹窗标题
+                    hologramTitle.textContent = `全息数据 - ${code} ${stockData.name || ''}`;
+
+                    // 步骤4：渲染QxList表格表头（10列，列名1-10）
+                    hologramQxThead.innerHTML = '';
+                    for (let col = 1; col <= 10; col++) {
+                        const th = document.createElement('th');
+                        th.textContent = col;
+                        hologramQxThead.appendChild(th);
+                    }
+
+                    // 步骤5：渲染QxList表格内容（每10列一行，不足补空）
+                    hologramQxTbody.innerHTML = '';
+                    const totalRows = Math.ceil(qxList.length / 10); // 计算总行数（10列/行）
+                    
+                    for (let row = 0; row < totalRows; row++) {
+                        const tr = document.createElement('tr');
+                        for (let col = 0; col < 10; col++) {
+                            const idx = row * 10 + col;
+                            const cellVal = qxList[idx] || ''; // 无数据时显示空字符串
+                            
+                            // 创建单元格并判断是否高亮
+                            const td = document.createElement('td');
+                            td.textContent = cellVal;
+                            if (usrVolList.includes(cellVal)) {
+                                td.classList.add('highlight-vol'); // 匹配则添加高亮
+                            }
+                            tr.appendChild(td);
+                        }
+                        hologramQxTbody.appendChild(tr);
+                    }
+
+                    // 步骤6：显示弹窗
+                    hologramModal.classList.remove('hidden');
+                });
+            });
+
+            // 步骤7：关闭全息弹窗（点击关闭按钮/弹窗外部）
+            closeHologramModal.addEventListener('click', () => {
+                hologramModal.classList.add('hidden');
+            });
+            hologramModal.addEventListener('click', (e) => {
+                if (e.target === hologramModal) { // 点击弹窗背景关闭
+                    hologramModal.classList.add('hidden');
+                }
+            });
+
+        });
+    </script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import pandas as pd
 import time
 import sys
 import os
+import csv
 import logging
 
 
@@ -71,29 +72,102 @@ def MongoLogin(config: str, sec: str, logger: logging.Logger = None):
     return client
 
 
+def Analysis_File(file):
+    data = []
+    
+    with open(file, 'r', encoding='utf-8', errors='replace') as f:
+        reader = csv.DictReader(f)
+        
+        for row_num, row in enumerate(reader, 2):  # 行号从2开始(标题行是1)
+            try:
+                _ = row['客户端单号'].encode('utf-8').decode('utf-8')
+            except UnicodeDecodeError:
+                # 如果解码失败，将name列设为空或标记
+                row['客户端单号'] = '[乱码已忽略]'
+                print(f"行 {row_num} 的name列存在乱码,已处理")
+            
+            data.append(row)
+    
+    # 转换为DataFrame
+    return pd.DataFrame(data)
+
+
 # 提取柜台时间
-def PickGTTime(msg: str):
-    return int(msg.split("ClientToREM:")[1])
+def PickGTTime(ID: str, msg: str):
+    NodeNum = int(ID) - 1
+    UpperrMsg = msg.upper()
+    if NodeNum == 1:
+        return int(UpperrMsg.split("CLIENTTOREM:")[1])
+    elif NodeNum == 2:
+        if UpperrMsg.find("CLIENTTOREM2") > 0:
+            return int(UpperrMsg.split("CLIENTTOREM2:")[1])
+        elif UpperrMsg.find("CLIENTTOREM_2") > 0:
+            return int(UpperrMsg.split("CLIENTTOREM_2:")[1])
+        else:
+            return 0
+    else:
+        return 0
 
 
-def PickWGTime(msg: str):
-    GTtoWGMsg = msg.split('|')[0]
-    WGtoGTMsg = msg.split('|')[1]
+def PickWGTime(ID: str, msg: str):
+    NodeNum = int(ID) - 1
+    UpperrMsg = msg.upper()
+    GTtoWGMsg = UpperrMsg.split('|')[0]
+    WGtoGTMsg = UpperrMsg.split('|')[1]
 
-    return int(GTtoWGMsg.split("REMToTDGW:")[1]), int(WGtoGTMsg.split("TDGWToREM:")[1])
+    if NodeNum == 1:
+        return int(GTtoWGMsg.split("REMTOTDGW:")[1]), int(WGtoGTMsg.split("TDGWTOREM:")[1])
+    elif NodeNum == 2:
+        if GTtoWGMsg.find("REMTOTDGW2") > 0:
+            GTtoWG = int(GTtoWGMsg.split("REMTOTDGW2"))
+        elif GTtoWGMsg.find("REMTOTDGW_2") > 0:
+            GTtoWG = int(GTtoWGMsg.split("REMTOTDGW_2"))
+        else:
+            GTtoWG = 0
 
-def GetAllTime(msg: str):
-    Line = msg.split('|')
+        if WGtoGTMsg.find("TDGWTOREM2") > 0:
+            WGtoGT = int(WGtoGTMsg.split("TDGWTOREM2"))
+        elif WGtoGTMsg.find("TDGWTOREM_2") > 0:
+            WGtoGT = int(WGtoGTMsg.split("TDGWTOREM_2"))
+        else:
+            WGtoGT = 0
+
+        return GTtoWG, WGtoGT
+    else:
+        return 0, 0
+
+
+def GetAllTime(ID: str, msg: str):
+    # 处理节点和大小写
+    NodeNum = int(ID) - 1
+    UpperrMsg = msg.upper()
+    Line = UpperrMsg.split('|')
     GTtime = 0
     GTtoWGMsg = 0
     WGtoGTMsg = 0
     for idx in range(len(Line)):
-        if Line[idx].find("REMToTDGW") > 0:
-            GTtoWGMsg = int(Line[idx].split("REMToTDGW:")[1])
-        elif Line[idx].find("TDGWToREM") > 0:
-            WGtoGTMsg = int(Line[idx].split("TDGWToREM:")[1])
-        elif Line[idx].find("ClientToREM") > 0:
-            GTtime = int(Line[idx].split("ClientToREM:")[1])
+        if NodeNum == 1:
+            # 节点1(无特殊符号)
+            if Line[idx].find("REMTOTDGW") > 0:
+                GTtoWGMsg = int(Line[idx].split("REMTOTDGW:")[1])
+            elif Line[idx].find("TDGWTOREM") > 0:
+                WGtoGTMsg = int(Line[idx].split("TDGWTOREM:")[1])
+            elif Line[idx].find("CLIENTTOREM") > 0:
+                GTtime = int(Line[idx].split("CLIENTTOREM:")[1])
+        elif NodeNum == 2:
+            # 节点2(存在特殊符号)
+            if Line[idx].find("REMTOTDGW2") > 0:
+                GTtoWGMsg = int(Line[idx].split("REMTOTDGW2:")[1])
+            elif Line[idx].find("REMTOTDGW_2") > 0:
+                GTtoWGMsg = int(Line[idx].split("REMTOTDGW_2:")[1])
+            elif Line[idx].find("TDGWTOREM2") > 0:
+                WGtoGTMsg = int(Line[idx].split("TDGWTOREM2:")[1])
+            elif Line[idx].find("TDGWTOREM_2") > 0:
+                WGtoGTMsg = int(Line[idx].split("TDGWTOREM_2:")[1])
+            elif Line[idx].find("CLIENTTOREM2") > 0:
+                GTtime = int(Line[idx].split("CLIENTTOREM2:")[1])
+            elif Line[idx].find("CLIENTTOREM_2") > 0:
+                GTtime = int(Line[idx].split("CLIENTTOREM_2:")[1])
 
     return GTtime, GTtoWGMsg, WGtoGTMsg
 
@@ -108,14 +182,14 @@ def GetYMD(df):
     YMD_Dict = {}
     for _, row in df_YMD_GT.iterrows():
         key = f"{row['股票代码']}-{row['数量']}"
-        RecvTime = PickGTTime(row['采集点'])
+        RecvTime = PickGTTime(row['\ufeff链路ID'], row['采集点'])
         YMD_Dict[key] = {'acc_no': row['资金账户'], 'code': row['股票代码'],  'local_id': row['客户端单号'], 
                          'Vol': int(row['数量']), 'recvns': RecvTime}
 
     for _, row in df_YMD_WG.iterrows():
         key = f"{row['股票代码']}-{int(int(row['数量'])/100)}"
         if key in YMD_Dict.keys():
-            GTtoWG, WGtoGT = PickWGTime(row['采集点'])
+            GTtoWG, WGtoGT = PickWGTime(row['\ufeff链路ID'], row['采集点'])
             YMD_Dict[key]['sendns'] = GTtoWG
             YMD_Dict[key]['acptns'] = WGtoGT
     
@@ -134,7 +208,7 @@ def TransFormGTData(log: str, StartLine: int):
         print("{} not exist".format(log))
         return
     
-    df = pd.read_csv(log, encoding='utf-8', dtype=str)
+    df = Analysis_File(log)
     df = df[StartLine - 1 :]
     # 剔除卖单
     df = df[df['柜台方向'].apply(lambda x: x == '0' or x == '1')]
@@ -146,6 +220,7 @@ def TransFormGTData(log: str, StartLine: int):
 
     # 剔除预埋单
     df = df[df['资金账户'].notna()]
+
     # 处理一般订单
     Ord_Dict = {}
     for _, row in df.iterrows():
@@ -154,11 +229,15 @@ def TransFormGTData(log: str, StartLine: int):
         if Key not in YMD_Dict.keys():
             # 拒绝单数量处理(柜台和网关倍率不一致)
             Vol = int(int(row['数量'])/100) if pd.notna(row['柜台单号']) else int(row['数量'])
-            GTtime, GTtoWG, WGtoGT = GetAllTime(row['采集点'])
+            GTtime, GTtoWG, WGtoGT = GetAllTime(row['\ufeff链路ID'], row['采集点'])
             Ord_Dict[Key] = {'acc_no': row['资金账户'], 'code': row['股票代码'], 'local_id': row['客户端单号'], 
                              'Vol': Vol, 'recvns': GTtime, 'sendns': GTtoWG, 'acptns': WGtoGT}
         else:
             Ord_Dict[Key] = YMD_Dict[Key]
+
+    for key, value in Ord_Dict.items():
+        if value['code'] == '002476':
+            print(key, value)
 
     return Ord_Dict
 
@@ -217,7 +296,7 @@ def main():
     logger.info("===== 开始执行上传柜台信息 =====")
 
     # 获取配置
-    _config = './Mongo.ini'
+    _config = './script/config.ini'
     sec = 'main'
     conf = configparser.ConfigParser()
     conf.read(_config)
@@ -233,7 +312,7 @@ def main():
     # 为本次程序赋值表名
     Table = clien_120['REM_Record'][date]
     
-    log = './GT_Data/Eag_{}.csv'.format(date)
+    log = './script/GT_Data/Eag_{}.csv'.format(date)
 
     now = int(datetime.now().strftime("%H%M%S"))
     start = 90100   # 设置开始时间为9:01:00
@@ -243,7 +322,7 @@ def main():
     if IsTest:
         try:
             OrdDict = TransFormGTData(log, StartLine)
-            UpdatetoMongoDB(Table, OrdDict, logger=logger)
+            # UpdatetoMongoDB(Table, OrdDict, logger=logger)
         except Exception as e:
             logger.error(f"程序运行出错: {str(e)}")
     else:
@@ -259,7 +338,7 @@ def main():
 
                 time.sleep(TradeSleep)
         
-        now = int(datetime.now().strftime("%H%M%S"))
+            now = int(datetime.now().strftime("%H%M%S"))
         
         # 超过设定时间后再执行一次退出
         try:

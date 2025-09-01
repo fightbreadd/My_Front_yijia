@@ -1119,7 +1119,7 @@
                                     <th>UST</th>
                                     <th>REM</th>
                                     <th>LC </th>
-                                    <th>REM_A5</th>
+                                    <th>REM2</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1127,10 +1127,10 @@
                                     {% for symbol, values in item.items() %}
                                     <tr>
                                         <td>{{ symbol }}</td>
-                                        <td {% if values.ust > 0 and values.ust == [values.ust, values.rem, values.lc, values.remA5]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
-                                        <td {% if values.rem > 0 and values.rem == [values.ust, values.rem, values.lc, values.remA5]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem }}</td>
-                                        <td {% if values.lc > 0 and values.lc == [values.ust, values.rem, values.lc, values.remA5]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.lc }}</td>
-                                        <td {% if values.remA5 > 0 and values.remA5 == [values.ust, values.rem, values.lc, values.remA5]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.remA5 }}</td>
+                                        <td {% if values.ust > 0 and values.ust == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
+                                        <td {% if values.rem > 0 and values.rem == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem }}</td>
+                                        <td {% if values.lc > 0 and values.lc == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.lc }}</td>
+                                        <td {% if values.rem2 > 0 and values.rem2 == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem2 }}</td>
                                     </tr>
                                     {% endfor %}
                                 {% endfor %}
@@ -1905,9 +1905,9 @@
             searchInput_qx.value = '';
         });
 
-        // 以下是柜台数据 /从Flask模板获取数据
-                // 全局排序状态
-                let currentSort = {
+        // 以下是柜台数据
+        // 全局排序状态
+        let currentSort = {
             column: null,
             direction: 'none' // 'none' | 'asc' | 'desc'
         };
@@ -2325,7 +2325,7 @@
             let ustCount    = 0;
             let remCount    = 0;
             let lcCount     = 0;
-            let remA5Count  = 0;
+            let rem2Count   = 0;
 
             // 从第二行开始遍历，跳过表头
             for (let i = 1; i < rows.length; i++) {
@@ -2334,7 +2334,7 @@
                     const ustCell   = cells[1];
                     const remCell   = cells[2];
                     const lcCell    = cells[3];
-                    const remA5Cell = cells[4];
+                    const rem2Cell  = cells[4];
 
                     if (ustCell.style.backgroundColor === 'yellow') {
                         ustCount++;
@@ -2345,21 +2345,21 @@
                     if (lcCell.style.backgroundColor === 'yellow') {
                         lcCount++;
                     }
-                    if (remA5Cell.style.backgroundColor === 'yellow') {
-                        remA5Count++;
+                    if (rem2Cell.style.backgroundColor === 'yellow') {
+                        rem2Count++;
                     }
                 }
             }
 
-            return { ust: ustCount, rem: remCount, lc: lcCount, remA5: remA5Count };
+            return { ust: ustCount, rem: remCount, lc: lcCount, rem2: rem2Count };
         }
 
         // 在表头上方插入统计行
         function insertStatRow() {
             const statContainer = document.getElementById('stat-container');
             const counts = countYellowCells();
-            const total = counts.ust + counts.rem + counts.lc + counts.remA5;
-            const statText = `Total = ${total}   UST: REM: LC: REM_A5 =  ${counts.ust}: ${counts.rem}: ${counts.lc}: ${counts.remA5}`;
+            const total = counts.ust + counts.rem + counts.lc + counts.rem2;
+            const statText = `Total = ${total}   UST: REM: LC: REM2 =  ${counts.ust}: ${counts.rem}: ${counts.lc}: ${counts.rem2}`;
             statContainer.textContent = statText;
         }
 
@@ -2910,31 +2910,31 @@
 
                             const ustCell = document.createElement('td');
                             ustCell.textContent = values.ust;
-                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.rem, values.lc, values.remA5].filter(val => val > 0))) {
+                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
                                 ustCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(ustCell);
 
                             const remCell = document.createElement('td');
                             remCell.textContent = values.rem;
-                            if (values.rem > 0 && values.rem === Math.min(...[values.ust, values.rem, values.lc, values.remA5].filter(val => val > 0))) {
+                            if (values.rem > 0 && values.rem === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
                                 remCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(remCell);
 
                             const lcCell = document.createElement('td');
                             lcCell.textContent = values.lc;
-                            if (values.lc > 0 && values.lc === Math.min(...[values.ust, values.rem, values.lc, values.remA5].filter(val => val > 0))) {
+                            if (values.lc > 0 && values.lc === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
                                 lcCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(lcCell);
 
-                            const remA5Cell = document.createElement('td');
-                            remA5Cell.textContent = values.remA5;
-                            if (values.remA5 > 0 && values.remA5 === Math.min(...[values.ust, values.rem, values.lc, values.remA5].filter(val => val > 0))) {
-                                remA5Cell.style.backgroundColor = 'yellow';
+                            const rem2Cell = document.createElement('td');
+                            rem2Cell.textContent = values.rem2;
+                            if (values.rem2 > 0 && values.rem2 === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
+                                rem2Cell.style.backgroundColor = 'yellow';
                             }
-                            row.appendChild(remA5Cell);
+                            row.appendChild(rem2Cell);
 
                             tableBody.appendChild(row);
                         }

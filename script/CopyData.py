@@ -31,7 +31,7 @@ def main():
         Date = datetime.now().strftime("%Y%m%d")
 
     # 登陆120/47mongo
-    _config = './config.ini'
+    _config = './script/config.ini'
     sec_17 = 'mongo-17'
     client_17 = MongoLogin(_config, sec_17)
 
@@ -44,6 +44,7 @@ def main():
     # SourcTB = client_47['Stock_Info']['JHBuy2List']
     SourcTB = client_120['REM_Record'][Date]
     BaseTB  = client_17[Date]['EagData']
+    # BaseTB = client_120['REM_Record'][Date]
     
     DataList = []
     for data in SourcTB.find():

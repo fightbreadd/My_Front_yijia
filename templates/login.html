@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交易监控系统 - 登录</title>
+    <!-- 引入依赖 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 颜色配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        danger: '#FF4D4F',
+                        'light-dark': '#4E5969',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .login-card {
+                @apply bg-white rounded-xl shadow-lg p-6 md:p-8 w-full max-w-md;
+            }
+            .input-field {
+                @apply w-full px-4 py-2 border border-gray-300 rounded-md 
+                       focus:ring-2 focus:ring-primary/50 focus:border-primary 
+                       outline-none transition-colors mb-4;
+            }
+            .login-btn {
+                @apply w-full bg-primary text-white py-2.5 rounded-md 
+                       hover:bg-primary/90 transition-colors flex items-center 
+                       justify-center gap-2 font-medium;
+            }
+            .error-alert {
+                @apply bg-danger/10 text-danger px-4 py-2 rounded-md 
+                       mb-4 flex items-center gap-2;
+            }
+            .animate-fade {
+                animation: fadeIn 0.3s ease-in-out;
+            }
+            @keyframes fadeIn {
+                from { opacity: 0; }
+                to { opacity: 1; }
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 flex items-center justify-center min-h-screen">
+    <!-- 登录卡片 -->
+    <div class="login-card">
+        <!-- 系统图标与标题 -->
+        <div class="flex items-center justify-center mb-8">
+            <i class="fa fa-line-chart text-primary text-4xl"></i>
+            <h1 class="text-2xl font-bold text-primary ml-3">麦高数据看板</h1>
+        </div>
+        
+        <!-- 错误提示（验证失败时显示） -->
+        {% if error_msg %}
+        <div class="error-alert">
+            <i class="fa fa-exclamation-circle"></i>
+            <span>{{ error_msg }}</span>
+        </div>
+        {% endif %}
+        
+        <!-- 登录表单 -->
+        <form action="{{ url_for('login') }}" method="POST">
+            <!-- 账号输入 -->
+            <div class="mb-2">
+                <label for="username" class="block text-sm font-medium text-light-dark mb-1">
+                    <i class="fa fa-user mr-1"></i>账号
+                </label>
+                <input 
+                    type="text" 
+                    id="username" 
+                    name="username" 
+                    class="input-field" 
+                    placeholder="请输入登录账号" 
+                    required
+                >
+            </div>
+            
+            <!-- 密码输入 -->
+            <div class="mb-6">
+                <label for="password" class="block text-sm font-medium text-light-dark mb-1">
+                    <i class="fa fa-lock mr-1"></i>密码
+                </label>
+                <input 
+                    type="password" 
+                    id="password" 
+                    name="password" 
+                    class="input-field" 
+                    placeholder="请输入登录密码" 
+                    required
+                >
+            </div>
+            
+            <!-- 登录按钮 -->
+            <button type="submit" class="login-btn">
+                <i class="fa fa-sign-in"></i>
+                登录系统
+            </button>
+        </form>
+    </div>
+    
+    <!-- 页面加载动画 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var loginCard = document.querySelector('.login-card');
+            if (loginCard) {
+                loginCard.classList.add('animate-fade');
+            }
+        });
+    </script>
+</body>
+</html>

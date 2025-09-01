@@ -95,7 +95,9 @@ def Upper20Close(SymbolList, SourceTB, db):
     Table = db['Upper20Close']
     if Table.estimated_document_count() > 0:
         Table.delete_many({})
-    Table.insert_many(DataList)
+
+    if len(DataList) > 0:
+        Table.insert_many(DataList)
 
 
 '''

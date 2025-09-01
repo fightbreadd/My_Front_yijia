@@ -718,7 +718,7 @@ def SortByTime(item):
     return int(key.split('-')[1])
 
 
-def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dict, REM_A5Dict: dict):
+def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dict, REM_2Dict: dict):
     Rank_List = []
 
     UST_ACC    = '1600001039'
@@ -733,7 +733,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
         if len(item['account_no']) <= 0 or 'buy_times' not in item.keys() or 'seq' not in item.keys() or 'Idx' not in item.keys():
             continue
         # 如果是测试股票/上海股票
-        if item['code'] in test_symbol or item['code'][0] == '6':
+        if item['code'] in test_symbol: # or item['code'][0] == '6':
             continue
         # 股票代码 + 报单轮次
         key = item['code'] + str(item['buy_times'])
@@ -759,20 +759,20 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             elif item['seq'] != 0 and (item['seq'] < LC_OrdDict[key][1] or LC_OrdDict[key][1] == 0):
                 LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
         elif item['account_no'] == REM2_ACC:
-            if key not in REM_A5Dict.keys():
-                REM_A5Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            if key not in REM_2Dict.keys():
+                REM_2Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
             # 若重启,已存seq为最小seq,逻辑相同
-            elif item['seq'] != 0 and (item['seq'] < REM_A5Dict[key][1] or REM_A5Dict[key][1] == 0):
-                REM_A5Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            elif item['seq'] != 0 and (item['seq'] < REM_2Dict[key][1] or REM_2Dict[key][1] == 0):
+                REM_2Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
 
     # print(len(UST_OrdDict), len(REM_OrdDict), len(LC_OrdDict))
     _ust   = set(UST_OrdDict.keys())
     _rem   = set(REM_OrdDict.keys())
     _lc    = set(LC_OrdDict.keys())
-    _remA5 = set(REM_A5Dict.keys())
+    _rem2  = set(REM_2Dict.keys())
     # 合并key
-    all_keys = list(_ust | _rem | _lc | _remA5)
+    all_keys = list(_ust | _rem | _lc | _rem2)
 
     for item in all_keys:
         if item in UST_OrdDict.keys():
@@ -789,8 +789,8 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             else:
                 LC_Seq = 0
 
-            if item in REM_A5Dict.keys():
-                REMA5_Seq = REM_A5Dict[item][1]
+            if item in REM_2Dict.keys():
+                REMA5_Seq = REM_2Dict[item][1]
             else:
                 REMA5_Seq = 0
         elif item in REM_OrdDict.keys():
@@ -803,8 +803,8 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             else:
                 LC_Seq = 0
 
-            if item in REM_A5Dict.keys():
-                REMA5_Seq = REM_A5Dict[item][1]
+            if item in REM_2Dict.keys():
+                REMA5_Seq = REM_2Dict[item][1]
             else:
                 REMA5_Seq = 0
         elif item in LC_OrdDict.keys():
@@ -813,8 +813,8 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             REM_Seq = 0
             LC_Seq = LC_OrdDict[item][1]
 
-            if item in REM_A5Dict.keys():
-                REMA5_Seq = REM_A5Dict[item][1]
+            if item in REM_2Dict.keys():
+                REMA5_Seq = REM_2Dict[item][1]
             else:
                 REMA5_Seq = 0
         else:
@@ -829,12 +829,12 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             continue
 
         # 构造value
-        _value = {'ust': UST_Seq, 'rem': REM_Seq, "lc": LC_Seq, 'remA5': REMA5_Seq}
+        _value = {'ust': UST_Seq, 'rem': REM_Seq, "lc": LC_Seq, 'rem2': REMA5_Seq}
         Rank_List.append({_key : _value})
 
     Rank_List.sort(key=SortByTime)
             
-    return Rank_List, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_A5Dict
+    return Rank_List, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_2Dict
 
 
 # 获取ust可撤单数据-47
@@ -959,6 +959,10 @@ def validate_csv_columns(period, df):
     else:
         df = df[required_columns].copy()
         value_counts = df['symbol'].value_counts()
+
+        # 将symbol列转换为字符串并左补齐0至6位
+        df['symbol'] = df['symbol'].astype(str).str.zfill(6)
+        
         # 验证重复项
         duplicates = value_counts[value_counts > 1].index.tolist()
 
@@ -2023,7 +2027,7 @@ def update_rank():
     UST_OrdDict = {}
     REM_OrdDict = {}
     LC_OrdDict  = {}
-    REM_A5Dict  = {}
+    REM_2Dict  = {}
     # 2期用户报单数据
     UsrOrdList_2 = []
     
@@ -2036,14 +2040,14 @@ def update_rank():
         # 更新2期用户报单
         UsrOrdList_2 = GetUsrSendOrd()
         # 更新排名函数,并缓存各用户报单
-        Rank, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_A5Dict = GetRank(UsrOrdList_2, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_A5Dict)
+        Rank, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_2Dict = GetRank(UsrOrdList_2, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_2Dict)
 
         # 判断是否刷新缓存
         if now > _Refresh:
             UST_OrdDict = {}
             REM_OrdDict = {}
             LC_OrdDict  = {}
-            REM_A5Dict  = {}
+            REM_2Dict   = {}
         
         time.sleep(Rank_Inerval)
         now = datetime.now()                                # 刷新时间
@@ -2176,7 +2180,7 @@ for thread in threads:
 # 定义主页路由，渲染HTML模板
 @app.route('/')
 def index():
-    return render_template('index_beta.html', 
+    return render_template('index_beta.html',
                            ord_msg      = OrdMsg,
                            past_hold    = Past_Hold,
                            hold         = Current_Hold,
@@ -2245,12 +2249,17 @@ def get_upraterank():
 def get_uplimitnum():
     return jsonify(FilterUptimeDict)
 
-# 路由11 更新mongod-stocklist数据库状态
+#路由11 更新柜台数据
+@app.route('/get_gtdata')
+def get_gtdata():
+    return jsonify(GTDataList)
+
+# 路由12 更新mongod-stocklist数据库状态
 @app.route('/updateStockList')
 def update_stock_list():
     return jsonify(StockListLen)
 
-# 路由12 更新上传代码表结果msg
+# 路由13 更新上传代码表结果msg
 @app.route('/upload', methods=['POST'])
 def upload_file():
     """处理文件上传"""
@@ -2315,7 +2324,7 @@ def upload_file():
     else:
         return jsonify({"success": False, "message": "请上传CSV格式的文件"})
     
-# 路由13：代码表上传任务状态
+# 路由14 代码表上传任务状态
 @app.route('/get_upload_status/<task_id>')
 def get_upload_status(task_id):
     with task_lock:
