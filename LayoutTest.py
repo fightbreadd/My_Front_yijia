@@ -51,20 +51,80 @@ OrdMsgInLine = {
                     {'sysid': 3, 'usr': '苏劲', 'vol':[171, 562]},
                     {'sysid': 4, 'usr': '何晓凤', 'vol':[324, 845]},
                 ],
-                'List50': [random.randint(1, 500) for _ in range(50)],
-                'QxList': [random.randint(1, 500) for _ in range(200)],
+                'List50': [random.randint(1, 10000) for _ in range(50)],
+                'QxList': [random.randint(1, 10000) for _ in range(200)],
               },
     "000063" : {'name': '中兴通讯', 
-                'canceloff': False,
+                'canceloff': True,
                 'UsrList': [
                     {'sysid': 1, 'usr': 'UST', 'vol':[8, 21]},
                     {'sysid': 2, 'usr': 'LC', 'vol':[121, 132]},
                     {'sysid': 4, 'usr': '何晓凤', 'vol':[52, 865]},
                 ],
+                'List50': [random.randint(1, 10000) for _ in range(50)],
+                'QxList': [random.randint(1, 10000) for _ in range(200)],
+              },
+    "300345" : {'name': '华民股份', 
+                'canceloff': False,
+                'UsrList': [
+                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
+                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
+                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
+                ],
+                'List50': [random.randint(1, 10000) for _ in range(50)],
+                'QxList': [random.randint(1, 10000) for _ in range(200)],
+              },
+    "300123" : {'name': '华民股份', 
+                'canceloff': False,
+                'UsrList': [
+                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
+                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
+                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
+                ],
+                'List50': [random.randint(1, 10000) for _ in range(50)],
+                'QxList': [random.randint(1, 10000) for _ in range(200)],
+              },
+    "300124" : {'name': '华民股份', 
+                'canceloff': True,
+                'UsrList': [
+                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
+                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
+                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
+                ],
+                'List50': [random.randint(1, 10000) for _ in range(50)],
+                'QxList': [random.randint(1, 10000) for _ in range(200)],
+              },
+    "300125" : {'name': '华民股份', 
+                'canceloff': True,
+                'UsrList': [
+                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
+                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
+                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
+                ],
                 'List50': [random.randint(1, 500) for _ in range(50)],
                 'QxList': [random.randint(1, 500) for _ in range(200)],
               },
-    "300345" : {'name': '华民股份', 
+    "300126" : {'name': '华民股份', 
+                'canceloff': False,
+                'UsrList': [
+                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
+                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
+                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
+                ],
+                'List50': [random.randint(1, 500) for _ in range(50)],
+                'QxList': [random.randint(1, 500) for _ in range(200)],
+              },
+    "300127" : {'name': '华民股份', 
+                'canceloff': False,
+                'UsrList': [
+                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
+                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
+                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
+                ],
+                'List50': [random.randint(1, 500) for _ in range(50)],
+                'QxList': [random.randint(1, 500) for _ in range(200)],
+              },
+    "300128" : {'name': '华民股份', 
                 'canceloff': False,
                 'UsrList': [
                     {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
@@ -113,10 +173,10 @@ SellOrdinList = []
 SellOrdnotCancel = []
 
 MsgList = [
-    {"time": "20240520 09:30:12", "content": "平安银行(000001)委托单已报", "type": "info", "usrlist":[1,2,3,5]},
-    {"time": "20240520 09:35:45", "content": "中国联通(600050)部分成交", "type": "success", "usrlist":[2,3,6]},
-    {"time": "20240520 10:10:23", "content": "科思科技(688788)委托单已撤", "type": "warning", "usrlist":[1,3,5]},
-    {"time": "20240520 11:20:56", "content": "日丰股份(002953)委托单已拒绝", "type": "error", "usrlist":[1,2,4,6]},
+    {"time": "20240520 09:30:12", "content": "平安银行(000001)委托单已报", "type": "info", "syslist":[1,2,3,5]},
+    {"time": "20240520 09:35:45", "content": "中国联通(600050)部分成交", "type": "success", "syslist":[2,3,6]},
+    {"time": "20240520 10:10:23", "content": "科思科技(688788)委托单已撤", "type": "warning", "syslist":[1,3,5]},
+    {"time": "20240520 11:20:56", "content": "日丰股份(002953)委托单已拒绝", "type": "error", "syslist":[1,2,4,6]},
 ]
 
 
@@ -405,13 +465,51 @@ def login():
 @app.route('/')
 @login_required_with_activity  # 验证登录+更新活动时间
 def index():
-    # 1. 获取当前用户完整信息（关键：提取syslist）
+    # 1. 获取当前用户完整信息
     current_username = session['username']
     current_user = Usr_Info[current_username]  # 从用户字典中获取当前用户数据
-    
-    # 2. 判断是否已配置账户（syslist非空则为已配置）
     user_syslist = current_user.get('syslist', [])  # 读取当前用户的syslist
-    isconfig = 1 if len(user_syslist) > 0 else 0    # 1=已配置，0=未配置
+    IsConfig = 1 if len(user_syslist) > 0 else 0    # 1=已配置，0=未配置
+
+    # 2. 过滤所有数据（仅保留当前用户有权限的记录）
+    # - 撤单界面数据：OrdMsgInLine（需包含用户sysid的UsrList）
+    ord_msg_inline_data = {}
+    for code, ord_info in update_ordmsginline().items():
+        # 检查该股票是否有用户有权限的Usr记录
+        has_perm = any(usr_item['sysid'] in user_syslist for usr_item in ord_info['UsrList'])
+        if has_perm:
+            # 关键：构建「用户名→vol列表」映射，用于前端差异化高亮
+            usr_vol_map = {}
+            for usr_item in ord_info['UsrList']:
+                if usr_item['sysid'] in user_syslist:
+                    usr_name = usr_item['usr']  # 用户名（如UST、苏劲）
+                    usr_vol_map[usr_name] = usr_item['vol']  # 该用户的vol列表
+            
+            # 合并原始数据+用户vol映射（移除原vol_set）
+            ord_msg_inline_data[code] = {
+                **ord_info, 
+                'usr_vol_map': usr_vol_map  # 新增：用户-vol映射
+            }
+
+    # - 持仓数据：TradeHold（按sysid过滤）
+    trade_hold_data = [item for item in update_tradehold() if item['sysid'] in user_syslist]
+    
+    # - 用户信息数据：UsrAsset（按sysid过滤）
+    usr_asset_data = [item for item in update_usrasset() if item['sysid'] in user_syslist]
+    
+    # - 买委托数据：BuyOrdinList + BuyOrdnotCancel（按sysid过滤）
+    buy_ordin_all = update_ordlist()[0] + update_ordlist()[1]
+    buy_ordin_data = [item for item in buy_ordin_all if item['sysid'] in user_syslist]
+    
+    # - 卖委托数据：SellOrdinList + SellOrdnotCancel（按sysid过滤）
+    sell_ordin_all = update_ordlist()[2] + update_ordlist()[3]
+    sell_ordin_data = [item for item in sell_ordin_all if item['sysid'] in user_syslist]
+    
+    # - 消息列表：MsgList（syslist与用户syslist有交集）
+    msg_list_data = [
+        item for item in update_msglist() 
+        if any(sysid in user_syslist for sysid in item['syslist'])
+    ]
 
     return render_template('index_layout.html',
                            usr_info     = Usr_Info,
@@ -420,8 +518,16 @@ def index():
                            userid       = session['userid'],
                            permlev      = session['permlev'],          # 登录校验部分
                            
-                           syslist      = user_syslist,  # 传递当前用户的账户列表
-                           isconfig     = isconfig,      # 传递配置状态（用于前端提示）
+                           syslist      = user_syslist,                # 传递当前用户的账户列表
+                           isconfig     = IsConfig,                    # 传递配置状态（用于前端提示）
+
+                           # 新增过滤后的数据
+                           ord_msg_inline = ord_msg_inline_data,  # 撤单界面数据
+                           trade_hold     = trade_hold_data,      # 持仓数据
+                           usr_asset      = usr_asset_data,       # 用户信息数据
+                           buy_ordin      = buy_ordin_data,       # 买委托数据
+                           sell_ordin     = sell_ordin_data,      # 卖委托数据
+                           msg_list       = msg_list_data,        # 消息列表数据
 
                            ord_msg      = OrdMsg,
                            past_hold    = Past_Hold,

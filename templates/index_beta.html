@@ -908,6 +908,7 @@
                         <button class="tablinks" onclick="openTab(event, 'pastHold')">昨持仓</button>
                         <button class="tablinks" onclick="openTab(event, 'currentHold')">今持仓</button>
                         <button class="tablinks" onclick="openTab(event, 'userOrder')">策略统计</button>
+                        <button class="tablinks" onclick="openTab(event, 'SellOrder')">卖出统计</button>
                         <button class="tablinks" onclick="openTab(event, 'Upper20Close')">20日收高</button>
                         <button class="tablinks" onclick="openTab(event, 'UpRateRank')">涨幅榜</button>
                         <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
@@ -986,6 +987,37 @@
                                     <td>{{ item.time }}</td>
                                     <td>{{ item.symbol }}</td>
                                     <td>{{ item.codename }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+
+                    <div id="SellOrder" class="tabcontent">
+                        <select id="sellorder-filter" onchange="filterSellOrder()">
+                            <!-- 由javaScript自动填充 -->
+                        </select>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>用户名称</th>
+                                    <th>时间</th>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>订单状态</th>
+                                    <th>数量</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in sellord %}
+                                <tr>
+                                    <td>{{ item.user }}</td>
+                                    <td>{{ item.time }}</td>
+                                    <td>{{ item.symbol }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.state }}</td>
+                                    <td>{{ item.vol }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -2514,6 +2546,71 @@
             }
         }
 
+        // 筛选卖出单
+        function filterSellOrder() {
+            var filterSelect = document.getElementById('sellorder-filter');
+            var selectedUser = filterSelect.value;
+            var table = document.querySelector('#SellOrder table');
+            var rows = table.querySelectorAll('tbody tr');
+            
+            // 填充下拉框选项（如果尚未填充）
+            if (filterSelect.options.length === 0) {
+                populateSellOrderFilter();
+            }
+            
+            // 执行筛选
+            rows.forEach(row => {
+                // 获取当前行的用户名（第一列数据）
+                var userName = row.querySelector('td:first-child').textContent;
+                
+                // 显示或隐藏行 based on 筛选条件
+                if (selectedUser === 'all' || userName === selectedUser) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        // 填充卖出单筛选下拉框
+        function populateSellOrderFilter() {
+            var filterSelect = document.getElementById('sellorder-filter');
+            var table = document.querySelector('#SellOrder table');
+            var rows = table.querySelectorAll('tbody tr');
+            var users = new Set(); // 使用Set确保用户名唯一
+            
+            // 收集所有用户名
+            rows.forEach(row => {
+                var userName = row.querySelector('td:first-child').textContent;
+                if (userName) {
+                    users.add(userName);
+                }
+            });
+            
+            // 清空现有选项
+            filterSelect.innerHTML = '';
+            
+            // 添加"全部"选项
+            var allOption = document.createElement('option');
+            allOption.value = 'all';
+            allOption.textContent = '全部';
+            filterSelect.appendChild(allOption);
+            
+            // 添加所有用户名选项
+            Array.from(users).forEach(user => {
+                var option = document.createElement('option');
+                option.value = user;
+                option.textContent = user;
+                filterSelect.appendChild(option);
+            });
+        }
+
+        // 页面加载时初始化筛选下拉框
+        document.addEventListener('DOMContentLoaded', function() {
+            // 确保页面加载完成后初始化筛选下拉框
+            setTimeout(populateSellOrderFilter, 100);
+        });
+
         // 展示完整列表
         function showFullList(cell, code, data) {
             var fullListContainer = document.getElementById('full-list-container');
@@ -2845,6 +2942,9 @@
                         else if (filterFunction === filterUplimitTimes) {
                             document.getElementById('times-user-filter').value = filterValue;
                         }
+                        else if (filterFunction === filterSellOrder) {
+                            document.getElementById('sellorder-filter').value = filterValue;
+                        }
                         filterFunction();
                     }
                 })
@@ -2887,6 +2987,10 @@
 
         function updateUserOrder() {
             updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename'], null, null)
+        }
+
+        function updateSellOrder() {
+            updateTable('/get_usr_sellord', '#SellOrder', ['user', 'time', 'symbol', 'codename', 'state', 'vol'], filterSellOrder, filterValue)
         }
 
         function updateRank() {
@@ -3059,6 +3163,7 @@
             updateUpper20Close();               // 更新大于20日收高
             updateJHbuy2Up();                   // 更新集合买二数据
             updateUserOrder();                  // 更新用户策略启动数据
+            updateSellOrder();                  // 更新用户卖出数据
             updateRank();                       // 更新报单排名数据
             updateUpRateRank();                 // 更新涨幅排名数据
             updateUplimitNum();                 // 更新涨停次数数据

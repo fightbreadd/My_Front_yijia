@@ -252,13 +252,14 @@ def index():
         username=session['username'],
         userid=session['userid'],
         permlev=session['permlev'],
-        ord_msg=filtered_ord_msg,
-        hold=filtered_hold,
-        usr_asset=filtered_usr_asset,
-        buy_ordin=filtered_buy_ordin,
-        sell_ordin=filtered_sell_ordin,
-        msg_list=safe_msg_list,
-        has_config=len(config_sysids) > 0  # 根据syslist是否为空判断是否已配置
+        
+        ord_msg_inline  = filtered_ord_msg,
+        trade_hold_data = filtered_hold,
+        usr_asset       = filtered_usr_asset,
+        buy_ordin       = filtered_buy_ordin,
+        sell_ordin      = filtered_sell_ordin,
+        msg_list        = safe_msg_list,
+        isconfig        = len(config_sysids) > 0  # 根据syslist是否为空判断是否已配置
     )
 
 

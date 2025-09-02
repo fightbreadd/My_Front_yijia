@@ -38,22 +38,22 @@
             .right-top { @apply w-full h-[70%] bg-white rounded-lg shadow p-4 overflow-auto; }
             .right-bottom { @apply w-full h-[30%] bg-white rounded-lg shadow p-4 mt-4 flex flex-col; }
             
-            .right-tab-header { @apply px-3 py-1.5 cursor-pointer transition-colors text-light-dark hover:text-primary text-sm; }
-            .right-tab-header.active { @apply text-primary border-b-2 border-primary font-medium; }
-            .right-tab-content { @apply mt-2 flex-1 overflow-auto hidden; }
-            .right-tab-content.active { @apply block; }
+            .right-term-tab-header { @apply px-3 py-1.5 cursor-pointer transition-colors text-light-dark hover:text-primary text-sm; }
+            .right-term-tab-header.active { @apply text-primary border-b-2 border-primary font-medium; }
+            .right-term-tab-content { @apply mt-2 flex-1 overflow-auto hidden; }
+            .right-term-tab-content.active { @apply block; }
             
-            .tab-header { @apply px-4 py-2 cursor-pointer transition-colors text-light-dark hover:text-primary; }
-            .tab-header.active { @apply text-primary border-b-2 border-primary font-medium; }
-            .tab-content { @apply mt-1 hidden; }
-            .tab-content.active { @apply block; }
+            .term-tab-header { @apply px-4 py-2 cursor-pointer transition-colors text-light-dark hover:text-primary; }
+            .term-tab-header.active { @apply text-primary border-b-2 border-primary font-medium; }
+            .term-tab-content { @apply mt-1 hidden; }
+            .term-tab-content.active { @apply block; }
             
-            .modal-overlay { @apply fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden; }
-            .modal-content { @apply bg-white rounded-lg w-full max-w-md p-6 shadow-xl animate-slide; }
+            .term-modal-overlay { @apply fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden; }
+            .term-modal-content { @apply bg-white rounded-lg w-full max-w-md p-6 shadow-xl animate-slide; }
             
-            .data-table { @apply w-full border-collapse; }
-            .data-table th { @apply py-2 px-3 bg-extra-light text-light-dark text-center; }
-            .data-table td { @apply py-2 px-3 border-t border-gray-200 text-center; }
+            .term-term-data-table { @apply w-full border-collapse; }
+            .term-data-table th { @apply py-2 px-3 bg-extra-light text-light-dark text-center; }
+            .term-data-table td { @apply py-2 px-3 border-t border-gray-200 text-center; }
             
             .stock-grid { @apply grid grid-cols-1 md:grid-cols-2 gap-4 mt-3; }
             .stock-card { @apply p-3 border border-gray-200 rounded-lg; }
@@ -80,7 +80,7 @@
             <button id="config-btn" class="ml-3 px-3 py-1 text-sm text-light-dark hover:text-primary border border-gray-300 rounded hover:bg-primary/5 transition-colors">
                 配置用户
             </button>
-            {% if not has_config %}
+            {% if not isconfig %}
             <span class="ml-3 text-warning text-sm flex items-center">
                 <i class="fa fa-exclamation-triangle mr-1"></i>请先配置显示账户
             </span>
@@ -101,19 +101,19 @@
             <div class="left-top">
                 <!-- 左侧选项卡头部 -->
                 <div class="flex border-b border-gray-200">
-                    <div class="tab-header active" data-tab="cancel-order">
+                    <div class="term-tab-header active" data-tab="cancel-order">
                         <i class="fa fa-times-circle mr-1"></i>撤单界面
                     </div>
-                    <div class="tab-header" data-tab="buy-order">
+                    <div class="term-tab-header" data-tab="buy-order">
                         <i class="fa fa-shopping-cart mr-1"></i>买入界面
                     </div>
                 </div>
 
                 <!-- 撤单界面内容（一行2个卡片，占满高度） -->
-                <div class="tab-content active" id="cancel-order">
-                    {% if has_config and ord_msg %}
+                <div class="term-tab-content active" id="cancel-order">
+                    {% if isconfig and ord_msg_inline %}
                         <div class="stock-grid">
-                            {% for code, data in ord_msg.items() %}
+                            {% for code, data in ord_msg_inline.items() %}
                             <div class="stock-card">
                                 <div class="flex justify-between items-center mb-2">
                                     <div>
@@ -138,7 +138,7 @@
                                     </div>
                                 </div>
                                 <div class="overflow-x-auto">
-                                    <table class="data-table text-sm">
+                                    <table class="term-data-table text-sm">
                                         <thead>
                                         </thead>
                                         <tbody>
@@ -163,7 +163,7 @@
                         </div>
                     {% else %}
                         <div class="flex items-center justify-center h-full text-light-dark">
-                            {% if not has_config %}
+                            {% if not isconfig %}
                             <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
                             {% else %}
                             <span><i class="fa fa-file-text-o mr-2"></i>暂无撤单数据</span>
@@ -173,7 +173,7 @@
                 </div>
 
                 <!-- 买入界面内容 -->
-                <div class="tab-content" id="buy-order">
+                <div class="term-tab-content" id="buy-order">
                     <div class="flex items-center justify-center h-full text-light-dark">
                         <i class="fa fa-lock mr-2"></i>功能待开发
                     </div>
@@ -186,25 +186,25 @@
             <!-- 右侧上半部分（持仓/账号信息/委托记录） -->
             <div class="right-top">
                 <div class="flex border-b border-gray-200 flex-wrap">
-                    <div class="tab-header active" data-tab="hold">
+                    <div class="term-tab-header active" data-tab="trade_hold">
                         <i class="fa fa-archive mr-1"></i>持仓
                     </div>
-                    <div class="tab-header" data-tab="asset">
+                    <div class="term-tab-header" data-tab="asset">
                         <i class="fa fa-money mr-1"></i>账号信息
                     </div>
-                    <div class="tab-header" data-tab="buy-record">
+                    <div class="term-tab-header" data-tab="buy-record">
                         <i class="fa fa-list-alt mr-1"></i>买委托
                     </div>
-                    <div class="tab-header" data-tab="sell-record">
+                    <div class="term-tab-header" data-tab="sell-record">
                         <i class="fa fa-list mr-1"></i>卖委托
                     </div>
                 </div>
 
                 <!-- 持仓内容 -->
-                <div class="tab-content active" id="hold">
-                    {% if has_config and hold %}
+                <div class="term-tab-content active" id="trade_hold">
+                    {% if isconfig and trade_hold %}
                     <div class="overflow-x-auto">
-                        <table class="data-table text-sm">
+                        <table class="term-data-table text-sm">
                             <thead>
                                 <tr>
                                     <th>用户</th>
@@ -218,7 +218,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for item in hold %}
+                                {% for item in trade_hold %}
                                 <tr class="cursor-pointer hover:bg-primary/5" 
                                     data-sysid="{{ item.sysid }}"
                                     data-usr="{{ item.usr }}"
@@ -252,7 +252,7 @@
                     </div>
                     {% else %}
                     <div class="flex items-center justify-center h-full text-light-dark">
-                        {% if not has_config %}
+                        {% if not isconfig %}
                         <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
                         {% else %}
                         <span><i class="fa fa-file-text-o mr-2"></i>暂无持仓数据</span>
@@ -262,10 +262,10 @@
                 </div>
 
                 <!-- 账号信息内容 -->
-                <div class="tab-content" id="asset">
-                    {% if has_config and usr_asset %}
+                <div class="term-tab-content" id="asset">
+                    {% if isconfig and usr_asset %}
                     <div class="overflow-x-auto">
-                        <table class="data-table text-sm">
+                        <table class="term-data-table text-sm">
                             <thead>
                                 <tr>
                                     <th>用户</th>
@@ -290,7 +290,7 @@
                     </div>
                     {% else %}
                     <div class="flex items-center justify-center h-full text-light-dark">
-                        {% if not has_config %}
+                        {% if not isconfig %}
                         <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
                         {% else %}
                         <span><i class="fa fa-file-text-o mr-2"></i>暂无账号信息</span>
@@ -300,10 +300,10 @@
                 </div>
 
                 <!-- 买委托内容 -->
-                <div class="tab-content" id="buy-record">
-                    {% if has_config and buy_ordin %}
+                <div class="term-tab-content" id="buy-record">
+                    {% if isconfig and buy_ordin %}
                     <div class="overflow-x-auto">
-                        <table class="data-table text-sm">
+                        <table class="term-data-table text-sm">
                             <thead>
                                 <tr>
                                     <th>用户</th>
@@ -360,7 +360,7 @@
                     </div>
                     {% else %}
                     <div class="flex items-center justify-center h-full text-light-dark">
-                        {% if not has_config %}
+                        {% if not isconfig %}
                         <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
                         {% else %}
                         <span><i class="fa fa-file-text-o mr-2"></i>暂无买委托数据</span>
@@ -370,10 +370,10 @@
                 </div>
 
                 <!-- 卖委托内容 -->
-                <div class="tab-content" id="sell-record">
-                    {% if has_config and sell_ordin %}
+                <div class="term-tab-content" id="sell-record">
+                    {% if isconfig and sell_ordin %}
                     <div class="overflow-x-auto">
-                        <table class="data-table text-sm">
+                        <table class="term-data-table text-sm">
                             <thead>
                                 <tr>
                                     <th>用户</th>
@@ -430,7 +430,7 @@
                     </div>
                     {% else %}
                     <div class="flex items-center justify-center h-full text-light-dark">
-                        {% if not has_config %}
+                        {% if not isconfig %}
                         <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
                         {% else %}
                         <span><i class="fa fa-file-text-o mr-2"></i>暂无卖委托数据</span>
@@ -444,16 +444,16 @@
             <div class="right-bottom">
                 <!-- 选项卡头部 -->
                 <div class="flex border-b border-gray-200">
-                    <div class="right-tab-header active" data-right-tab="sell">
+                    <div class="right-term-tab-header active" data-right-tab="sell">
                         <i class="fa fa-sign-out mr-1"></i>卖出
                     </div>
-                    <div class="right-tab-header" data-right-tab="message">
+                    <div class="right-term-tab-header" data-right-tab="message">
                         <i class="fa fa-bell mr-1"></i>消息列表
                     </div>
                 </div>
 
                 <!-- 选项卡1：卖出（默认激活显示） -->
-                <div class="right-tab-content active" id="sell-tab">
+                <div class="right-term-tab-content active" id="sell-tab">
                     <form id="sell-form" class="space-y-2 text-xs h-full overflow-y-auto pr-1">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                             <div>
@@ -495,7 +495,7 @@
                 </div>
 
                 <!-- 选项卡2：消息列表（默认隐藏，点击切换显示） -->
-                <div class="right-tab-content" id="message-tab">
+                <div class="right-term-tab-content" id="message-tab">
                     <div class="flex justify-between items-center mb-2">
                     </div>
                     <div id="msg-content" class="overflow-y-auto h-[calc(100%-2rem)] text-sm">
@@ -522,8 +522,8 @@
     </div>
 
     <!-- 配置弹窗 -->
-    <div class="modal-overlay" id="config-modal">
-        <div class="modal-content max-w-md">
+    <div class="term-modal-overlay" id="config-modal">
+        <div class="term-modal-content max-w-md">
             <div class="flex justify-between items-center mb-4">
                 <h2 class="text-lg font-bold text-dark">配置显示账户</h2>
                 <button id="close-modal" class="text-light-dark hover:text-danger">
@@ -545,8 +545,8 @@
     </div>
 
     <!-- 全息弹窗 -->
-    <div class="modal-overlay" id="hologram-modal">
-        <div class="modal-content max-w-3xl"> <!-- 加宽弹窗适配表格 -->
+    <div class="term-modal-overlay" id="hologram-modal">
+        <div class="term-modal-content max-w-3xl"> <!-- 加宽弹窗适配表格 -->
             <div class="flex justify-between items-center mb-4">
                 <h2 class="text-lg font-bold text-dark" id="hologram-title">全息数据 - [股票代码]</h2>
                 <button id="close-hologram-modal" class="text-light-dark hover:text-danger transition-colors">
@@ -555,7 +555,7 @@
             </div>
             <div class="mb-4 overflow-x-auto">
                 <h3 class="text-sm font-medium text-dark mb-2">QxList 详细数据</h3>
-                <table class="data-table text-sm" id="hologram-qx-table">
+                <table class="term-data-table text-sm" id="hologram-qx-table">
                     <thead>
                         <tr id="hologram-qx-thead"></tr> <!-- 动态生成10列表头 -->
                     </thead>
@@ -568,16 +568,16 @@
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             // 1. 左侧选项卡切换逻辑（撤单/买入）
-            const tabHeaders = document.querySelectorAll('.tab-header');
+            const tabHeaders = document.querySelectorAll('.term-tab-header');
             tabHeaders.forEach(header => {
                 header.addEventListener('click', function() {
                     const tabId = this.getAttribute('data-tab');
                     const parentContainer = this.closest('.left-top, .right-top');
                     
-                    parentContainer.querySelectorAll('.tab-header').forEach(h => h.classList.remove('active'));
+                    parentContainer.querySelectorAll('.term-tab-header').forEach(h => h.classList.remove('active'));
                     this.classList.add('active');
                     
-                    parentContainer.querySelectorAll('.tab-content').forEach(content => {
+                    parentContainer.querySelectorAll('.term-tab-content').forEach(content => {
                         content.classList.remove('active');
                     });
                     parentContainer.querySelector(`#${tabId}`).classList.add('active');
@@ -585,19 +585,19 @@
             });
 
             // 2. 右侧下半部分选项卡切换逻辑（核心：确保互斥）
-            const rightTabHeaders = document.querySelectorAll('.right-tab-header');
+            const rightTabHeaders = document.querySelectorAll('.right-term-tab-header');
             rightTabHeaders.forEach(header => {
                 header.addEventListener('click', function() {
                     const targetTab = this.getAttribute('data-right-tab');
                     const targetContentId = `${targetTab}-tab`;
                     const parentContainer = this.closest('.right-bottom');
 
-                    parentContainer.querySelectorAll('.right-tab-header').forEach(h => {
+                    parentContainer.querySelectorAll('.right-term-tab-header').forEach(h => {
                         h.classList.remove('active');
                     });
                     this.classList.add('active');
 
-                    parentContainer.querySelectorAll('.right-tab-content').forEach(content => {
+                    parentContainer.querySelectorAll('.right-term-tab-content').forEach(content => {
                         content.classList.remove('active');
                     });
                     parentContainer.querySelector(`#${targetContentId}`).classList.add('active');
@@ -685,7 +685,7 @@
             });
 
             // 5. 持仓点击联动（填充卖出表单）
-            const holdTable = document.querySelector('#hold .data-table tbody');
+            const holdTable = document.querySelector('#trade_hold .term-data-table tbody');
             if (holdTable) {
                 holdTable.addEventListener('click', function(e) {
                     const row = e.target.closest('tr');
@@ -749,8 +749,8 @@
             const hologramQxTbody = document.getElementById('hologram-qx-tbody');
 
             // 步骤1：存储后端传递的ord_msg数据到全局（供全息弹窗访问）
-            {% if has_config and ord_msg %}
-                window.ordMsgData = {{ ord_msg|tojson }}; // Jinja2转JSON，确保前端可访问
+            {% if isconfig and ord_msg_inline %}
+                window.ordMsgData = {{ ord_msg_inline|tojson }}; // Jinja2转JSON，确保前端可访问
             {% endif %}
 
             // 步骤2：“全息”按钮点击事件

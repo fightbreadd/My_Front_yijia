@@ -325,6 +325,37 @@ def Get_UsrBuyStrCode(client, basename: str, tablename: str, SymbolDict: dict):
     return data_list
 
 
+# 获取客户卖出单列表
+def Get_UsrSellOrd(client, NameDict: dict, SymbolDict: dict):
+    Table = client["REM_Cloud"]["totalSellOrd"]
+
+    SellOrdDict = {}
+    for data in Table.find():
+        if len(data['account_no']) >= 14:
+            acc_no = data['account_no'][:-2]
+        else:
+            acc_no = data['account_no']
+        if acc_no in NameDict.keys():
+            acc_id = NameDict[acc_no]['acc_id']
+            Usr    = NameDict[acc_no]['name']
+        else:
+            acc_id = acc_no
+            Usr    = acc_no
+
+        _id = str(acc_id) + '_' + str(data['local_id'])
+        
+        Symbol = data['code']
+        if Symbol in SymbolDict.keys():
+            SymbolName = SymbolDict[Symbol]['name']
+        else:
+            SymbolName = Symbol
+
+        SellOrdDict[_id] = {"user": Usr, "time": data['order_time'], "symbol": Symbol, "codename": SymbolName,
+                            "vol": data['vol'], 'state': STATE_DICT[data['state']]}
+    
+    return list(SellOrdDict.values())
+
+
 # 获取用户报单dict
 def Get_UsrOrdMsg(client, basename: str, tablename: str, NameDict: dict, SymbolDict: dict):
     db = client.get_database(basename)
@@ -733,7 +764,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
         if len(item['account_no']) <= 0 or 'buy_times' not in item.keys() or 'seq' not in item.keys() or 'Idx' not in item.keys():
             continue
         # 如果是测试股票/上海股票
-        if item['code'] in test_symbol: # or item['code'][0] == '6':
+        if item['code'] in test_symbol or item['code'][0] == '6':
             continue
         # 股票代码 + 报单轮次
         key = item['code'] + str(item['buy_times'])
@@ -1044,6 +1075,13 @@ def GetUsrBuyStr():
     Buy_StrCode = Get_UsrBuyStrCode(client_120, basename, tablename, SymbolDict)
 
     return Buy_StrCode
+
+
+def GetUsrSellOrd():
+    # 获取客户卖出单
+    SellOrdList = Get_UsrSellOrd(client_120, NameDict, SymbolDict)
+
+    return SellOrdList
 
 
 def GetUsrOrdMsg():
@@ -1712,6 +1750,7 @@ AccNameDict       = {}
 Past_Hold         = []
 Current_Hold      = []
 User_StrOrd       = []
+User_SellOrd      = []
 OrdMsg            = []
 Upper20Close      = []
 JHBuy2up          = {}
@@ -1881,6 +1920,28 @@ def update_UsrOrd():
         _end   = datetime(now.year, now.month, now.day, 17, 35)
 
         User_StrOrd = GetUsrBuyStr()
+        # 判断是否在交易时间
+        if now > _start and now < _end:
+            time.sleep(UsrOrd_Interval)
+        else:
+            time.sleep(NotTrade_Interval)    
+
+        now = datetime.now()
+
+
+# 更新用户卖出单
+def update_SellOrd():
+    global User_SellOrd
+    # 获取当前时间
+    now = datetime.now()
+    User_SellOrd = []
+    
+    while True:
+        _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
+        _end   = datetime(now.year, now.month, now.day, 17, 35)
+
+        User_SellOrd = GetUsrSellOrd()
+
         # 判断是否在交易时间
         if now > _start and now < _end:
             time.sleep(UsrOrd_Interval)
@@ -2104,6 +2165,8 @@ def update_snapshot():
             UsrOrdDict      = {}
             MongoOrd_2      = {}
             MongoOrd_3      = {}
+            OrdMsg_2        = []
+            OrdMsg_3        = []
             OrdMsg          = []
             UplimitSnapShot = []
             GTDataList      = []
@@ -2156,8 +2219,8 @@ threads = [
     threading.Thread(target=update_hold),
     # 线程3 统计用户启动策略线程
     threading.Thread(target=update_UsrOrd),
-    # 线程4 统计订单信息线程
-    # threading.Thread(target=Update_OrdMsg),
+    # 线程4 统计用户卖出单线程
+    threading.Thread(target=update_SellOrd),
     # 线程5 更新高于20日收/涨幅排名/涨停次数
     threading.Thread(target=update_upper20close),
     # 线程6 更新集合买二量
@@ -2185,6 +2248,7 @@ def index():
                            past_hold    = Past_Hold,
                            hold         = Current_Hold,
                            userord      = User_StrOrd,
+                           sellord      = User_SellOrd,
                            byd20close   = Upper20Close,
                            jhup         = JHBuy2up,
                            rank         = Rank,
@@ -2214,52 +2278,57 @@ def get_current_hold():
 def get_usr_str_ord():
     return jsonify(User_StrOrd)
 
-# 路由4 统计用户报撤单信息
+# 路由4 统计用户卖出单
+@app.route('/get_usr_sellord')
+def get_usr_sellord():
+    return jsonify(User_SellOrd)
+
+# 路由5 统计用户报撤单信息
 @app.route('/get_ord_msg')
 def get_ord_msg():
     return jsonify(OrdMsg)
 
-# 路由5 统计当前价格高于20日收
+# 路由6 统计当前价格高于20日收
 @app.route('/get_last_20_high')
 def get_last_20_high():
     return jsonify(Upper20Close)
 
-# 路由6 集合买二量递增
+# 路由7 集合买二量递增
 @app.route('/get_jhbuy2_up')
 def get_jhbuy2_up():
     return jsonify(JHBuy2up)
 
-# 路由7 更新涨停瞬间数据
+# 路由8 更新涨停瞬间数据
 @app.route('/get_uplimit_snapshot')
 def get_uplimit_snapshot():
     return jsonify(UplimitSnapShot)
 
-# 路由8 更新排名数据
+# 路由9 更新排名数据
 @app.route('/get_rank')
 def get_rank():
     return jsonify(Rank)
 
-# 路由9 更新沪深涨幅榜数据
+# 路由10 更新沪深涨幅榜数据
 @app.route('/get_upraterank')
 def get_upraterank():
     return jsonify(UpRateRank)
 
-# 路由10 更新涨停次数
+# 路由11 更新涨停次数
 @app.route('/get_uplimitnum')
 def get_uplimitnum():
     return jsonify(FilterUptimeDict)
 
-#路由11 更新柜台数据
+#路由12 更新柜台数据
 @app.route('/get_gtdata')
 def get_gtdata():
     return jsonify(GTDataList)
 
-# 路由12 更新mongod-stocklist数据库状态
+# 路由13 更新mongod-stocklist数据库状态
 @app.route('/updateStockList')
 def update_stock_list():
     return jsonify(StockListLen)
 
-# 路由13 更新上传代码表结果msg
+# 路由14 更新上传代码表结果msg
 @app.route('/upload', methods=['POST'])
 def upload_file():
     """处理文件上传"""
@@ -2324,7 +2393,7 @@ def upload_file():
     else:
         return jsonify({"success": False, "message": "请上传CSV格式的文件"})
     
-# 路由14 代码表上传任务状态
+# 路由15 代码表上传任务状态
 @app.route('/get_upload_status/<task_id>')
 def get_upload_status(task_id):
     with task_lock:
