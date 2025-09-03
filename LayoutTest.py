@@ -472,24 +472,12 @@ def index():
     IsConfig = 1 if len(user_syslist) > 0 else 0    # 1=已配置，0=未配置
 
     # 2. 过滤所有数据（仅保留当前用户有权限的记录）
-    # - 撤单界面数据：OrdMsgInLine（需包含用户sysid的UsrList）
     ord_msg_inline_data = {}
     for code, ord_info in update_ordmsginline().items():
         # 检查该股票是否有用户有权限的Usr记录
         has_perm = any(usr_item['sysid'] in user_syslist for usr_item in ord_info['UsrList'])
         if has_perm:
-            # 关键：构建「用户名→vol列表」映射，用于前端差异化高亮
-            usr_vol_map = {}
-            for usr_item in ord_info['UsrList']:
-                if usr_item['sysid'] in user_syslist:
-                    usr_name = usr_item['usr']  # 用户名（如UST、苏劲）
-                    usr_vol_map[usr_name] = usr_item['vol']  # 该用户的vol列表
-            
-            # 合并原始数据+用户vol映射（移除原vol_set）
-            ord_msg_inline_data[code] = {
-                **ord_info, 
-                'usr_vol_map': usr_vol_map  # 新增：用户-vol映射
-            }
+            ord_msg_inline_data[code] = ord_info
 
     # - 持仓数据：TradeHold（按sysid过滤）
     trade_hold_data = [item for item in update_tradehold() if item['sysid'] in user_syslist]

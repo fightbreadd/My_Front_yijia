@@ -114,6 +114,7 @@ def DownLoadMongoData(client_17, client_47, client_120, Today):
     HoldTB     = client_120['REM_Cloud']['totalposition']               # 今仓表
     UsrStr     = client_120['REM_Cloud']['Usr_Str_Code']                # 用户策略统计表
     TotalOrd   = client_120['REM_Cloud']['totalSendOrd']                # 用户报单统计表
+    TotalSell  = client_120['REM_Cloud']['totalSellOrd']                # 用户卖单统计表
     TickLevel  = client_120['REM_Cloud']['ticklevel']
     EagData    = client_120['REM_Record'][Today]
     
@@ -131,6 +132,7 @@ def DownLoadMongoData(client_17, client_47, client_120, Today):
                     'totalposition':                HoldTB,
                     'Usr_Str_Code':                 UsrStr,
                     'totalSendOrd':                 TotalOrd,
+                    'totalSellOrd':                 TotalSell,
                     'StockFactor':                  SymbolList,
                     'CallauctionUplimitStock':      JHBuy2, 
                     'JHBuy2List':                   JHBuy2List,

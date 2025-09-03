@@ -341,17 +341,26 @@ def Get_UsrSellOrd(client, NameDict: dict, SymbolDict: dict):
         else:
             acc_id = acc_no
             Usr    = acc_no
-
-        _id = str(acc_id) + '_' + str(data['local_id'])
+        # 剔除拒绝单
+        if data['state'] == 6:
+            continue
         
         Symbol = data['code']
         if Symbol in SymbolDict.keys():
             SymbolName = SymbolDict[Symbol]['name']
         else:
             SymbolName = Symbol
-
-        SellOrdDict[_id] = {"user": Usr, "time": data['order_time'], "symbol": Symbol, "codename": SymbolName,
-                            "vol": data['vol'], 'state': STATE_DICT[data['state']]}
+        # 构造key(每个用户的acc_id + code, 成交vol计算和)
+        _id = str(acc_id) + '_' + data['code']
+        
+        if _id not in SellOrdDict.keys():
+            SellOrdDict[_id] = {"user": Usr, "time": data['order_time'], "symbol": Symbol, "codename": SymbolName, 
+                                "local_id": [data['local_id']], "vol": data['vol']}
+        elif data['local_id'] not in SellOrdDict[_id]["local_id"]:
+            SellOrdDict[_id]["local_id"].append(data['local_id'])
+            # 更新成交时间/数量
+            SellOrdDict[_id]["time"] = data['order_time']
+            SellOrdDict[_id]["vol"] += data['vol']
     
     return list(SellOrdDict.values())
 

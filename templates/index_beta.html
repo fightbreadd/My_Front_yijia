@@ -1005,7 +1005,6 @@
                                     <th>时间</th>
                                     <th>股票代码</th>
                                     <th>股票名称</th>
-                                    <th>订单状态</th>
                                     <th>数量</th>
                                 </tr>
                             </thead>
@@ -1016,7 +1015,6 @@
                                     <td>{{ item.time }}</td>
                                     <td>{{ item.symbol }}</td>
                                     <td>{{ item.codename }}</td>
-                                    <td>{{ item.state }}</td>
                                     <td>{{ item.vol }}</td>
                                 </tr>
                                 {% endfor %}
@@ -2990,7 +2988,8 @@
         }
 
         function updateSellOrder() {
-            updateTable('/get_usr_sellord', '#SellOrder', ['user', 'time', 'symbol', 'codename', 'state', 'vol'], filterSellOrder, filterValue)
+            const filterValue = document.getElementById('sellorder-filter').value;
+            updateTable('/get_usr_sellord', '#SellOrder', ['user', 'time', 'symbol', 'codename', 'vol'], filterSellOrder, filterValue)
         }
 
         function updateRank() {
@@ -3181,10 +3180,6 @@
 
         // 每 1.5 秒检查一次数据是否更新
         setInterval(updateAllGroups, 3000);
-
-        // 为刷新按钮添加点击事件监听器
-        const refreshButton = document.getElementById('refreshButton');
-        refreshButton.addEventListener('click', updateAllGroups);
     </script>
 </body>
 </html>     

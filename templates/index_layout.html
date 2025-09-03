@@ -786,7 +786,6 @@
                 @apply bg-gray-100; /* 滚动条轨道样式 */
             }
 
-
             .ord-msg-table {
                 /* 缩小字体 */
                 font-size: 11px; /* 比text-sm更小 */
@@ -1595,16 +1594,19 @@
                                                     <div>
                                                         <span class="font-medium text-dark">{{ code }} - {{ data.name }}</span>
                                                     </div>
-                                                    <div class="text-sm text-red-500 font-bold text-lg">剩手: {{ data.remaining }}</div>
+                                                    <!-- 1. 剩手通过JS更新 -->
+                                                    <div class="text-sm text-red-500 font-bold text-lg">
+                                                        剩手: <span class="remaining-count" data-code="{{ code }}">0</span>
+                                                    </div>
                                                     <div class="flex items-center space-x-1.5">
-                                                        <!-- 左侧撤单按钮组（缩小+状态切换） -->
-                                                        <!-- 关闭/开启撤单按钮：根据 data.canceloff（对应OrdMsgInLine[canceloff]）切换状态 -->
+                                                        <!-- 关闭/开启撤单按钮 -->
                                                         <button class="btn-sm {% if data.canceloff %}bg-primary text-white border border-primary{% else %}bg-danger text-white border border-danger{% endif %}">
                                                             {% if data.canceloff %}开启撤单{% else %}关闭撤单{% endif %}
                                                         </button>
-                                                        <!-- 全息按钮 -->
+                                                        <!-- 2. 全息按钮：新增data-ord-info传递完整股票数据 -->
                                                         <button class="btn-sm hologram-btn bg-blue-100 text-blue-800 border border-blue-300 hover:bg-blue-200" 
-                                                                data-code="{{ code }}"> <!-- 关联当前股票代码 -->
+                                                                data-code="{{ code }}"
+                                                                data-ord-info='{{ data | tojson | safe }}'> <!-- 传递完整ord数据 -->
                                                             全息
                                                         </button>
                                                         <!-- 撤单按钮 -->
@@ -1615,19 +1617,15 @@
                                                 </div>
                                                 <div class="overflow-x-auto">
                                                     <table class="term-data-table text-sm ord-msg-table">
-                                                        <thead>
-                                                        </thead>
+                                                        <thead></thead>
                                                         <tbody>
                                                             {% for i in range(5) %}
                                                             <tr>
                                                                 {% for j in range(10) %}
-                                                                    <!-- 1. 获取当前单元格值（处理数组越界） -->
                                                                     {% set idx = i*10 + j %}
                                                                     {% set cell_val = data.List50[idx] if idx < data.List50|length else '' %}
-                                                                    <!-- 2. 判断是否需要高亮（UsrList[vol]可能不存在，默认空数组） -->
-                                                                    {% set need_highlight = cell_val in data.UsrList.vol|default([]) %}
-                                                                    <!-- 3. 渲染单元格，添加高亮类 -->
-                                                                    <td {% if need_highlight %}class="highlight-vol"{% endif %}>{{ cell_val }}</td>
+                                                                    <!-- 3. JS动态高亮 -->
+                                                                    <td>{{ cell_val }}</td>
                                                                 {% endfor %}
                                                             </tr>
                                                             {% endfor %}
@@ -1638,6 +1636,7 @@
                                             {% endfor %}
                                         </div>
                                     {% else %}
+                                        <!-- 空数据提示 -->
                                         <div class="flex items-center justify-center h-full text-light-dark">
                                             {% if not isconfig %}
                                             <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
@@ -1647,12 +1646,44 @@
                                         </div>
                                     {% endif %}
                                 </div>
+
                 
                                 <!-- 买入界面内容 -->
                                 <div class="term-tab-content" id="buy-order">
                                     <div class="flex items-center justify-center h-full text-light-dark">
                                         <i class="fa fa-lock mr-2"></i>功能待开发
                                     </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 全息弹窗 -->
+                        <div class="term-modal-overlay" id="hologram-modal" style="display: none; align-items: center; justify-content: center; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); z-index: 1000;">
+                            <!-- 弹窗内容区：核心修改宽高为80%视口尺寸，去掉原宽度限制 -->
+                            <div class="term-modal-content" style="
+                                background: #fff; 
+                                padding: 24px; /* 轻微调大内边距，提升内容呼吸感 */
+                                border-radius: 4px; 
+                                width: 80vw; /* 占屏幕宽度80%（视口宽度单位，适配不同屏幕） */
+                                height: 80vh; /* 占屏幕高度80%（视口高度单位） */
+                                max-width: 95vw; /* 小屏幕下最大宽度限制，避免溢出 */
+                                max-height: 95vh; /* 小屏幕下最大高度限制，避免溢出 */
+                                overflow-y: auto; /* 内容超出时垂直滚动 */
+                                box-sizing: border-box; /* 确保padding不影响宽高计算 */
+                            ">
+                                <div class="flex justify-between items-center mb-4">
+                                    <h2 class="text-lg font-bold text-dark" id="hologram-title">[股票代码] - 全息数据</h2>
+                                    <button id="close-hologram-modal" class="text-light-dark hover:text-danger transition-colors">
+                                        <i class="fa fa-times text-xl"></i>
+                                    </button>
+                                </div>
+                                <div class="mb-4 overflow-x-auto">
+                                    <!-- QxList表格：添加基础样式确保清晰 -->
+                                    <table class="term-data-table text-sm" id="hologram-qx-table" style="width: 100%; border-collapse: collapse;">
+                                        <tbody id="hologram-qx-tbody">
+                                            <!-- JS动态渲染 -->
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
                         </div>
@@ -2000,24 +2031,6 @@
                 {% endif %}
             </div>
             {% endif %}
-
-            <!-- 全息弹窗 -->
-            <div class="term-modal-overlay" id="hologram-modal">
-                <div class="term-modal-content max-w-3xl"> <!-- 加宽弹窗适配表格 -->
-                    <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-lg font-bold text-dark" id="hologram-title">全息数据 - [股票代码]</h2>
-                        <button id="close-hologram-modal" class="text-light-dark hover:text-danger transition-colors">
-                            <i class="fa fa-times text-xl"></i>
-                        </button>
-                    </div>
-                    <div class="mb-4 overflow-x-auto">
-                        <h3 class="text-sm font-medium text-dark mb-2">QxList 详细数据</h3>
-                        <table class="term-data-table text-sm" id="hologram-qx-table">
-                            <tbody id="hologram-qx-tbody"></tbody> <!-- 动态渲染QxList数据 -->
-                        </table>
-                    </div>
-                </div>
-            </div>
 
         </main>
 
@@ -2451,78 +2464,166 @@
             // ======================================
             // 8. 全息弹窗
             // ======================================
-            const hologramBtns = document.querySelectorAll('.hologram-btn');
             const hologramModal = document.getElementById('hologram-modal');
             const closeHologramModal = document.getElementById('close-hologram-modal');
             const hologramTitle = document.getElementById('hologram-title');
-            const hologramQxThead = document.getElementById('hologram-qx-thead');
             const hologramQxTbody = document.getElementById('hologram-qx-tbody');
+            const stockGrid = document.querySelector('.stock-grid');
 
-            // 步骤1：存储后端传递的ord_msg数据到全局（供全息弹窗访问）
-            
+            // 定义不同用户的高亮颜色列表（可按需扩展）
+            const USER_HIGHLIGHT_COLORS = [
+                '#e74c3c', // 红色（用户1）
+                '#2ecc71', // 绿色（用户2）
+                '#3498db', // 蓝色（用户3）
+                '#f39c12', // 橙色（用户4）
+                '#9b59b6', // 紫色（用户5）
+                '#1abc9c', // 青绿色（用户6）
+                '#e67e22'  // 深橙色（用户7）
+            ];
 
-            // 步骤2：“全息”按钮点击事件
-            hologramBtns.forEach(btn => {
-                btn.addEventListener('click', function() {
-                    const code = this.getAttribute('data-code'); // 获取当前股票代码
-                    // 校验数据是否存在
-                    if (!window.ordMsgData || !window.ordMsgData[code]) {
-                        alert('未找到该股票的全息数据，请刷新重试');
-                        return;
-                    }
+            // 1. 点击全息按钮：打开弹窗+数据渲染
+            if (stockGrid) {
+                stockGrid.addEventListener('click', function(e) {
+                    const hologramBtn = e.target.closest('.hologram-btn');
+                    if (!hologramBtn) return;
 
-                    // 获取当前股票的完整数据
-                    const stockData = window.ordMsgData[code];
-                    const qxList = stockData.QxList || []; // QxList数据（后端需传递）
-                    const usrVolList = stockData.UsrList?.vol || []; // 需要高亮的vol值列表（后端需传递）
+                    // 解析按钮上的股票数据（后端传递的ord_msg_inline数据）
+                    const ordInfo = JSON.parse(hologramBtn.getAttribute('data-ord-info'));
+                    const stockCode = hologramBtn.getAttribute('data-code');
+                    const stockName = ordInfo.name;
 
-                    // 步骤3：渲染弹窗标题
-                    hologramTitle.textContent = `全息数据 - ${code} ${stockData.name || ''}`;
+                    // 更新弹窗标题
+                    hologramTitle.textContent = `全息数据 - ${stockCode} ${stockName}`;
 
-                    // 步骤4：渲染QxList表格表头（10列，列名1-10）
-                    hologramQxThead.innerHTML = '';
-                    for (let col = 1; col <= 10; col++) {
-                        const th = document.createElement('th');
-                        th.textContent = col;
-                        hologramQxThead.appendChild(th);
-                    }
+                    // 生成【用户sysid → 高亮颜色】映射（按UsrList顺序分配）
+                    const sysidToColor = {};
+                    ordInfo.UsrList.forEach((usrItem, index) => {
+                        sysidToColor[usrItem.sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
+                    });
 
-                    // 步骤5：渲染QxList表格内容（每10列一行，不足补空）
-                    hologramQxTbody.innerHTML = '';
-                    const totalRows = Math.ceil(qxList.length / 10); // 计算总行数（10列/行）
-                    
-                    for (let row = 0; row < totalRows; row++) {
-                        const tr = document.createElement('tr');
-                        for (let col = 0; col < 10; col++) {
-                            const idx = row * 10 + col;
-                            const cellVal = qxList[idx] || ''; // 无数据时显示空字符串
-                            
-                            // 创建单元格并判断是否高亮
-                            const td = document.createElement('td');
-                            td.textContent = cellVal;
-                            if (usrVolList.includes(cellVal)) {
-                                td.classList.add('highlight-vol'); // 匹配则添加高亮
-                            }
-                            tr.appendChild(td);
-                        }
-                        hologramQxTbody.appendChild(tr);
-                    }
+                    // 2. 计算"剩手"：QxList首个高亮值前所有数据之和
+                    const remainingValue = calculateRemaining(ordInfo.QxList, ordInfo.UsrList);
+                    // 更新页面剩手显示
+                    const remainingElement = document.querySelector(`.remaining-count[data-code="${stockCode}"]`);
+                    if (remainingElement) remainingElement.textContent = remainingValue;
 
-                    // 步骤6：显示弹窗
-                    hologramModal.classList.remove('hidden');
+                    // 3. 渲染QxList表格（每行20个值，高亮匹配数据）
+                    renderQxListTable(ordInfo.QxList, ordInfo.UsrList, sysidToColor);
+
+                    // 4. 高亮当前股票的List50数据（匹配UsrList.vol的值）
+                    highlightList50(stockCode, ordInfo.UsrList, sysidToColor);
+
+                    // 显示弹窗
+                    hologramModal.style.display = 'flex';
                 });
-            });
+            }
 
-            // 步骤7：关闭全息弹窗（点击关闭按钮/弹窗外部）
-            closeHologramModal.addEventListener('click', () => {
-                hologramModal.classList.add('hidden');
-            });
-            hologramModal.addEventListener('click', (e) => {
-                if (e.target === hologramModal) { // 点击弹窗背景关闭
-                    hologramModal.classList.add('hidden');
+            // 工具函数1：计算剩手
+            function calculateRemaining(qxList, usrList) {
+                // 收集所有用户的vol值（转数字避免字符串比较问题）
+                const allVolValues = new Set();
+                usrList.forEach(usrItem => {
+                    usrItem.vol.forEach(vol => allVolValues.add(Number(vol)));
+                });
+
+                // 找到QxList中第一个高亮值的索引
+                const firstHighlightIndex = qxList.findIndex(val => allVolValues.has(Number(val)));
+
+                // 计算总和：有高亮值则求和前面所有，无则求和全部
+                const targetData = firstHighlightIndex !== -1 
+                    ? qxList.slice(0, firstHighlightIndex) 
+                    : qxList;
+
+                // 累加计算（空数据返回0）
+                return targetData.reduce((sum, val) => sum + (Number(val) || 0), 0);
+            }
+
+            // 工具函数2：渲染QxList表格（每行20个值）
+            function renderQxListTable(qxList, usrList, sysidToColor) {
+                hologramQxTbody.innerHTML = ''; // 清空原有内容
+                const itemsPerRow = 20; // 每行20个值
+
+                // 建立【vol值 → 用户sysid】映射（同一vol优先取第一个用户）
+                const volToSysid = {};
+                usrList.forEach(usrItem => {
+                    usrItem.vol.forEach(vol => {
+                        const volNum = Number(vol);
+                        if (!volToSysid[volNum]) volToSysid[volNum] = usrItem.sysid;
+                    });
+                });
+
+                // 循环生成表格行
+                for (let i = 0; i < qxList.length; i += itemsPerRow) {
+                    const row = document.createElement('tr');
+                    const rowData = qxList.slice(i, i + itemsPerRow); // 当前行数据
+
+                    rowData.forEach(val => {
+                        const td = document.createElement('td');
+                        td.textContent = val;
+                        // 表格单元格基础样式
+                        td.style.border = '1px solid #eee';
+                        td.style.padding = '4px 8px';
+                        td.style.textAlign = 'center';
+
+                        // 匹配vol值：添加高亮色
+                        const valNum = Number(val);
+                        if (volToSysid[valNum]) {
+                            td.style.backgroundColor = sysidToColor[volToSysid[valNum]];
+                            td.style.color = '#fff'; // 白色文字提高对比度
+                            td.style.fontWeight = 'bold'; // 加粗突出
+                        }
+
+                        row.appendChild(td);
+                    });
+
+                    hologramQxTbody.appendChild(row);
                 }
-            });
+            }
 
+            // 工具函数3：高亮List50表格数据
+            function highlightList50(stockCode, usrList, sysidToColor) {
+                // 找到当前股票的List50表格
+                const stockCard = document.querySelector(`.hologram-btn[data-code="${stockCode}"]`).closest('.stock-card');
+                const list50Tds = stockCard.querySelectorAll('.ord-msg-table td');
+                if (!list50Tds.length) return;
+
+                // 建立【vol值 → 用户sysid】映射
+                const volToSysid = {};
+                usrList.forEach(usrItem => {
+                    usrItem.vol.forEach(vol => {
+                        const volNum = Number(vol);
+                        if (!volToSysid[volNum]) volToSysid[volNum] = usrItem.sysid;
+                    });
+                });
+
+                // 逐个单元格处理高亮
+                list50Tds.forEach(td => {
+                    const valNum = Number(td.textContent.trim());
+                    if (volToSysid[valNum]) {
+                        // 匹配vol值：设置高亮
+                        td.style.backgroundColor = sysidToColor[volToSysid[valNum]];
+                        td.style.color = '#fff';
+                        td.style.fontWeight = 'bold';
+                    } else {
+                        // 不匹配：清除样式
+                        td.style.backgroundColor = '';
+                        td.style.color = '';
+                        td.style.fontWeight = '';
+                    }
+                });
+            }
+
+            // 5. 关闭弹窗（按钮点击）
+            if (closeHologramModal) {
+                closeHologramModal.addEventListener('click', () => {
+                    hologramModal.style.display = 'none';
+                });
+            }
+
+            // 6. 点击弹窗外部关闭（优化体验）
+            hologramModal.addEventListener('click', (e) => {
+                if (e.target === hologramModal) hologramModal.style.display = 'none';
+            });
         });
 
 
