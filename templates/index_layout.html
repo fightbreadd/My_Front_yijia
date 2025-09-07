@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>交易监控系统</title>
+    <title>Beta2-麦高数据看板</title>
     <!-- 引入Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 引入Font Awesome -->
@@ -262,6 +262,42 @@
                 font-size: 14px;
                 border: 1px solid #ccc;
                 border-radius: 4px;
+            }
+
+            /* 给搜索框添加基础外边框 */
+            .search-input {
+                /* 核心：边框（宽度 1px + 实线样式 + 灰色颜色，可按需修改） */
+                border: 1px solid #dcdcdc; 
+                /* 可选：添加内边距，让输入内容不贴边，更美观 */
+                padding: 3px 8px; 
+                /* 可选：设置输入框宽度（根据布局需求调整） */
+                width: 180px; 
+                /* 可选：圆角，让边框更柔和（不想圆角可删除） */
+                border-radius: 2px; 
+                /* 关键：避免边框导致输入框尺寸变大（适配布局） */
+                box-sizing: border-box; 
+            }
+
+            /* 可选优化：输入框聚焦时（点击输入时），边框变色提示 */
+            .search-input:focus {
+                /* 聚焦时边框变蓝色（突出交互状态） */
+                border-color: #409eff; 
+                /* 可选：添加轻微阴影，增强视觉层次 */
+                box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2); 
+                /* 清除默认聚焦outline（避免双重边框） */
+                outline: none; 
+            }
+
+            /* 给下拉框也加匹配的边框，保持样式统一 */
+            .filter-select {
+                border: 1px solid #dcdcdc;
+                padding: 3px 8px;
+                border-radius: 4px;
+                box-sizing: border-box;
+            }
+            .filter-select:focus {
+                border-color: #409eff;
+                outline: none;
             }
 
             /* Rank区域搜索框和统计行 */
@@ -723,6 +759,8 @@
                 border: 1px solid #fecdd3;
             }
 
+            /* 交易终端页面样式 */
+
             .main-container { @apply flex w-full; }
             .left-container { @apply w-[62%] flex flex-col h-[88vh] mr-4; }
             .left-top { @apply w-full h-full bg-white rounded-lg shadow p-4 overflow-auto; }
@@ -730,7 +768,7 @@
             .right-top { @apply w-full h-[70%] bg-white rounded-lg shadow p-4 overflow-auto; }
             .right-bottom { @apply w-full h-[30%] bg-white rounded-lg shadow p-4 mt-4 flex flex-col; }
             
-            .right-term-tab-header { @apply px-3 py-1.5 cursor-pointer transition-colors text-light-dark hover:text-primary text-sm; }
+            .right-term-tab-header { @apply px-3 py-0.5 cursor-pointer transition-colors text-light-dark hover:text-primary text-sm; }
             .right-term-tab-header.active { @apply text-primary border-b-2 border-primary font-medium; }
             .right-term-tab-content { @apply mt-2 flex-1 overflow-auto hidden; }
             .right-term-tab-content.active { @apply block; }
@@ -787,8 +825,7 @@
             }
 
             .ord-msg-table {
-                /* 缩小字体 */
-                font-size: 11px; /* 比text-sm更小 */
+                font-size: 14px;   /* 字体大小 */
                 border-collapse: collapse;
                 width: 100%;
             }
@@ -1029,6 +1066,7 @@
                             <button class="tab-btn active" data-target="pastHold" onclick="loadTableData('pastHold-table')">昨持仓</button>
                             <button class="tab-btn" data-target="currentHold" onclick="loadTableData('currentHold-table')">今持仓</button>
                             <button class="tab-btn" data-target="userOrder" onclick="loadTableData('userOrder-table')">策略统计</button>
+                            <button class="tab-btn" data-target="SellOrder" onclick="loadTableData('SellOrder-table')">卖出统计</button>
                             <button class="tab-btn" data-target="Upper20Close" onclick="loadTableData('Upper20Close-table')">20日收高</button>
                             <button class="tab-btn" data-target="rank-list" onclick="loadTableData('rank-list-table')">Rank</button>
                         </div>
@@ -1039,10 +1077,21 @@
                             <div class="tab-panel" id="pastHold">
                                 <div class="table-header-bar">
                                     <div class="flex items-center gap-2">
-                                        <select id="past-user-filter" onchange="filterPastHold()" class="filter-select">
-                                            <option value="" class="text-gray-500">全部</option>
-                                            <option value="SH">上海</option>
-                                            <option value="SZ">深圳</option>
+                                        <!-- 搜索框 -->
+                                        <input 
+                                            type="text" 
+                                            id="past-search" 
+                                            placeholder="请输入股票代码..." 
+                                            class="search-input" 
+                                            oninput="filterPastHold()"
+                                        >
+                                        <!-- 筛选下拉框 -->
+                                        <select 
+                                            id="past-user-filter" 
+                                            onchange="filterPastHold()" 
+                                            class="filter-select"
+                                        >
+                                            <option value="">全部</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1080,14 +1129,25 @@
                             <div class="tab-panel hidden" id="currentHold">
                                 <div class="table-header-bar">
                                     <div class="flex items-center gap-2">
-                                        <select id="current-user-filter" onchange="filterCurrentHold()" class="filter-select">
-                                            <option value="" class="text-gray-500">全部</option>
-                                            <option value="SH">上海</option>
-                                            <option value="SZ">深圳</option>
+                                        <!-- 搜索框 -->
+                                        <input 
+                                            type="text" 
+                                            id="current-search" 
+                                            placeholder="请输入股票代码..." 
+                                            class="search-input" 
+                                            oninput="filterCurrentHold()"
+                                        >
+                                        <!-- 筛选下拉框 -->
+                                        <select 
+                                            id="current-user-filter" 
+                                            onchange="filterCurrentHold()" 
+                                            class="filter-select"
+                                        >
+                                            <option value="">全部</option>
                                         </select>
                                     </div>
                                 </div>
-                                
+
                                 <div class="table-scrollable">
                                     <table class="data-table" id="currenthold">
                                         <thead>
@@ -1119,6 +1179,27 @@
                             
                             <!-- 策略统计表格 -->
                             <div class="tab-panel hidden" id="userOrder">
+                                <div class="table-header-bar">
+                                    <div class="flex items-center gap-2">
+                                        <!-- 搜索框 -->
+                                        <input 
+                                            type="text" 
+                                            id="userOrder-search" 
+                                            placeholder="请输入股票代码..." 
+                                            class="search-input" 
+                                            oninput="filterUserOrder()"
+                                        >
+                                        <!-- 筛选下拉框 -->
+                                        <select 
+                                            id="userOrder-filter" 
+                                            onchange="filterUserOrder()" 
+                                            class="filter-select"
+                                        >
+                                            <option value="">全部</option>
+                                        </select>
+                                    </div>
+                                </div>
+
                                 <div class="table-scrollable">
                                     <table class="data-table" id="userstr">
                                         <thead>
@@ -1140,6 +1221,66 @@
                                             {% endfor %}
                                         </tbody>
                                     </table>
+
+                                    <!-- 无结果提示 -->
+                                    <div class="table-empty-state no-result" id="userOrderNoResult">
+                                        <i class="fa fa-search-minus text-3xl mb-2 text-gray-400"></i>
+                                        <p>未找到匹配的用户策略数据</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 用户卖单表格 -->
+                            <div class="tab-panel hidden" id="SellOrder">
+                                <div class="table-header-bar">
+                                    <div class="flex items-center gap-2">
+                                        <!-- 搜索框 -->
+                                        <input 
+                                            type="text" 
+                                            id="sellOrder-search" 
+                                            placeholder="请输入股票代码..." 
+                                            class="search-input" 
+                                            oninput="filterSellOrder()"
+                                        >
+                                        <!-- 筛选下拉框 -->
+                                        <select 
+                                            id="sellOrder-filter" 
+                                            onchange="filterSellOrder()" 
+                                            class="filter-select"
+                                        >
+                                            <option value="">全部</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="table-scrollable">
+                                    <table class="data-table" id="sellord">
+                                        <thead>
+                                            <tr>
+                                                <th>用户名称</th>
+                                                <th>时间</th>
+                                                <th>股票代码</th>
+                                                <th>股票名称</th>
+                                                <th>数量</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for item in sellord %}
+                                            <tr>
+                                                <td>{{ item.user }}</td>
+                                                <td>{{ item.time }}</td>
+                                                <td>{{ item.symbol }}</td>
+                                                <td>{{ item.codename }}</td>
+                                                <td>{{ item.vol }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                    <!-- 无结果提示 -->
+                                    <div class="table-empty-state no-result" id="SellOrderNoResult">
+                                        <i class="fa fa-search-minus text-3xl mb-2 text-gray-400"></i>
+                                        <p>未找到匹配的卖出数据</p>
+                                    </div>
                                 </div>
                             </div>
                             
@@ -1594,27 +1735,26 @@
                                                     <div>
                                                         <span class="font-medium text-dark">{{ code }} - {{ data.name }}</span>
                                                     </div>
-                                                    <!-- 1. 剩手通过JS更新 -->
+                                                    <!-- 剩手：页面加载时自动计算并更新 -->
                                                     <div class="text-sm text-red-500 font-bold text-lg">
                                                         剩手: <span class="remaining-count" data-code="{{ code }}">0</span>
                                                     </div>
                                                     <div class="flex items-center space-x-1.5">
-                                                        <!-- 关闭/开启撤单按钮 -->
                                                         <button class="btn-sm {% if data.canceloff %}bg-primary text-white border border-primary{% else %}bg-danger text-white border border-danger{% endif %}">
                                                             {% if data.canceloff %}开启撤单{% else %}关闭撤单{% endif %}
                                                         </button>
-                                                        <!-- 2. 全息按钮：新增data-ord-info传递完整股票数据 -->
                                                         <button class="btn-sm hologram-btn bg-blue-100 text-blue-800 border border-blue-300 hover:bg-blue-200" 
                                                                 data-code="{{ code }}"
-                                                                data-ord-info='{{ data | tojson | safe }}'> <!-- 传递完整ord数据 -->
+                                                                data-ord-info='{{ data | tojson | safe }}'>
                                                             全息
                                                         </button>
-                                                        <!-- 撤单按钮 -->
                                                         <button class="btn-sm bg-green-100 text-green-800 border border-green-300 hover:bg-green-200">
                                                             撤单
                                                         </button>
                                                     </div>
                                                 </div>
+                                                <!-- 新增：List50表格上方图例（class="qx-legend"） -->
+                                                <!-- （JS会自动生成图例内容，此处仅为占位插入点） -->
                                                 <div class="overflow-x-auto">
                                                     <table class="term-data-table text-sm ord-msg-table">
                                                         <thead></thead>
@@ -1624,7 +1764,6 @@
                                                                 {% for j in range(10) %}
                                                                     {% set idx = i*10 + j %}
                                                                     {% set cell_val = data.List50[idx] if idx < data.List50|length else '' %}
-                                                                    <!-- 3. JS动态高亮 -->
                                                                     <td>{{ cell_val }}</td>
                                                                 {% endfor %}
                                                             </tr>
@@ -1636,7 +1775,6 @@
                                             {% endfor %}
                                         </div>
                                     {% else %}
-                                        <!-- 空数据提示 -->
                                         <div class="flex items-center justify-center h-full text-light-dark">
                                             {% if not isconfig %}
                                             <span><i class="fa fa-info-circle mr-2"></i>请先配置显示账户</span>
@@ -1647,7 +1785,6 @@
                                     {% endif %}
                                 </div>
 
-                
                                 <!-- 买入界面内容 -->
                                 <div class="term-tab-content" id="buy-order">
                                     <div class="flex items-center justify-center h-full text-light-dark">
@@ -1659,17 +1796,16 @@
 
                         <!-- 全息弹窗 -->
                         <div class="term-modal-overlay" id="hologram-modal" style="display: none; align-items: center; justify-content: center; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); z-index: 1000;">
-                            <!-- 弹窗内容区：核心修改宽高为80%视口尺寸，去掉原宽度限制 -->
                             <div class="term-modal-content" style="
                                 background: #fff; 
-                                padding: 24px; /* 轻微调大内边距，提升内容呼吸感 */
+                                padding: 24px; 
                                 border-radius: 4px; 
-                                width: 80vw; /* 占屏幕宽度80%（视口宽度单位，适配不同屏幕） */
-                                height: 80vh; /* 占屏幕高度80%（视口高度单位） */
-                                max-width: 95vw; /* 小屏幕下最大宽度限制，避免溢出 */
-                                max-height: 95vh; /* 小屏幕下最大高度限制，避免溢出 */
-                                overflow-y: auto; /* 内容超出时垂直滚动 */
-                                box-sizing: border-box; /* 确保padding不影响宽高计算 */
+                                width: 80vw; 
+                                height: 80vh; 
+                                max-width: 95vw; 
+                                max-height: 95vh; 
+                                overflow-y: auto; 
+                                box-sizing: border-box;
                             ">
                                 <div class="flex justify-between items-center mb-4">
                                     <h2 class="text-lg font-bold text-dark" id="hologram-title">[股票代码] - 全息数据</h2>
@@ -1677,8 +1813,9 @@
                                         <i class="fa fa-times text-xl"></i>
                                     </button>
                                 </div>
+                                <!-- 新增：QxList表格上方图例（class="qx-legend"） -->
+                                <!-- （JS会自动生成图例内容，此处仅为占位插入点） -->
                                 <div class="mb-4 overflow-x-auto">
-                                    <!-- QxList表格：添加基础样式确保清晰 -->
                                     <table class="term-data-table text-sm" id="hologram-qx-table" style="width: 100%; border-collapse: collapse;">
                                         <tbody id="hologram-qx-tbody">
                                             <!-- JS动态渲染 -->
@@ -1719,7 +1856,8 @@
                                                     <th>名称</th>
                                                     <th>可卖量</th>
                                                     <th>当前量</th>
-                                                    <th>市值</th>
+                                                    <th>市值(万)</th>
+                                                    <th>成本</th>
                                                     <th>盈亏</th>
                                                     <th>操作</th>
                                                 </tr>
@@ -1733,19 +1871,22 @@
                                                     data-codename="{{ item.codename }}"
                                                     data-sellable="{{ item.sellable }}"
                                                     data-curvol="{{ item.curvol }}"
-                                                    data-cost="{{ item.cost }}">
+                                                    data-cost="{{ item.cost }}"
+                                                    data-uplimit="{{ item.uplimit }}" 
+                                                    data-downlimit="{{ item.downlimit }}"> 
                                                     <td>{{ item.usr }}</td>
                                                     <td>{{ item.code }}</td>
                                                     <td>{{ item.codename }}</td>
                                                     <td>{{ item.sellable }}</td>
                                                     <td>{{ item.curvol }}</td>
                                                     <td>{{ "%.2f"|format(item.value) }}</td>
+                                                    <td>{{ "%.2f"|format(item.cost) }}</td>
                                                     <td class="{% if item.profit >= 0 %}text-danger{% else %}text-success{% endif %}">
                                                         {{ "%.2f"|format(item.profit) }}
                                                     </td>
                                                     <td>
                                                         {% if item.sellable > 0 %}
-                                                            <!-- 核心修改2：右侧持仓按钮（状态切换） -->
+                                                            <!-- 右侧持仓按钮 -->
                                                             <!-- 根据 item.off（对应Hold[off]）切换文本和样式 -->
                                                             <button class="btn-sm {% if item.off %}bg-primary text-white border border-primary{% else %}bg-danger text-white border border-danger{% endif %}">
                                                                 {% if item.off %}启动卖出{% else %}关闭卖出{% endif %}
@@ -1946,60 +2087,150 @@
                                     {% endif %}
                                 </div>
                             </div>
-                
+                            
                             <!-- 右侧下半部分：选项卡（卖出 + 消息列表，互斥切换） -->
                             <div class="right-bottom">
                                 <!-- 选项卡头部 -->
                                 <div class="flex border-b border-gray-200">
-                                    <div class="right-term-tab-header active" data-right-tab="sell">
+                                    <!-- 减少 padding-y 从默认值（通常是0.75rem/12px以上）改为 0.25rem（4px），缩短整体高度 -->
+                                    <div class="right-term-tab-header active py-1.5 px-3" data-right-tab="sell">
                                         <i class="fa fa-sign-out mr-1"></i>卖出
                                     </div>
-                                    <div class="right-term-tab-header" data-right-tab="message">
+                                    <div class="right-term-tab-header py-1.5 px-3" data-right-tab="message">
                                         <i class="fa fa-bell mr-1"></i>消息列表
                                     </div>
                                 </div>
-                
+
                                 <!-- 选项卡1：卖出（默认激活显示） -->
                                 <div class="right-term-tab-content active" id="sell-tab">
-                                    <form id="sell-form" class="space-y-2 text-xs h-full overflow-y-auto pr-1">
-                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                            <div>
-                                                <label class="block text-light-dark mb-0.5 text-xs">股票代码</label>
-                                                <input type="text" id="sell-code" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" readonly placeholder="请选择持仓股票">
+                                    <form id="sell-form" class="space-y-4 text-xs h-full overflow-y-auto pr-1">
+                                        <!-- 上部分：股票基础信息 + 用户选择（2. 调整各元素宽度分配） -->
+                                        <div class="grid grid-cols-1 md:grid-cols-12 gap-1 items-center mb-1 w-full" id="stock-info-container">
+                                            <!-- 股票代码：调整为合适比例 -->
+                                            <div class="md:col-span-2 px-1.5 py-0.5 text-sm bg-gray-50 hidden" id="sell-code">
+                                                <!-- JS动态填充内容 -->
                                             </div>
-                                            <div>
-                                                <label class="block text-light-dark mb-0.5 text-xs">股票名称</label>
-                                                <input type="text" id="sell-codename" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" readonly placeholder="请选择持仓股票">
+                                            <!-- 股票名称：调整为合适比例 -->
+                                            <div class="md:col-span-2 px-1.5 py-0.5 text-sm bg-gray-50 hidden" id="sell-codename">
+                                                <!-- JS动态填充内容 -->
                                             </div>
-                                            <div>
-                                                <label class="block text-light-dark mb-0.5 text-xs">当前用户</label>
-                                                <input type="text" id="sell-usr" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" readonly placeholder="请选择持仓股票">
+                                            <!-- 涨停价：调整宽度比例 -->
+                                            <div class="md:col-span-2 flex items-center px-1.5 py-0.5 text-sm bg-gray-50">
+                                                <span class="mr-1">涨停</span>
+                                                <span class="text-red-500" id="sell-uplimit">--</span>
                                             </div>
-                                            <div>
-                                                <label class="block text-light-dark mb-0.5 text-xs">可卖数量</label>
-                                                <input type="text" id="sell-sellable" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" readonly placeholder="请选择持仓股票">
+                                            <!-- 跌停价：调整宽度比例 -->
+                                            <div class="md:col-span-2 flex items-center px-1.5 py-0.5 text-sm bg-gray-50">
+                                                <span class="mr-1">跌停</span>
+                                                <span class="text-green-500" id="sell-downlimit">--</span>
+                                            </div>
+                                            <!-- 用户下拉框：调整宽度以占满剩余空间 -->
+                                            <div class="md:col-span-3">
+                                                <select id="sell-usr-select" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-sm">
+                                                    <!-- JS 动态生成选项 -->
+                                                </select>
                                             </div>
                                         </div>
-                                        <div class="space-y-1.5">
-                                            <div>
-                                                <label class="block text-light-dark mb-0.5 text-xs">卖出数量</label>
-                                                <div class="flex items-center">
-                                                    <input type="number" id="sell-vol" class="flex-1 px-1.5 py-0.5 border border-gray-300 rounded text-xs" min="1" max="0" placeholder="请输入数量" disabled>
-                                                    <button type="button" id="fill-max-vol" class="ml-1 px-1.5 py-0.5 bg-primary/10 text-primary rounded hover:bg-primary/20 transition-colors text-xs" disabled>
-                                                        最大可卖
-                                                    </button>
+
+                                        <!-- 中间部分：策略 + 自动卖（数量输入框加宽，取消时间标签） -->
+                                        <div class="space-y-3 mb-1">
+                                            <!-- 第一排：跟盘价 + 限价 + 限仓 -->
+                                            <div class="flex flex-wrap items-center justify-between">
+                                                <div class="w-[70%] grid grid-cols-1 md:grid-cols-3 gap-2">
+                                                    <!-- 跟盘价 -->
+                                                    <div class="flex items-center">
+                                                        <label class="text-light-dark mr-2 text-xs">跟盘价</label>
+                                                        <select id="sell-follow-price" class="flex-1 px-1.5 py-0.5 border border-gray-300 rounded text-xs">
+                                                            <!-- JS 动态生成“买1-买10” -->
+                                                        </select>
+                                                    </div>
+                                                    <!-- 限价 -->
+                                                    <div class="flex items-center">
+                                                        <!-- <label class="text-light-dark mr-2 text-xs">限价</label>
+                                                        <input type="text" id="sell-limit-price" class="w-16 px-1.5 py-0.5 border border-gray-300 rounded text-xs" placeholder="价格"> -->
+                                                        <label for="sell-price-specified" class="text-light-dark mr-2 text-xs">限价</label>
+                                                        <input type="number" id="sell-price-middle" class="w-20 px-1.5 py-0.5 border border-gray-300 rounded text-xs" step="0.01" min="0" placeholder="输入价格">
+                                                    </div>
+                                                    <!-- 限仓 -->
+                                                    <div class="flex items-center">
+                                                        <label class="text-light-dark mr-2 text-xs">限仓</label>
+                                                        <select id="sell-position-limit" class="flex-1 px-1.5 py-0.5 border border-gray-300 rounded text-xs">
+                                                            <!-- JS 动态生成“1/1-1/5” -->
+                                                        </select>
+                                                    </div>
                                                 </div>
                                             </div>
-                                            <div>
-                                                <label class="block text-light-dark mb-0.5 text-xs">卖出价格</label>
-                                                <input type="number" id="sell-price" class="w-full px-1.5 py-0.5 border border-gray-300 rounded text-xs" step="0.01" min="0" placeholder="请输入价格" disabled>
+                                            <!-- 第二排：策略 + 数量（加宽输入框+股） + 时间（取消标签+短输入框+毫秒） -->
+                                            <div class="flex flex-wrap items-center justify-between">
+                                                <div class="w-[70%] grid grid-cols-1 md:grid-cols-3 gap-2">
+                                                    <!-- 策略 -->
+                                                    <div class="flex items-center">
+                                                        <label class="text-light-dark mr-2 text-xs"></label>
+                                                        <select id="sell-strategy" class="flex-1 px-1.5 py-0.5 border border-gray-300 rounded text-xs">
+                                                            <option value="定时定量">定时定量</option>
+                                                            <!-- 可扩展其他策略 -->
+                                                        </select>
+                                                    </div>
+                                                    <!-- 数量（加宽输入框） -->
+                                                    <div class="flex items-center">
+                                                        <label class="text-light-dark mr-2 text-xs">数量</label>
+                                                        <input type="number" id="sell-vol-middle" class="w-20 px-1.5 py-0.5 border border-gray-300 rounded text-xs" min="1" placeholder="股数">
+                                                        <span class="ml-1 text-light-dark text-xs">股</span>
+                                                    </div>
+                                                    <!-- 时间（取消“时间”标签，仅保留输入框+毫秒） -->
+                                                    <div class="flex items-center">
+                                                        <input type="number" id="sell-time-middle" class="w-16 px-1.5 py-0.5 border border-gray-300 rounded text-xs" min="1" placeholder="时长">
+                                                        <span class="ml-1 text-light-dark text-xs">毫秒</span>
+                                                    </div>
+                                                </div>
+                                                <!-- 自动卖按钮 -->
+                                                <button type="button" id="auto-sell-btn" class="px-4 py-1 bg-primary text-white rounded hover:bg-primary/90  hover:shadow-md transition-colors text-xs ml-2">
+                                                    自动卖
+                                                </button>
                                             </div>
                                         </div>
-                                        <button type="submit" id="sell-submit" class="w-full py-1.5 bg-danger text-white rounded hover:bg-danger/90 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed text-xs mt-1">
-                                            <i class="fa fa-paper-plane mr-1"></i>提交卖出委托
-                                        </button>
+
+                                        <!-- 下部分：按股数/仓位 + 手动卖 -->
+                                        <div class="space-y-3">
+                                            <!-- 按股数/仓位选择 -->
+                                            <div class="flex flex-wrap items-center">
+                                                <!-- 按股数 -->
+                                                <div class="flex items-center mr-6">
+                                                    <input type="radio" id="sell-by-vol" name="sell-mode" value="vol" checked class="mr-1" data-sell-type="full-vol">
+                                                    <label for="sell-by-vol" class="text-light-dark text-xs mr-2">按数量</label>
+                                                    <input type="number" id="sell-vol-bottom" class="w-20 px-1.5 py-0.5 border border-gray-300 rounded text-xs" min="1" placeholder="全部">
+                                                    <span class="ml-1 text-light-dark text-xs">股</span>
+                                                </div>
+                                                <!-- 按仓位 -->
+                                                <div class="flex items-center">
+                                                    <input type="radio" id="sell-by-position" name="sell-mode" value="position" class="mr-1">
+                                                    <label for="sell-by-position" class="text-light-dark text-xs mr-2">按仓位</label>
+                                                    <input type="number" id="sell-position-bottom" class="w-20 px-1.5 py-0.5 border border-gray-300 rounded text-xs" min="1" max="100">
+                                                    <span class="ml-1 text-light-dark text-xs">%</span>
+                                                </div>
+                                            </div>
+                                            <!-- 指定价格 -->
+                                            <div class="flex items-center justify-between">
+                                                <div class="flex items-center">
+                                                    <label for="sell-price-specified" class="text-light-dark text-xs mr-2">指定价格</label>
+                                                    <input type="number" id="sell-price-specified" class="w-20 px-1.5 py-0.5 border border-gray-300 rounded text-xs" step="0.01" min="0" placeholder="输入价格">
+                                                </div>
+                                                <!-- 手动卖按钮 -->
+                                                <button type="button" id="manual-sell-btn" class="px-4 py-1 bg-secondary text-white rounded hover:bg-secondary/90 hover:shadow-md transition-colors text-xs">
+                                                    手动卖
+                                                </button>
+                                            </div>
+                                        </div>
                                     </form>
                                 </div>
+
+                                <script>
+                                    // 暴露后端数据给 JS
+                                    window.userSyslist = {{ syslist|tojson }};
+                                    window.accInfo = {{ acc_info|tojson }};
+                                    // 存储当前选中持仓的可卖量（用于填充“按股数”）
+                                    let currentSellable = 0;
+                                </script>
                 
                                 <!-- 选项卡2：消息列表（默认隐藏，点击切换显示） -->
                                 <div class="right-term-tab-content" id="message-tab">
@@ -2063,7 +2294,7 @@
         toggleBtn.addEventListener('click', () => {
             const isCollapsed = sidebar.classList.toggle('collapsed');
             
-            // ① 切换导航栏宽度
+            // 切换导航栏宽度
             if (isCollapsed) {
                 sidebar.style.width = '4rem'; // 折叠宽度（w-16）
                 mainContent.style.marginLeft = '4rem'; // 主内容区左间距同步
@@ -2407,62 +2638,250 @@
                 });
             });
 
+
             // 5. 持仓点击联动（填充卖出表单）
             const holdTable = document.querySelector('#trade_hold .term-data-table tbody');
             if (holdTable) {
                 holdTable.addEventListener('click', function(e) {
                     const row = e.target.closest('tr');
                     if (row) {
+                        // 1. 获取持仓行数据
                         const usr = row.getAttribute('data-usr');
                         const code = row.getAttribute('data-code');
                         const codename = row.getAttribute('data-codename');
-                        const sellable = row.getAttribute('data-sellable');
+                        currentSellable = parseInt(row.getAttribute('data-sellable')) || 0;
                         const cost = row.getAttribute('data-cost');
+                        const uplimit = row.getAttribute('data-uplimit');
+                        const downlimit = row.getAttribute('data-downlimit');
 
-                        document.getElementById('sell-code').value = code;
-                        document.getElementById('sell-codename').value = codename;
-                        document.getElementById('sell-usr').value = usr;
-                        document.getElementById('sell-sellable').value = sellable;
+                        // 2. 填充【上部分】：显示代码、名称，涨跌停颜色区分
+                        const sellCodeEl = document.getElementById('sell-code');
+                        const sellCodenameEl = document.getElementById('sell-codename');
+                        sellCodeEl.textContent = code || '--';
+                        sellCodenameEl.textContent = codename || '--';
+                        sellCodeEl.classList.remove('hidden');
+                        sellCodenameEl.classList.remove('hidden');
 
-                        const sellVol = document.getElementById('sell-vol');
-                        const sellPrice = document.getElementById('sell-price');
-                        const fillMaxVol = document.getElementById('fill-max-vol');
-                        const sellSubmit = document.getElementById('sell-submit');
+                        // 涨跌停保持颜色（未选择时已默认红色/绿色）
+                        document.getElementById('sell-uplimit').textContent = uplimit || '--';
+                        document.getElementById('sell-downlimit').textContent = downlimit || '--';
 
-                        sellVol.disabled = false;
-                        sellPrice.disabled = false;
-                        fillMaxVol.disabled = false;
-                        sellSubmit.disabled = false;
-                        sellVol.max = sellable;
-                        sellVol.placeholder = `1-${sellable}`;
-                        sellPrice.value = parseFloat(cost).toFixed(2);
+                        // 3. 填充【用户下拉框】
+                        const usrSelect = document.getElementById('sell-usr-select');
+                        usrSelect.innerHTML = '';
+                        const allOption = document.createElement('option');
+                        allOption.value = '全部';
+                        allOption.textContent = '全部';
+                        allOption.selected = true;
+                        usrSelect.appendChild(allOption);
+                        window.userSyslist.forEach(sysid => {
+                            const username = window.accInfo[sysid];
+                            if (username) {
+                                const option = document.createElement('option');
+                                option.value = username;
+                                option.textContent = username;
+                                usrSelect.appendChild(option);
+                            }
+                        });
+
+                        // 4. 填充【中间部分】
+                        // 跟盘价默认“买1”
+                        const followPriceSelect = document.getElementById('sell-follow-price');
+                        followPriceSelect.innerHTML = '';
+                        for (let i = 1; i <= 10; i++) {
+                            const option = document.createElement('option');
+                            option.value = `买${i}`;
+                            option.textContent = `买${i}`;
+                            followPriceSelect.appendChild(option);
+                        }
+                        followPriceSelect.value = '买1';
+
+                        // 限仓默认“1/1”
+                        const positionLimitSelect = document.getElementById('sell-position-limit');
+                        positionLimitSelect.innerHTML = '';
+                        for (let i = 1; i <= 5; i++) {
+                            const option = document.createElement('option');
+                            option.value = `1/${i}`;
+                            option.textContent = `1/${i}`;
+                            positionLimitSelect.appendChild(option);
+                        }
+                        positionLimitSelect.value = '1/1';
+
+                        // 数量填充可卖量/10(取整千),时间默认3000
+                        const tenthOfSellable = currentSellable / 10;
+                        const roundedToThousand = Math.ceil(tenthOfSellable / 1000) * 1000;
+                        const defaultVolume = Math.max(roundedToThousand, 1000);
+                        
+                        document.getElementById('sell-vol-middle').value = defaultVolume;
+                        document.getElementById('sell-time-middle').value = 3000;
+
+                        // 5. 填充【下部分】
+                        document.getElementById('sell-vol-bottom').value = currentSellable || 0;
+                        document.getElementById('sell-price-specified').value = (cost ? parseFloat(cost).toFixed(2) : 0);
+
+                        // 6. 启用所有控件
+                        document.querySelectorAll('#sell-form input, #sell-form select, #auto-sell-btn, #manual-sell-btn').forEach(el => {
+                            el.disabled = false;
+                        });
                     }
                 });
             }
 
-            // 6. 填充最大可卖数量
-            document.getElementById('fill-max-vol').addEventListener('click', function() {
-                const sellable = document.getElementById('sell-sellable').value;
-                document.getElementById('sell-vol').value = sellable;
-            });
+            // 6. 点击“按股数”单选框填充全部可卖量
+            const sellByVolRadio = document.getElementById('sell-by-vol');
+            if (sellByVolRadio) {
+                sellByVolRadio.addEventListener('change', function() {
+                    if (this.checked && currentSellable > 0) {
+                        document.getElementById('sell-vol-bottom').value = currentSellable;
+                    }
+                });
+            }
 
-            // 7. 卖出表单提交
-            document.getElementById('sell-form').addEventListener('submit', function(e) {
-                e.preventDefault();
-                const code = document.getElementById('sell-code').value;
-                const vol = document.getElementById('sell-vol').value;
-                const price = document.getElementById('sell-price').value;
-
-                if (!vol || !price) {
-                    alert('请填写完整的卖出数量和价格');
-                    return;
-                }
-
-                alert(`卖出委托已提交：\n股票代码:${code}\n卖出数量:${vol}\n卖出价格:${price}`);
+            // 初始化：未选择持仓时的状态
+            document.addEventListener('DOMContentLoaded', function() {
+                // 禁用所有控件
+                document.querySelectorAll('#sell-form input, #sell-form select, #auto-sell-btn, #manual-sell-btn').forEach(el => {
+                    el.disabled = true;
+                });
+                // 隐藏股票代码和名称
+                document.getElementById('sell-code').classList.add('hidden');
+                document.getElementById('sell-codename').classList.add('hidden');
+                // 初始化用户下拉框（仅“全部”）
+                const usrSelect = document.getElementById('sell-usr-select');
+                usrSelect.innerHTML = '';
+                const allOption = document.createElement('option');
+                allOption.value = '全部';
+                allOption.textContent = '全部';
+                allOption.selected = true;
+                usrSelect.appendChild(allOption);
+                // 初始化涨跌停颜色（未选择时已为红色/绿色）
+                document.getElementById('sell-uplimit').classList.add('text-red-500');
+                document.getElementById('sell-downlimit').classList.add('text-green-500');
             });
 
             // ======================================
-            // 8. 全息弹窗
+            // 工具函数（图例生成、剩手计算复用）
+            // ======================================
+            // 8.1. 生成图例HTML（接收UsrList，返回图例DOM结构）
+            function generateLegendHtml(usrList) {
+                if (!usrList || usrList.length === 0) {
+                    return '<div class="qx-legend-item">无用户数据</div>';
+                }
+                let legendHtml = '';
+                usrList.forEach((usrItem, index) => {
+                    // 取用户对应的高亮色（循环复用颜色列表）
+                    const color = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
+                    // 格式化vol列表（空数组显示为[]）
+                    const volStr = usrItem.vol?.length ? `[${usrItem.vol.join(', ')}]` : '[]';
+                    // 单个图例项：文本背景色（无前置色块），白色文字保证对比度
+                    legendHtml += `
+                        <div class="qx-legend-item" style="display:flex; align-items:center; gap:6px;">
+                            <span style="
+                                background:${color}; /* 颜色涂在文本底部（背景色） */
+                                color:#fff; /* 白色文字，避免深色背景下看不清 */
+                                padding: 2px 6px; /* 内边距，让背景色完整包裹文本 */
+                                border-radius:2px; /* 轻微圆角，优化视觉 */
+                                font-size:13px; /* 字体 */ 
+                                white-space:nowrap; /* 文本不换行，保持整齐 */
+                                cursor: default;
+                                transition: opacity 0.2s ease; /* 交互效果 */
+                            ">${usrItem.usr}:${volStr}</span>
+                        </div>
+                    `;
+                });
+                return legendHtml;
+            }
+
+            // 8.2. 页面加载时初始化所有股票的剩手显示
+            function initRemainingCounts() {
+                const hologramBtns = document.querySelectorAll('.hologram-btn');
+                hologramBtns.forEach(btn => {
+                    try {
+                        // 解析股票完整数据
+                        const ordInfo = JSON.parse(btn.getAttribute('data-ord-info'));
+                        const stockCode = btn.getAttribute('data-code');
+                        // 校验数据完整性
+                        if (ordInfo?.QxList && ordInfo?.UsrList) {
+                            // 调用原有计算逻辑得到剩手
+                            const remainingValue = calculateRemaining(ordInfo.QxList, ordInfo.UsrList);
+                            // 更新页面显示
+                            const remainingElement = document.querySelector(`.remaining-count[data-code="${stockCode}"]`);
+                            if (remainingElement) remainingElement.textContent = remainingValue;
+                        }
+                    } catch (e) {
+                        console.error(`股票${btn?.getAttribute('data-code')}剩手计算失败：`, e);
+                    }
+                });
+            }
+
+            // 8.3. 页面加载时初始化所有StockCard的List50上方图例
+            function initStockCardLegends() {
+                const stockCards = document.querySelectorAll('.stock-card');
+                stockCards.forEach(card => {
+                    try {
+                        const hologramBtn = card.querySelector('.hologram-btn');
+                        if (!hologramBtn) return;
+                        
+                        const ordInfo = JSON.parse(hologramBtn.getAttribute('data-ord-info'));
+                        if (!ordInfo?.UsrList) return;
+
+                        // 创建图例容器（class="qx-legend"）
+                        const legendContainer = document.createElement('div');
+                        legendContainer.className = 'qx-legend';
+                        legendContainer.style.cssText = `
+                            display:flex; 
+                            gap:15px; 
+                            margin-bottom:8px; 
+                            padding:8px; 
+                            background:#f5f5f5; 
+                            border-radius:4px;
+                            flex-wrap:wrap; /* 小屏幕自动换行 */
+                        `;
+                        // 填充图例内容
+                        legendContainer.innerHTML = generateLegendHtml(ordInfo.UsrList);
+
+                        // 插入到List50表格上方
+                        const list50Container = card.querySelector('.overflow-x-auto');
+                        if (list50Container) {
+                            list50Container.parentNode.insertBefore(legendContainer, list50Container);
+                        }
+                    } catch (e) {
+                        console.error('StockCard图例生成失败:', e);
+                    }
+                });
+            }
+
+            // 8.4. 页面加载时自动高亮所有List50表格（无需点击全息按钮）
+            function initList50Highlight() {
+                const stockCards = document.querySelectorAll('.stock-card');
+                stockCards.forEach(card => {
+                    try {
+                        // 1. 获取当前股票的完整数据（从hologram-btn的data-ord-info中解析）
+                        const hologramBtn = card.querySelector('.hologram-btn');
+                        if (!hologramBtn) return;
+                        
+                        const ordInfo = JSON.parse(hologramBtn.getAttribute('data-ord-info'));
+                        const stockCode = hologramBtn.getAttribute('data-code');
+                        // 校验数据完整性（必须有UsrList才能生成高亮映射）
+                        if (!ordInfo?.UsrList || !ordInfo?.List50) return;
+
+                        // 2. 生成【用户sysid → 高亮颜色】映射（与全息弹窗逻辑一致）
+                        const sysidToColor = {};
+                        ordInfo.UsrList.forEach((usrItem, index) => {
+                            sysidToColor[usrItem.sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
+                        });
+
+                        // 3. 调用原有高亮函数，直接触发List50高亮
+                        highlightList50(stockCode, ordInfo.UsrList, sysidToColor);
+                    } catch (e) {
+                        console.error(`股票${card?.querySelector('.hologram-btn')?.getAttribute('data-code')}List50高亮失败：`, e);
+                    }
+                });
+            }
+
+
+            // ======================================
+            // 8.5. 全息弹窗
             // ======================================
             const hologramModal = document.getElementById('hologram-modal');
             const closeHologramModal = document.getElementById('close-hologram-modal');
@@ -2472,13 +2891,13 @@
 
             // 定义不同用户的高亮颜色列表（可按需扩展）
             const USER_HIGHLIGHT_COLORS = [
-                '#e74c3c', // 红色（用户1）
-                '#2ecc71', // 绿色（用户2）
-                '#3498db', // 蓝色（用户3）
-                '#f39c12', // 橙色（用户4）
-                '#9b59b6', // 紫色（用户5）
-                '#1abc9c', // 青绿色（用户6）
-                '#e67e22'  // 深橙色（用户7）
+                '#e74c3c', // 红色
+                '#9b59b6', // 紫色
+                '#3498db', // 蓝色
+                '#f39c12', // 橙色
+                '#4682B4', // 钢蓝色
+                '#8d6e63', // 棕色
+                '#00FFFF'  // 青色
             ];
 
             // 1. 点击全息按钮：打开弹窗+数据渲染
@@ -2501,11 +2920,27 @@
                         sysidToColor[usrItem.sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
                     });
 
-                    // 2. 计算"剩手"：QxList首个高亮值前所有数据之和
-                    const remainingValue = calculateRemaining(ordInfo.QxList, ordInfo.UsrList);
-                    // 更新页面剩手显示
-                    const remainingElement = document.querySelector(`.remaining-count[data-code="${stockCode}"]`);
-                    if (remainingElement) remainingElement.textContent = remainingValue;
+
+                    // 生成全息弹窗内的QxList上方图例
+                    const qxTableContainer = document.querySelector('#hologram-modal .mb-4.overflow-x-auto');
+                    if (qxTableContainer) {
+                        const oldLegend = qxTableContainer.parentNode.querySelector('.qx-legend');
+                        if (oldLegend) oldLegend.remove();
+
+                        const modalLegend = document.createElement('div');
+                        modalLegend.className = 'qx-legend';
+                        modalLegend.style.cssText = `
+                            display:flex; 
+                            gap:12px; 
+                            margin-bottom:8px; 
+                            padding:8px; 
+                            background:#f5f5f5; 
+                            border-radius:4px;
+                            flex-wrap:wrap;
+                        `;
+                        modalLegend.innerHTML = generateLegendHtml(ordInfo.UsrList); // 核心变更：使用新图例样式
+                        qxTableContainer.parentNode.insertBefore(modalLegend, qxTableContainer);
+                    }
 
                     // 3. 渲染QxList表格（每行20个值，高亮匹配数据）
                     renderQxListTable(ordInfo.QxList, ordInfo.UsrList, sysidToColor);
@@ -2624,6 +3059,24 @@
             hologramModal.addEventListener('click', (e) => {
                 if (e.target === hologramModal) hologramModal.style.display = 'none';
             });
+
+
+            document.addEventListener('keydown', function(e) {
+                // 兼容不同浏览器的ESC键值（Escape/Esc）
+                if (['Escape', 'Esc'].includes(e.key)) {
+                    // 仅当弹窗显示时触发关闭
+                    if (hologramModal.style.display === 'flex') {
+                        hologramModal.style.display = 'none';
+                    }
+                }
+            });
+
+            // ======================================
+            // 初始化执行（页面加载完成后触发）
+            // ======================================
+            initRemainingCounts();      // 初始化剩手显示
+            initStockCardLegends();     // 初始化StockCard图例
+            initList50Highlight();      // 初始化List50高亮
         });
 
 
@@ -3876,70 +4329,136 @@
         // 普通表格部分
 
         // 通用市场筛选函数（支持所有表格复用，可指定股票代码列位置）
-        function filterTableByMarket(tableId, filterId, emptyStateId, marketRule, stockCodeColumnIndex) {
-            const filterVal = document.getElementById(filterId).value;
+        function filterTableByMarket(
+            tableId,                // 表格ID
+            searchId = null,        // 搜索框ID（可选，默认null）
+            filterId,               // 筛选下拉框ID
+            emptyStateId,           // 无结果提示元素ID
+            marketFilterFn,         // 市场匹配规则函数
+            stockCodeColumnIndex,   // 股票代码列索引
+        ) {
+            // 获取基础元素
+            const filterVal = document.getElementById(filterId)?.value || '';
             const table = document.getElementById(tableId);
-            const rows = table.querySelectorAll('tbody tr');
+            const rows = table ? table.querySelectorAll('tbody tr') : [];
             const emptyState = document.getElementById(emptyStateId);
             let visibleRowCount = 0;
 
-            // 显示筛选加载反馈
-            emptyState.innerHTML = '<i class="fa fa-spinner fa-spin text-3xl mb-2 text-gray-400"></i><p>筛选中...</p>';
-            emptyState.style.display = 'flex';
+            // 处理空状态初始显示
+            if (emptyState) emptyState.style.display = 'none';
+            // 表格不存在或无数据行时直接返回
+            if (!rows.length) return;
 
-            // 执行筛选（使用指定的股票代码列索引）
-            rows.forEach(row => {
-                // 根据传入的列索引获取股票代码（nth-child从1开始计数）
-                const stockCode = row.querySelector(`td:nth-child(${stockCodeColumnIndex})`).textContent.trim();
-                const isMatch = filterVal === "" ? true : marketRule(filterVal, stockCode);
-                
-                row.style.display = isMatch ? 'table-row' : 'none';
-                if (isMatch) visibleRowCount++;
-            });
+            // 分支1：无搜索框（searchId为null）
+            if (searchId === null) {
+                // 显示筛选加载反馈
+                if (emptyState) {
+                    emptyState.innerHTML = '<i class="fa fa-spinner fa-spin text-3xl mb-2 text-gray-400"></i><p>筛选中...</p>';
+                    emptyState.style.display = 'flex';
+                }
 
-            // 处理无结果状态
-            if (visibleRowCount === 0) {
-                emptyState.innerHTML = '<i class="fa fa-search-minus text-3xl mb-2 text-gray-400"></i><p>未找到匹配数据</p>';
-                emptyState.style.display = 'flex';
-            } else {
-                emptyState.style.display = 'none';
+                rows.forEach(row => {
+                    // 根据指定列索引获取股票代码（nth-child从1开始计数）
+                    const stockCodeEl = row.querySelector(`td:nth-child(${stockCodeColumnIndex})`);
+                    if (!stockCodeEl) return; // 跳过结构异常的行
+                    
+                    const stockCode = stockCodeEl.textContent.trim();
+                    // 应用市场筛选规则（空筛选值时全部显示）
+                    const isMatch = filterVal === "" ? true : marketFilterFn(filterVal, stockCode);
+                    
+                    row.style.display = isMatch ? 'table-row' : 'none';
+                    if (isMatch) visibleRowCount++;
+                });
+
+                // 处理无结果状态（带提示文案）
+                if (emptyState) {
+                    if (visibleRowCount === 0) {
+                        emptyState.innerHTML = '<i class="fa fa-search-minus text-3xl mb-2 text-gray-400"></i><p>未找到匹配数据</p>';
+                        emptyState.style.display = 'flex';
+                    } else {
+                        emptyState.style.display = 'none';
+                    }
+                }
+            } 
+            // 分支2：有搜索框（searchId存在）
+            else {
+                const searchVal = document.getElementById(searchId)?.value.trim().toLowerCase() || '';
+
+                rows.forEach(row => {
+                    const stockCodeEl = row.querySelector(`td:nth-child(${stockCodeColumnIndex})`);
+                    if (!stockCodeEl) return; // 跳过结构异常的行
+                    
+                    const stockCode = stockCodeEl.textContent.trim().toLowerCase();
+                    // 搜索匹配（股票代码前缀匹配）
+                    const codeMatch = stockCode.startsWith(searchVal);
+                    // 市场筛选匹配
+                    const marketMatch = marketFilterFn(filterVal, stockCode);
+
+                    row.style.display = (codeMatch && marketMatch) ? 'table-row' : 'none';
+                    if (codeMatch && marketMatch) visibleRowCount++;
+                });
+
+                // 处理无结果状态（仅显示/隐藏）
+                if (emptyState) {
+                    emptyState.style.display = visibleRowCount === 0 ? 'flex' : 'none';
+                }
             }
         }
 
-        // 1. 昨持仓筛选（股票代码在第2列，使用默认参数）
+
+        // 1.1 昨持仓筛选函数
         function filterPastHold() {
             filterTableByMarket(
-                'pasthold',          // 表格ID
-                'past-user-filter',  // 筛选框ID
-                'pastHoldNoResult',  // 无结果提示ID
-                (filter, code) => {  // 市场匹配规则
-                    if (filter === 'SH') return code.startsWith('6');
-                    if (filter === 'SZ') return code.startsWith('0') || code.startsWith('3');
-                    return true;
-                },
-                2 // 股票代码所在列
+                'pasthold',                         // 表格ID
+                'past-search',                      // 搜索框ID
+                'past-user-filter',                 // 筛选框ID
+                'pastHoldNoResult',                 // 无结果提示ID
+                marketFilterFn = () => true,        // 无市场筛选，全部匹配
+                2                                   // 股票代码列索引
             );
         }
 
-        // 2. 今持仓筛选（股票代码在第2列，使用默认参数）
+        // 1.2 今持仓筛选函数修改
         function filterCurrentHold() {
             filterTableByMarket(
-                'currenthold',          // 表格ID
-                'current-user-filter',  // 筛选框ID
-                'currentHoldNoResult',  // 无结果提示ID
-                (filter, code) => {      // 市场匹配规则
-                    if (filter === 'SH') return code.startsWith('6');
-                    if (filter === 'SZ') return code.startsWith('0') || code.startsWith('3');
-                    return true;
-                },
-                2 // 股票代码所在列
+                'currenthold',                      // 表格ID
+                'current-search',                   // 搜索框ID
+                'current-user-filter',              // 筛选框ID
+                'currentHoldNoResult',              // 无结果提示ID
+                marketFilterFn = () => true,        // 无市场筛选，全部匹配
+                2                                   // 股票代码列索引
             );
         }
 
-        // 3. 20日收高筛选（股票代码在第1列，传入列索引1）
+        // 1.3 策略统计筛选函数
+        function filterUserOrder() {
+            filterTableByMarket(
+                'userstr',                          // 表格ID
+                'userOrder-search',                 // 搜索框ID
+                'userOrder-filter',                 // 筛选框ID
+                'userOrderNoResult',                // 无结果提示ID
+                marketFilterFn = () => true,        // 无市场筛选，全部匹配
+                3                                   // 股票代码列索引
+            );
+        }
+
+        // 1.4 卖出统计筛选函数
+        function filterSellOrder() {
+            filterTableByMarket(
+                'sellord',                          // 表格ID
+                'sellOrder-search',                 // 搜索框ID
+                'sellOrder-filter',                 // 筛选框ID
+                'SellOrderNoResult',                // 无结果提示ID
+                marketFilterFn = () => true,        // 无市场筛选，全部匹配
+                3                                   // 股票代码列索引
+            );
+        }
+
+        // 2. 20日收高筛选（股票代码在第1列，传入列索引1）
         function filterUpper20Close() {
             filterTableByMarket(
                 '20dayhigh',          // 表格ID
+                null,                 // 搜索框ID
                 'upper-user-filter',  // 筛选框ID
                 'upper20NoResult',    // 无结果提示ID
                 (filter, code) => {   // 市场匹配规则
@@ -3953,15 +4472,16 @@
                 },
                 1  // 股票代码所在列
             );
-        }
+        } 
 
-        // 4. 集合买二筛选
+        // 3. 集合买二筛选
         function filterJHBuy2Up() {
             filterTableByMarket(
-                'jhbuy2',            // 表格ID
-                'jhbuy2-user-filter',// 筛选框ID
-                'jhbuy2NoResult',    // 无结果提示ID
-                (filter, code) => {  // 市场匹配规则
+                'jhbuy2',             // 表格ID
+                null,                 // 搜索框ID
+                'jhbuy2-user-filter', // 筛选框ID
+                'jhbuy2NoResult',     // 无结果提示ID
+                (filter, code) => {   // 市场匹配规则
                     switch(filter) {
                         case 'SH': return code.startsWith('6');
                         case 'SZ': return code.startsWith('0');
@@ -3973,10 +4493,11 @@
             );
         }
 
-        // 5. 涨停次数筛选
+        // 4. 涨停次数筛选
         function filterLimitUpCount() {
             filterTableByMarket(
                 'uptimes',             // 表格ID
+                null,                  // 搜索框ID
                 'uptimes-filter',      // 筛选框ID
                 'limitUpNoResult',     // 无结果提示ID
                 (filter, code) => {    // 市场匹配规则
@@ -4136,98 +4657,207 @@
             fullListContainer.style.display = 'none';
         }
 
-        // 通用的表格更新函数
-        function updateTable(url, tableSelector, columns, filterFunction, filterValue) {
+        function updateTable(url, tableSelector, columns, filterFunction, arg5, arg6, arg7) {
+            // 参数适配逻辑：兼容新旧两种调用方式
+            let searchId, filterId, preservedFilterValue;
+            
+            // 判断是否为旧调用方式 (updateUpper20Close使用的方式)
+            // 旧方式参数: url, tableSelector, columns, filterFunction, filterValue
+            if (arguments.length === 5 && typeof arg5 !== 'string') {
+                // 旧方式处理
+                preservedFilterValue = arg5; // 第5个参数是filterValue
+                
+                // 根据表格选择器自动推断filterId
+                switch(tableSelector) {
+                    case '#Upper20Close':
+                        filterId = 'upper-user-filter';
+                        break;
+                    case '#UplimitTimes':
+                        filterId = 'uptimes-filter';
+                        break;
+                    case '#JHBuy2Up':
+                        filterId = 'jhbuy2-user-filter';
+                        break;
+                    default:
+                        filterId = null;
+                }
+                searchId = null; // 旧方式表格没有搜索框
+            } else {
+                // 新方式处理
+                searchId = arg5;
+                filterId = arg6;
+                preservedFilterValue = arg7;
+            }
+
+            // 保存当前的搜索和筛选值
+            const currentSearchValue = searchId ? document.getElementById(searchId)?.value : '';
+            const currentFilterValue = preservedFilterValue !== undefined 
+                ? preservedFilterValue 
+                : (filterId ? document.getElementById(filterId)?.value : '');
+
             fetch(url)
-              .then(response => {
+                .then(response => {
                     if (!response.ok) {
                         throw new Error(`HTTP error! status: ${response.status}`);
                     }
                     return response.json();
                 })
                 .then(data => {
-                    const tbody = document.querySelector(`${tableSelector} table tbody`);
+                    const tableContainer = document.querySelector(tableSelector);
+                    const tbody = tableContainer?.querySelector('table tbody');
+                    const emptyState = tableContainer?.querySelector('.no-result');
+                    
+                    if (!tbody) return; // 表格容器不存在时退出
+                    
                     tbody.innerHTML = '';
-                    if (Array.isArray(data) && data.length > 0) {
+                    
+                    // 处理空数据情况，提供更明确的提示
+                    if (!data || (Array.isArray(data) && data.length === 0) || 
+                        (typeof data === 'object' && Object.keys(data).length === 0)) {
+                        if (emptyState) {
+                            emptyState.style.display = 'flex';
+                        }
+                        return;
+                    }
+                    
+                    // 隐藏空状态提示
+                    if (emptyState) {
+                        emptyState.style.display = 'none';
+                    }
+
+                    // 渲染表格数据
+                    if (Array.isArray(data)) {
                         data.forEach(item => {
                             const row = document.createElement('tr');
-                            // 检查 item 是否有 Is_Rise 属性
+                            // 检查是否需要添加涨跌样式
                             if (item.hasOwnProperty('Is_Rise')) {
                                 row.className = item.Is_Rise ? 'rise transition-all duration-200' : 'fall transition-all duration-200';
                             }
+                            
                             columns.forEach(column => {
                                 const cell = document.createElement('td');
-                                if (column === 'buy2vol') {
+                                if (column === 'buy2vol' && item[column] && Array.isArray(item[column])) {
                                     cell.textContent = item[column][0];
                                     cell.onclick = function () {
                                         showFullList(this, item['code'], item[column].join(','));
                                     };
                                 } else {
-                                    cell.textContent = item[column];
+                                    cell.textContent = item[column] !== undefined ? item[column] : '';
                                 }
                                 row.appendChild(cell);
                             });
                             tbody.appendChild(row);
                         });
-                    }
-                    else if (typeof data === 'object' && data!== null) {
-                        // 假设数据是一个字典，值为数组，遍历字典的值（数组）
+                    } else if (typeof data === 'object') {
+                        // 处理对象类型数据
                         Object.values(data).forEach(item => {
-                            const row = document.createElement('tr'); 
+                            const row = document.createElement('tr');
                             columns.forEach(column => {
                                 const cell = document.createElement('td');
-                                cell.textContent = item[column];
+                                cell.textContent = item[column] !== undefined ? item[column] : '';
                                 row.appendChild(cell);
                             });
                             tbody.appendChild(row);
-                        }); 
-                    }
-                    else {
-                        const emptyElement = document.createElement('p');
-                        emptyElement.textContent = 'No Data';
-                        tbody.appendChild(emptyElement);
+                        });
                     }
 
-                    // 重新应用筛选项
-                    if (filterFunction) {
-                        if (filterFunction === filterPastHold) {
-                            document.getElementById('past-user-filter').value = filterValue;
-                        } 
-                        else if (filterFunction === filterCurrentHold) {
-                            document.getElementById('current-user-filter').value = filterValue;
+                    // 处理需要用户筛选的表格
+                    const userFilterTables = ['#pastHold', '#currentHold', '#userOrder', '#SellOrder'];
+                    if (userFilterTables.includes(tableSelector) && filterId) {
+                        const filterSelect = document.getElementById(filterId);
+                        if (filterSelect) {
+                            // 提取并去重所有用户名称
+                            const users = [];
+                            if (Array.isArray(data)) {
+                                data.forEach(item => {
+                                    if (item.user && !users.includes(item.user)) {
+                                        users.push(item.user);
+                                    }
+                                });
+                            }
+                            
+                            // 保存当前选中值，避免重置
+                            const currentSelected = filterSelect.value;
+                            
+                            // 填充下拉框
+                            filterSelect.innerHTML = '<option value="">全部</option>';
+                            users.sort().forEach(user => {
+                                const option = document.createElement('option');
+                                option.value = user;
+                                option.textContent = user;
+                                filterSelect.appendChild(option);
+                            });
+                            
+                            // 恢复之前的选中值
+                            if (currentSelected) {
+                                filterSelect.value = currentSelected;
+                            }
                         }
-                        else if (filterFunction === filterUpper20Close) {
-                            document.getElementById('upper-user-filter').value = filterValue;
+                    }
+
+                    // 应用保存的筛选和搜索条件
+                    if (searchId) {
+                        const searchInput = document.getElementById(searchId);
+                        if (searchInput) {
+                            searchInput.value = currentSearchValue;
                         }
-                        else if (filterFunction === filterJHBuy2Up) {
-                            document.getElementById('jhbuy2-user-filter').value = filterValue;
+                    }
+                    
+                    if (filterId) {
+                        const filterSelect = document.getElementById(filterId);
+                        if (filterSelect) {
+                            filterSelect.value = currentFilterValue;
                         }
-                        else if (filterFunction === filterLimitUpCount) {
-                            document.getElementById('uptimes-filter').value = filterValue;
-                        }
+                    }
+                    
+                    // 执行筛选函数
+                    if (filterFunction && typeof filterFunction === 'function') {
                         filterFunction();
                     }
                 })
-
                 .catch(error => {
                     console.error('更新表格数据时出错:', error);
-                    const errorElement = document.createElement('p');
-                    errorElement.textContent = `更新表格数据时出错: ${error.message}`;
                     const tableContainer = document.querySelector(tableSelector);
-                    if (tableContainer) {
-                        tableContainer.appendChild(errorElement);
+                    if (!tableContainer) return;
+                    
+                    const emptyState = tableContainer.querySelector('.no-result');
+                    if (emptyState) {
+                        emptyState.innerHTML = `<i class="fa fa-exclamation-triangle text-3xl mb-2 text-yellow-500"></i><p>数据加载失败: ${error.message}</p>`;
+                        emptyState.style.display = 'flex';
                     }
                 });
         }
 
+        // 注册ESC键事件
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                // 清空所有表格的搜索和筛选条件
+                const tables = [
+                    { tableId: 'pastHold', searchId: 'past-search', filterId: 'past-user-filter' },
+                    { tableId: 'currentHold', searchId: 'current-search', filterId: 'current-user-filter' },
+                    { tableId: 'userOrder', searchId: 'userOrder-search', filterId: 'userOrder-filter' },
+                    { tableId: 'SellOrder', searchId: 'sellOrder-search', filterId: 'sellOrder-filter' }
+                ];
+
+                tables.forEach(table => {
+                    document.getElementById(table.searchId).value = '';
+                    document.getElementById(table.filterId).value = '';
+                    switch(table.tableId) {
+                        case 'pastHold': filterPastHold(); break;
+                        case 'currentHold': filterCurrentHold(); break;
+                        case 'userOrder': filterUserOrder(); break;
+                        case 'SellOrder': filterSellOrder(); break;
+                    }
+                });
+            }
+        });
+
         function updatePastHold() {
-            const filterValue = document.getElementById('past-user-filter').value;
-            updateTable('/get_past_hold', '#pastHold', ['user', 'code', 'codename', 'vol'], filterPastHold, filterValue);
+            updateTable('/get_past_hold', '#pastHold', ['user', 'code', 'codename', 'vol'], filterPastHold, 'past-search', 'past-user-filter');
         }
 
         function updateCurrentHold() {
-            const filterValue = document.getElementById('current-user-filter').value;
-            updateTable('/get_current_hold', '#currentHold', ['user', 'code', 'codename', 'vol'], filterCurrentHold, filterValue);
+            updateTable('/get_current_hold', '#currentHold', ['user', 'code', 'codename', 'vol'], filterCurrentHold, 'current-search', 'current-user-filter');
         }
 
         function updateUpper20Close() {
@@ -4246,7 +4876,11 @@
         }
 
         function updateUserOrder() {
-            updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename'], null, null)
+            updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename'], filterUserOrder, 'userOrder-search', 'userOrder-filter' )
+        }
+
+        function updateSellOrder() {
+            updateTable('/get_usr_sellord', '#SellOrder', ['user', 'time', 'symbol', 'codename', 'vol'], filterSellOrder, 'sellOrder-search', 'sellOrder-filter')
         }
 
         function updateRank() {
@@ -4395,6 +5029,7 @@
             updateUpper20Close();               // 更新大于20日收高
             updateJHbuy2Up();                   // 更新集合买二数据
             updateUserOrder();                  // 更新用户策略启动数据
+            updateSellOrder();                  // 更新用户卖出数据
             updateRank();                       // 更新报单排名数据
             updateUpRateRank();                 // 更新涨幅排名数据
             updateUplimitNum();                 // 更新涨停次数数据

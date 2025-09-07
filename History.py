@@ -238,6 +238,43 @@ def Get_UsrBuyStrCode(Table, SymbolDict):
     return data_list
 
 
+def Get_UsrSellOrd(Table, NameDict: dict, SymbolDict: dict):
+    SellOrdDict = {}
+    for data in Table.find():
+        if len(data['account_no']) >= 14:
+            acc_no = data['account_no'][:-2]
+        else:
+            acc_no = data['account_no']
+        if acc_no in NameDict.keys():
+            acc_id = NameDict[acc_no]['acc_id']
+            Usr    = NameDict[acc_no]['name']
+        else:
+            acc_id = acc_no
+            Usr    = acc_no
+        # 剔除拒绝单
+        if data['state'] == 6:
+            continue
+        
+        Symbol = data['code']
+        if Symbol in SymbolDict.keys():
+            SymbolName = SymbolDict[Symbol]['CodeName']
+        else:
+            SymbolName = Symbol
+        # 构造key(每个用户的acc_id + code, 成交vol计算和)
+        _id = str(acc_id) + '_' + data['code']
+        
+        if _id not in SellOrdDict.keys():
+            SellOrdDict[_id] = {"user": Usr, "time": data['order_time'], "symbol": Symbol, "codename": SymbolName, 
+                                "local_id": [data['local_id']], "vol": data['vol']}
+        elif data['local_id'] not in SellOrdDict[_id]["local_id"]:
+            SellOrdDict[_id]["local_id"].append(data['local_id'])
+            # 更新成交时间/数量
+            SellOrdDict[_id]["time"] = data['order_time']
+            SellOrdDict[_id]["vol"] += data['vol']
+
+    return list(SellOrdDict.values())
+
+
 def GetUpper20Close(Table, SymbolDict):
     data_list = []
     for doc in Table.find():
@@ -1044,6 +1081,8 @@ def index():
         Hold = GetHold(ClientLocal[inputDB]['totalposition'], NameDict, SymbolDict)
         # 获取策略统计
         UsrStr = Get_UsrBuyStrCode(ClientLocal[inputDB]['Usr_Str_Code'], SymbolDict)
+        # 获取用户卖出
+        SellOrd = Get_UsrSellOrd(ClientLocal[inputDB]['totalSellOrd'], NameDict, SymbolDict)
         # 获取20日收高
         Upper20Close = GetUpper20Close(ClientLocal[inputDB]['Upper20Close'], SymbolDict)
         # 获取集合买二
@@ -1058,6 +1097,7 @@ def index():
             {"name": "昨持仓", "data": Past_Hold, "count": 1},
             {"name": "今持仓", "data": Hold, "count": 1},
             {"name": "策略统计", "data": UsrStr, "count": 1},
+            {"name": "卖出统计", "data": SellOrd, "count": 1},
             {"name": "Rank", "data": Rank, "count": len(Rank)},
             {"name": "涨停切片", "data": UplimitSnapShot, "count": 1},
             {"name": "20日收高", "data": Upper20Close, "count": 1},

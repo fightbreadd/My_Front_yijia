@@ -50,6 +50,7 @@ OrdMsgInLine = {
                     {'sysid': 1, 'usr': 'UST', 'vol':[188, 216]},
                     {'sysid': 3, 'usr': '苏劲', 'vol':[171, 562]},
                     {'sysid': 4, 'usr': '何晓凤', 'vol':[324, 845]},
+                    {'sysid': 2, 'usr': 'LC', 'vol':[842, 1168]}
                 ],
                 'List50': [random.randint(1, 10000) for _ in range(50)],
                 'QxList': [random.randint(1, 10000) for _ in range(200)],
@@ -137,13 +138,20 @@ OrdMsgInLine = {
 }
 
 TradeHold = [
-    {'sysid': 3, "usr": "苏劲",  "code": "300902", "codename": "国安达", 'sellable': 26100, 'curvol': 26100, 'value': 900000, 'cost': 10.59, 'profit': 610000.00, 'off': True},
-    {'sysid': 3, "usr": "苏劲",  "code": "601788", "codename": "光大证券", 'sellable': 0, 'curvol': 12900, 'value': 255420, 'cost': 20.78, 'profit': -12614.91, 'off': False},
-    {'sysid': 1, "usr": "UST",  "code": "002190", "codename": "成飞集成", 'sellable': 54000, 'curvol': 84000, 'value': 2020000, 'cost': 48.79, 'profit': -17.60, 'off': False},
-    {'sysid': 1, "usr": "UST", 'code': '300649', 'codename': "杭州园林", 'sellable': 159300, 'curvol': 174600, 'value': 3268512, 'cost': 18.24, 'profit': 84506.39, 'off': False},
-    {'sysid': 5, "usr": "何晓凤",  "code": "300902", "codename": "中油资本", 'sellable': 120900, 'curvol': 120900, 'value': 790000, 'cost': 4.58, 'profit': 890000.00, 'off': False},
-    {'sysid': 6, "usr": "测试",  "code": "002685", "codename": "华东重机", 'sellable': 34400, 'curvol': 34400, 'value': 290000, 'cost': 8.62, 'profit': -18.15, 'off': False},
-    {'sysid': 2, "usr": "LC",  "code": "600050", "codename": "中国联通", 'sellable': 73200, 'curvol': 73200, 'value': 465000, 'cost': 5.89, 'profit': 34404.52, 'off': False},
+    {'sysid': 3, "usr": "苏劲",  "code": "300902", "codename": "国安达", 'sellable': 26100, 'curvol': 26100, 
+     'value': 90.25, 'cost': 10.59, 'profit': 610000.00, 'off': True, 'uplimit': 15.21, 'downlimit': 13.32},
+    {'sysid': 3, "usr": "苏劲",  "code": "601788", "codename": "光大证券", 'sellable': 0, 'curvol': 12900, 
+     'value': 255.12, 'cost': 120.78, 'profit': -12614.91, 'off': False, 'uplimit': 19.18, 'downlimit': 16.54},
+    {'sysid': 1, "usr": "UST",  "code": "002190", "codename": "成飞集成", 'sellable': 54000, 'curvol': 84000, 
+     'value': 2020.16, 'cost': 48.79, 'profit': -17.60, 'off': False, 'uplimit': 48.79, 'downlimit': 45.32},
+    {'sysid': 1, "usr": "UST", 'code': '300649', 'codename': "杭州园林", 'sellable': 159300, 'curvol': 174600, 
+     'value': 32.68512, 'cost': 18.24, 'profit': 84506.39, 'off': False, 'uplimit': 21.32, 'downlimit': 18.57},
+    {'sysid': 5, "usr": "何晓凤",  "code": "300902", "codename": "中油资本", 'sellable': 120900, 'curvol': 120900, 
+     'value': 79, 'cost': 4.58, 'profit': 890000.00, 'off': False, 'uplimit': 9.88, 'downlimit': 7.56},
+    {'sysid': 6, "usr": "测试",  "code": "002685", "codename": "华东重机", 'sellable': 34400, 'curvol': 34400, 
+     'value': 29.11125698, 'cost': 8.62, 'profit': -18.15, 'off': False, 'uplimit': 8.62, 'downlimit': 6.15},
+    {'sysid': 2, "usr": "LC",  "code": "600050", "codename": "中国联通", 'sellable': 73200, 'curvol': 73200, 
+     'value': 46.51, 'cost': 5.89, 'profit': 34404.52, 'off': False, 'uplimit': 8.45, 'downlimit': 6.88},
 ]
 
 UsrAsset = [
@@ -183,23 +191,42 @@ MsgList = [
 
 Past_Hold = [
     {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 1000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 2000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 3000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 4000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 5000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 6000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 7000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 8000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 9000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 10000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 11000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 12000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 13000},
-    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 14000},
+    {'user': 'test_1', 'code': '000001', 'codename': '平安银行', 'vol': 2000},
+    {'user': 'test_2', 'code': '000001', 'codename': '平安银行', 'vol': 3000},
+    {'user': 'test_3', 'code': '000001', 'codename': '平安银行', 'vol': 4000},
+    {'user': 'test_4', 'code': '000001', 'codename': '平安银行', 'vol': 5000},
+    {'user': 'test_3', 'code': '000004', 'codename': '平安银行', 'vol': 6000},
+    {'user': 'test_2', 'code': '000003', 'codename': '平安银行', 'vol': 7000},
+    {'user': 'test_1', 'code': '000002', 'codename': '平安银行', 'vol': 8000},
+    {'user': 'test_2', 'code': '000003', 'codename': '平安银行', 'vol': 9000},
+    {'user': 'test_3', 'code': '000004', 'codename': '平安银行', 'vol': 10000},
+    {'user': 'test_4', 'code': '000005', 'codename': '平安银行', 'vol': 11000},
+    {'user': 'test_3', 'code': '000002', 'codename': '平安银行', 'vol': 12000},
+    {'user': 'test_2', 'code': '000003', 'codename': '平安银行', 'vol': 13000},
+    {'user': 'test_1', 'code': '000004', 'codename': '平安银行', 'vol': 14000},
 ]
 
-Current_Hold = [{'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 3000}]
-User_StrOrd = [{'user': 'test', 'time': '09:50:21', 'symbol': '000001', 'codename': '平安银行'} ]
+Current_Hold = [
+    {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 3000},
+    {'user': 'test_1', 'code': '000002', 'codename': '平安银行', 'vol': 3000},
+    {'user': 'test_2', 'code': '000003', 'codename': '平安银行', 'vol': 3000},
+    {'user': 'test_3', 'code': '000004', 'codename': '平安银行', 'vol': 3000},
+]
+
+User_StrOrd = [
+    {'user': 'test', 'time': '09:50:21', 'symbol': '000001', 'codename': '平安银行'}, 
+    {'user': 'test_1', 'time': '09:50:21', 'symbol': '000002', 'codename': '平安银行'}, 
+    {'user': 'test_2', 'time': '09:50:21', 'symbol': '000003', 'codename': '平安银行'}, 
+    {'user': 'test_3', 'time': '09:50:21', 'symbol': '000004', 'codename': '平安银行'}, 
+]
+
+User_SellOrd = [
+    {"user": 'test', "time": 135218, "symbol": '000001', "codename": '平安银行',  "local_id": [100001, 100020], "vol": 32500},
+    {"user": 'test_1', "time": 135218, "symbol": '000001', "codename": '平安银行',  "local_id": [100001, 100020], "vol": 32500},
+    {"user": 'test_2', "time": 135218, "symbol": '000001', "codename": '平安银行',  "local_id": [100001, 100020], "vol": 32500},
+    {"user": 'test_3', "time": 135218, "symbol": '000001', "codename": '平安银行',  "local_id": [100001, 100020], "vol": 32500},
+]
+
 Upper20Close = [{'code': '000001', 'codename': '平安银行', 'close20': 12.21, 'Lastpr': 13.15} ]
 JHBuy2up = [
     {'code': '000001', 'codename': '平安银行', 'time': '092136','buy2vol': [1,2,3,4,5], 'buy2amt': 1234.5678, 'Is_Rise': True},
@@ -322,6 +349,9 @@ def update_hold():
 def update_UsrOrd():
     return User_StrOrd
 
+def update_SellOrd():
+    return User_SellOrd
+
 def update_upper20close():
     return Upper20Close
 
@@ -372,8 +402,8 @@ threads = [
     threading.Thread(target=update_hold),
     # 线程3 统计用户启动策略线程
     threading.Thread(target=update_UsrOrd),
-    # 线程4 统计订单信息线程
-    # threading.Thread(target=Update_OrdMsg),
+    # 线程4 卖出信息统计线程
+    threading.Thread(target=update_SellOrd),
     # 线程5 更新高于20日收/涨幅排名/涨停次数
     threading.Thread(target=update_upper20close),
     # 线程6 更新集合买二量
@@ -521,6 +551,7 @@ def index():
                            past_hold    = Past_Hold,
                            hold         = Current_Hold,
                            userord      = User_StrOrd,
+                           sellord      = User_SellOrd,
                            byd20close   = Upper20Close,
                            jhup         = JHBuy2up,
                            rank         = Rank,
@@ -636,61 +667,66 @@ def get_current_hold():
 def get_usr_str_ord():
     return jsonify(User_StrOrd)
 
-# 路由4 统计用户报撤单信息
+# 路由4 统计用户卖出单
+@app.route('/get_usr_sellord')
+def get_usr_sellord():
+    return jsonify(User_SellOrd)
+
+# 路由5 统计用户报撤单信息
 @app.route('/get_ord_msg')
 @login_required_with_activity
 def get_ord_msg():
     return jsonify(OrdMsg)
 
-# 路由5 统计当前价格高于20日收
+# 路由6 统计当前价格高于20日收
 @app.route('/get_last_20_high')
 @login_required_with_activity
 def get_last_20_high():
     return jsonify(Upper20Close)
 
-# 路由6 集合买二量递增
+# 路由7 集合买二量递增
 @app.route('/get_jhbuy2_up')
 @login_required_with_activity
 def get_jhbuy2_up():
     return jsonify(JHBuy2up)
 
-# 路由7 更新涨停瞬间数据
+# 路由8 更新涨停瞬间数据
 @app.route('/get_uplimit_snapshot')
 @login_required_with_activity
 def get_uplimit_snapshot():
     return jsonify(UplimitSnapShot)
 
-# 路由8 更新排名数据
+# 路由9 更新排名数据
 @app.route('/get_rank')
 @login_required_with_activity
 def get_rank():
     return jsonify(Rank)
 
-# 路由9 更新沪深涨幅榜数据
+# 路由10 更新沪深涨幅榜数据
 @app.route('/get_upraterank')
 @login_required_with_activity
 def get_upraterank():
     return jsonify(UpRateRank)
 
-# 路由10 更新涨停次数
+# 路由11 更新涨停次数
 @app.route('/get_uplimitnum')
 @login_required_with_activity
 def get_uplimitnum():
     return jsonify(FilterUptimeDict)
 
-#路由11 更新柜台数据
+#路由12 更新柜台数据
 @app.route('/get_gtdata')
 @login_required_with_activity
 def get_gtdata():
     return jsonify(GTDataList)
 
-# 路由12 更新mongod-stocklist数据库状态
+# 路由13 更新mongod-stocklist数据库状态
 @app.route('/updateStockList')
 @login_required_with_activity
 def update_stock_list():
     return jsonify(StockListLen)
 
-# 路由13 更新上传代码表结果msg
+# 路由14 更新上传代码表结果msg
 @app.route('/upload', methods=['POST'])
 @login_required_with_activity
 def upload_file():
@@ -756,7 +792,7 @@ def upload_file():
     else:
         return jsonify({"success": False, "message": "请上传CSV格式的文件"})
     
-# 路由14：代码表上传任务状态
+# 路由15：代码表上传任务状态
 @app.route('/get_upload_status/<task_id>')
 @login_required_with_activity
 def get_upload_status(task_id):

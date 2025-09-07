@@ -34,7 +34,6 @@ Usr_Info = [
     {'visitor': {"passwd": "$2a$10$meE7hiWLBGk0DNG/7E4Cr.Jgoxu9BS/whxKiAoWRGByosTrykWPD.", 'userid':6, 'permlev': 2, 'syslist': []}},  # 空syslist，需要手动配置
 ]
 
-# 其他数据结构保持不变
 OrdMsgInLine = {
     "000001" : {'name': '平安银行',
                 'canceloff': False,
