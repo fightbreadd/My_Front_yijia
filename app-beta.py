@@ -773,7 +773,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
         if len(item['account_no']) <= 0 or 'buy_times' not in item.keys() or 'seq' not in item.keys() or 'Idx' not in item.keys():
             continue
         # 如果是测试股票/上海股票
-        if item['code'] in test_symbol or item['code'][0] == '6':
+        if item['code'] in test_symbol: # or item['code'][0] == '6':
             continue
         # 股票代码 + 报单轮次
         key = item['code'] + str(item['buy_times'])
@@ -1879,7 +1879,7 @@ def update_past_hold():
     now = datetime.now()
     while True:
         # 运行时获取当前日期
-        Today = datetime.now().strftime("%Y%m%d")
+        Today = now.strftime("%Y%m%d")
         # 启动时获取一次
         Past_Hold = GetPastHold()
         # 持续运行

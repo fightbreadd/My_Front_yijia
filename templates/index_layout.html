@@ -2282,6 +2282,23 @@
         }
         updateCurrentTime();
         setInterval(updateCurrentTime, 1000);
+
+
+        // 全局定时器管理（新增）
+        const timers = {
+            mainData: null,       // 交易终端主数据定时器（1秒/次）
+            hologram: {           // 全息弹窗定时器（按股票代码区分）
+                timer: null,
+                currentCode: null // 当前打开的全息股票代码
+            }
+        };
+        // 当前登录用户信息（从后端模板变量获取，新增）
+        const currentUser = {
+            username: "{{ username }}",
+            userid: "{{ userid }}"
+        };
+        // 交易终端状态标记（新增）
+        let isTradingTerminalActive = false;
         
         // 1. 导航折叠/展开核心逻辑
         const sidebar = document.getElementById('sidebar');
@@ -2383,6 +2400,25 @@
                         clearInterval(orderDetailsInterval);
                         orderDetailsInterval = null;
                     }
+                }
+
+                // 新增：交易终端页面定时器控制
+                if (tabId === 'trading-terminal') {
+                    // 切换到交易终端：立即更新一次数据 + 启动1秒定时器
+                    isTradingTerminalActive = true;
+                    updateTradingTerminalData(); // 立即更新
+                    if (!timers.mainData) {
+                        timers.mainData = setInterval(updateTradingTerminalData, 1000);
+                    }
+                } else {
+                    // 离开交易终端：清除主数据定时器
+                    if (isTradingTerminalActive) {
+                        isTradingTerminalActive = false;
+                        clearInterval(timers.mainData);
+                        timers.mainData = null;
+                    }
+                    // 同时关闭全息弹窗（若打开）
+                    closeHologramModalHandler();
                 }
 
                 // 7. 滚动到顶部（原有逻辑保留）
@@ -3074,10 +3110,728 @@
             // ======================================
             // 初始化执行（页面加载完成后触发）
             // ======================================
+            bindTradingButtons();       // 初始化按钮绑定
             initRemainingCounts();      // 初始化剩手显示
             initStockCardLegends();     // 初始化StockCard图例
             initList50Highlight();      // 初始化List50高亮
         });
+
+        // 新增：交易终端主数据更新函数（1秒/次）
+        function updateTradingTerminalData() {
+            if (!isTradingTerminalActive) return; // 非活跃状态不更新
+
+            fetch('/api/trading-terminal/data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify({
+                    username: currentUser.username,
+                    syslist: window.userSyslist // 当前用户配置的账户列表
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // 更新撤单界面数据
+                    updateOrdMsgInline(data.ord_msg_inline);
+                    // 更新持仓数据
+                    updateTradeHold(data.trade_hold);
+                    // 更新用户资产数据
+                    updateUsrAsset(data.usr_asset);
+                    // 更新买卖委托数据
+                    updateOrdList(data.buy_ordin, data.sell_ordin);
+                    // 更新消息列表
+                    updateMsgList(data.msg_list);
+                    // 实时更新所有股票剩手
+                    updateAllRemainingCounts();
+                }
+            })
+            .catch(error => {
+                console.error('交易终端数据更新失败:', error);
+            });
+        }
+
+        // 新增：更新撤单界面数据
+        function updateOrdMsgInline(newData) {
+            const stockGrid = document.querySelector('.stock-grid');
+            if (!stockGrid || !newData) return;
+
+            stockGrid.innerHTML = ''; // 清空原有内容
+            Object.keys(newData).forEach(code => {
+                const data = newData[code];
+                // 复用原有股票卡片HTML结构，替换为新数据
+                const cardHtml = `
+                    <div class="stock-card">
+                        <div class="flex justify-between items-center mb-2">
+                            <div>
+                                <span class="font-medium text-dark">${code} - ${data.name}</span>
+                            </div>
+                            <div class="text-sm text-red-500 font-bold text-lg">
+                                剩手: <span class="remaining-count" data-code="${code}">0</span>
+                            </div>
+                            <div class="flex items-center space-x-1.5">
+                                <button class="btn-sm ${data.canceloff ? 'bg-primary text-white border border-primary' : 'bg-danger text-white border border-danger'} toggle-cancel-btn"
+                                        data-code="${code}">
+                                    ${data.canceloff ? '开启撤单' : '关闭撤单'}
+                                </button>
+                                <button class="btn-sm hologram-btn bg-blue-100 text-blue-800 border border-blue-300 hover:bg-blue-200" 
+                                        data-code="${code}"
+                                        data-ord-info='${JSON.stringify(data) | safe}'>
+                                    全息
+                                </button>
+                                <button class="btn-sm bg-green-100 text-green-800 border border-green-300 hover:bg-green-200 cancel-order-btn"
+                                        data-code="${code}">
+                                    撤单
+                                </button>
+                            </div>
+                        </div>
+                        <div class="qx-legend" style="display:flex; gap:15px; margin-bottom:8px; padding:8px; background:#f5f5f5; border-radius:4px; flex-wrap:wrap;">
+                            ${generateLegendHtml(data.UsrList)}
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="term-data-table text-sm ord-msg-table">
+                                <thead></thead>
+                                <tbody>
+                                    ${Array.from({length: 5}).map((_, i) => `
+                                        <tr>
+                                            ${Array.from({length: 10}).map((_, j) => {
+                                                const idx = i*10 + j;
+                                                const cell_val = idx < data.List50.length ? data.List50[idx] : '';
+                                                return `<td>${cell_val}</td>`;
+                                            }).join('')}
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+                stockGrid.innerHTML += cardHtml;
+            });
+
+            // 重新绑定按钮事件（因DOM重建）
+            bindTradingButtons();
+            // 重新初始化List50高亮
+            initList50Highlight();
+        }
+
+        // 新增：更新持仓数据
+        function updateTradeHold(newData) {
+            const holdTableBody = document.querySelector('#trade_hold .term-data-table tbody');
+            if (!holdTableBody || !newData) return;
+
+            holdTableBody.innerHTML = '';
+            newData.forEach(item => {
+                const rowHtml = `
+                    <tr class="cursor-pointer hover:bg-primary/5" 
+                        data-sysid="${item.sysid}"
+                        data-usr="${item.usr}"
+                        data-code="${item.code}"
+                        data-codename="${item.codename}"
+                        data-sellable="${item.sellable}"
+                        data-curvol="${item.curvol}"
+                        data-cost="${item.cost}"
+                        data-uplimit="${item.uplimit}" 
+                        data-downlimit="${item.downlimit}"> 
+                        <td>${item.usr}</td>
+                        <td>${item.code}</td>
+                        <td>${item.codename}</td>
+                        <td>${item.sellable}</td>
+                        <td>${item.curvol}</td>
+                        <td>${"%.2f"|format(item.value)}</td>
+                        <td>${"%.2f"|format(item.cost)}</td>
+                        <td class="${item.profit >= 0 ? 'text-danger' : 'text-success'}">
+                            ${"%.2f"|format(item.profit)}
+                        </td>
+                        <td>
+                            ${item.sellable > 0 ? `
+                                <button class="btn-sm ${item.off ? 'bg-primary text-white border border-primary' : 'bg-danger text-white border border-danger'} toggle-sell-btn"
+                                        data-sysid="${item.sysid}"
+                                        data-code="${item.code}">
+                                    ${item.off ? '启动卖出' : '关闭卖出'}
+                                </button>
+                            ` : ''}
+                        </td>
+                    </tr>
+                `;
+                holdTableBody.innerHTML += rowHtml;
+            });
+        }
+
+        // 新增：更新用户资产数据（类似持仓更新逻辑）
+        function updateUsrAsset(newData) {
+            const assetTableBody = document.querySelector('#asset .term-data-table tbody');
+            if (!assetTableBody || !newData) return;
+
+            assetTableBody.innerHTML = '';
+            newData.forEach(item => {
+                const rowHtml = `
+                    <tr>
+                        <td>${item.usr}</td>
+                        <td>${item.SZtotal}</td>
+                        <td>${item.SZava}</td>
+                        <td>${item.SHtotal}</td>
+                        <td>${item.SHava}</td>
+                    </tr>
+                `;
+                assetTableBody.innerHTML += rowHtml;
+            });
+        }
+
+        // 新增：更新买卖委托数据（类似持仓更新逻辑）
+        function updateOrdList(buyData, sellData) {
+            // 买委托更新
+            const buyTableBody = document.querySelector('#buy-record .term-data-table tbody');
+            if (buyTableBody && buyData) {
+                buyTableBody.innerHTML = '';
+                buyData.forEach(item => {
+                    const rowHtml = `
+                        <tr>
+                            <td>${item.usr}</td>
+                            <td>${item.code}</td>
+                            <td>${item.codename}</td>
+                            <td>${item.vol}</td>
+                            <td>${item.tradevol}</td>
+                            <td>${item.notradevol}</td>
+                            <td>${item.price}</td>
+                            <td>
+                                <span class="${getStateClass(item.state)} px-1.5 py-0.5 rounded text-xs">${item.state}</span>
+                            </td>
+                            <td>
+                                ${['已报', '部分成交'].includes(item.state) ? `
+                                    <button class="px-2 py-1 bg-red-100 text-red-800 border border-red-300 rounded hover:bg-red-200 transition-colors ord-cancel-btn"
+                                            data-usr="${item.usr}"
+                                            data-orderid="${item.local_id}">
+                                        撤单
+                                    </button>
+                                ` : ''}
+                            </td>
+                            <td>${item.local_id}</td>
+                        </tr>
+                    `;
+                    buyTableBody.innerHTML += rowHtml;
+                });
+            }
+
+            // 卖委托更新（与买委托逻辑一致）
+            const sellTableBody = document.querySelector('#sell-record .term-data-table tbody');
+            if (sellTableBody && sellData) {
+                sellTableBody.innerHTML = '';
+                sellData.forEach(item => {
+                    // 复用买委托HTML结构，替换对应字段
+                    const rowHtml = `<!-- 卖委托HTML，与买委托类似 -->`;
+                    sellTableBody.innerHTML += rowHtml;
+                });
+            }
+        }
+
+        // 新增：更新消息列表
+        function updateMsgList(newData) {
+            const msgContent = document.getElementById('msg-content');
+            if (!msgContent || !newData) return;
+
+            msgContent.innerHTML = '';
+            if (newData.length === 0) {
+                msgContent.innerHTML = '<div class="text-center text-light-dark py-2">暂无消息</div>';
+                return;
+            }
+
+            newData.forEach(msg => {
+                const msgHtml = `
+                    <div class="mb-2 p-2 rounded-lg ${getMsgClass(msg.type)}">
+                        <div class="flex justify-between">
+                            <span>${msg.content}</span>
+                            <span class="text-xs text-light-dark">${msg.time}</span>
+                        </div>
+                    </div>
+                `;
+                msgContent.innerHTML += msgHtml;
+            });
+        }
+
+        // 新增：辅助函数 - 获取委托状态样式
+        function getStateClass(state) {
+            const stateMap = {
+                '已报': 'bg-primary text-white',
+                '全部成交': 'bg-success text-white',
+                '部分成交': 'bg-warning text-white',
+                '已撤': 'bg-gray-400 text-white',
+                '已拒绝': 'bg-danger text-white',
+                '部成部撤': 'bg-orange-500 text-white'
+            };
+            return stateMap[state] || 'bg-gray-200 text-dark';
+        }
+
+        // 新增：辅助函数 - 获取消息类型样式
+        function getMsgClass(type) {
+            const msgMap = {
+                'success': 'bg-success/10 text-success',
+                'warning': 'bg-warning/10 text-warning',
+                'danger': 'bg-danger/10 text-danger'
+            };
+            return msgMap[type] || 'bg-primary/10 text-primary';
+        }
+
+        // 新增：更新所有股票剩手
+        function updateAllRemainingCounts() {
+            const hologramBtns = document.querySelectorAll('.hologram-btn');
+            hologramBtns.forEach(btn => {
+                try {
+                    const ordInfo = JSON.parse(btn.getAttribute('data-ord-info'));
+                    const stockCode = btn.getAttribute('data-code');
+                    if (ordInfo?.QxList && ordInfo?.UsrList) {
+                        const remainingValue = calculateRemaining(ordInfo.QxList, ordInfo.UsrList);
+                        const remainingElement = document.querySelector(`.remaining-count[data-code="${stockCode}"]`);
+                        if (remainingElement) remainingElement.textContent = remainingValue;
+                    }
+                } catch (e) {
+                    console.error(`股票${btn?.getAttribute('data-code')}剩手计算失败：`, e);
+                }
+            });
+        }
+
+        // 新增：全息弹窗关闭统一处理
+        function closeHologramModalHandler() {
+            const hologramModal = document.getElementById('hologram-modal');
+            if (hologramModal.style.display === 'flex') {
+                hologramModal.style.display = 'none';
+                // 清除全息定时器
+                if (timers.hologram.timer) {
+                    clearInterval(timers.hologram.timer);
+                    timers.hologram.timer = null;
+                    timers.hologram.currentCode = null;
+                }
+            }
+        }
+
+        // 修改原有全息按钮点击逻辑
+        if (stockGrid) {
+            stockGrid.addEventListener('click', function(e) {
+                const hologramBtn = e.target.closest('.hologram-btn');
+                if (!hologramBtn) return;
+
+                // ... 保留原有全息弹窗初始化逻辑（标题、图例等） ...
+
+                // 新增：启动全息数据定时器（1秒/次）
+                const stockCode = hologramBtn.getAttribute('data-code');
+                // 先清除原有定时器（防止重复）
+                if (timers.hologram.timer) {
+                    clearInterval(timers.hologram.timer);
+                }
+                // 记录当前股票代码并启动定时器
+                timers.hologram.currentCode = stockCode;
+                timers.hologram.timer = setInterval(() => {
+                    updateHologramData(stockCode);
+                }, 1000);
+
+                // 显示弹窗
+                hologramModal.style.display = 'flex';
+            });
+        }
+
+        // 新增：全息弹窗数据更新函数
+        function updateHologramData(stockCode) {
+            // 若弹窗已关闭或切换股票，停止更新
+            if (timers.hologram.currentCode !== stockCode || 
+                document.getElementById('hologram-modal').style.display !== 'flex') {
+                clearInterval(timers.hologram.timer);
+                timers.hologram.timer = null;
+                return;
+            }
+
+            fetch('/api/hologram/data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify({
+                    username: currentUser.username,
+                    stock_code: stockCode
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.ord_info) {
+                    const ordInfo = data.ord_info;
+                    // 更新QxList表格
+                    const sysidToColor = {};
+                    ordInfo.UsrList.forEach((usrItem, index) => {
+                        sysidToColor[usrItem.sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
+                    });
+                    renderQxListTable(ordInfo.QxList, ordInfo.UsrList, sysidToColor);
+                    // 更新当前股票剩手
+                    const remainingValue = calculateRemaining(ordInfo.QxList, ordInfo.UsrList);
+                    const remainingElement = document.querySelector(`.remaining-count[data-code="${stockCode}"]`);
+                    if (remainingElement) remainingElement.textContent = remainingValue;
+                }
+            })
+            .catch(error => {
+                console.error(`股票${stockCode}全息数据更新失败:`, error);
+            });
+        }
+
+        // 修改原有弹窗关闭逻辑
+        if (closeHologramModal) {
+            closeHologramModal.addEventListener('click', closeHologramModalHandler);
+        }
+
+        // 修改弹窗外部点击关闭逻辑
+        hologramModal.addEventListener('click', (e) => {
+            if (e.target === hologramModal) closeHologramModalHandler();
+        });
+
+        // 修改ESC键关闭逻辑
+        document.addEventListener('keydown', function(e) {
+            if (['Escape', 'Esc'].includes(e.key)) {
+                closeHologramModalHandler();
+            }
+        });
+
+        // 新增：交易终端按钮事件绑定（支持DOM重建后重新绑定）
+        function bindTradingButtons() {
+            // 2.1 左侧“关闭/开启撤单”按钮
+            document.querySelectorAll('.toggle-cancel-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const stockCode = this.getAttribute('data-code');
+                    fetch('/api/toggle-cancel', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': getCSRFToken()
+                        },
+                        body: JSON.stringify({
+                            username: currentUser.username,
+                            stock_code: stockCode
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data.success) {
+                            console.error('切换撤单状态失败:', data.message);
+                        }
+                        // 无需额外刷新，依赖主定时器更新
+                    })
+                    .catch(error => {
+                        console.error('切换撤单状态异常:', error);
+                    });
+                });
+            });
+
+            // 2.1 左侧“撤单”按钮
+            document.querySelectorAll('.cancel-order-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const stockCode = this.getAttribute('data-code');
+                    fetch('/api/do-cancel', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': getCSRFToken()
+                        },
+                        body: JSON.stringify({
+                            username: currentUser.username,
+                            stock_code: stockCode
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data.success) {
+                            console.error('执行撤单失败:', data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('执行撤单异常:', error);
+                    });
+                });
+            });
+
+            // 2.2 持仓“关闭/开启卖出”按钮
+            document.querySelectorAll('.toggle-sell-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const sysid = this.getAttribute('data-sysid');
+                    const stockCode = this.getAttribute('data-code');
+                    fetch('/api/toggle-sell', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': getCSRFToken()
+                        },
+                        body: JSON.stringify({
+                            username: currentUser.username,
+                            sysid: sysid,
+                            stock_code: stockCode
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data.success) {
+                            console.error('切换卖出状态失败:', data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('切换卖出状态异常:', error);
+                    });
+                });
+            });
+
+            // 2.3 委托列表“撤单”按钮
+            document.querySelectorAll('.ord-cancel-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const orderUsr = this.getAttribute('data-usr');
+                    const orderId = this.getAttribute('data-orderid');
+                    fetch('/api/ord-cancel', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': getCSRFToken()
+                        },
+                        body: JSON.stringify({
+                            username: currentUser.username,
+                            order_usr: orderUsr,
+                            order_id: orderId
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data.success) {
+                            console.error('委托撤单失败:', data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('委托撤单异常:', error);
+                    });
+                });
+            });
+
+            // 2.4 右侧“自动卖”按钮
+            document.getElementById('auto-sell-btn').addEventListener('click', function() {
+                // 收集表单参数
+                const params = getAutoSellParams();
+                if (!params) return; // 参数校验失败
+
+                fetch('/api/auto-sell', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCSRFToken()
+                    },
+                    body: JSON.stringify(params)
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.success) {
+                        console.error('自动卖出失败:', data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('自动卖出异常:', error);
+                });
+            });
+
+            // 2.5 右侧“手动卖”按钮
+            document.getElementById('manual-sell-btn').addEventListener('click', function() {
+                // 收集表单参数并校验
+                const params = getManualSellParams();
+                if (!params) return;
+
+                // 若选择“全部”用户，先获取所有账户的卖出详情
+                if (params.target_usr === '全部') {
+                    fetch('/api/manual-sell/preview', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': getCSRFToken()
+                        },
+                        body: JSON.stringify(params)
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.preview_list) {
+                            // 显示预览弹窗
+                            showManualSellPreview(data.preview_list, params);
+                        } else {
+                            console.error('获取卖出预览失败:', data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('获取卖出预览异常:', error);
+                    });
+                } else {
+                    // 单个用户直接提交
+                    submitManualSell(params);
+                }
+            });
+        }
+
+        // 新增：收集自动卖参数
+        function getAutoSellParams() {
+            const stockCode = document.getElementById('sell-code').textContent.trim();
+            const targetUsr = document.getElementById('sell-usr-select').value;
+            const followPrice = document.getElementById('sell-follow-price').value;
+            const limitPrice = document.getElementById('sell-price-middle').value.trim();
+            const positionLimit = document.getElementById('sell-position-limit').value;
+            const strategy = document.getElementById('sell-strategy').value;
+            const volume = document.getElementById('sell-vol-middle').value.trim();
+            const time = document.getElementById('sell-time-middle').value.trim();
+
+            // 基础校验
+            if (!stockCode || stockCode === '--') {
+                console.error('请先选择持仓股票');
+                return null;
+            }
+            if (!volume || isNaN(volume) || parseInt(volume) <= 0) {
+                console.error('请输入有效的卖出数量');
+                return null;
+            }
+            if (!time || isNaN(time) || parseInt(time) <= 0) {
+                console.error('请输入有效的时间间隔');
+                return null;
+            }
+
+            return {
+                username: currentUser.username,
+                stock_code: stockCode,
+                target_usr: targetUsr,
+                follow_price: followPrice,
+                limit_price: limitPrice || 0,
+                position_limit: positionLimit,
+                strategy: strategy,
+                volume: parseInt(volume),
+                time_interval: parseInt(time)
+            };
+        }
+
+        // 新增：收集手动卖参数
+        function getManualSellParams() {
+            const stockCode = document.getElementById('sell-code').textContent.trim();
+            const targetUsr = document.getElementById('sell-usr-select').value;
+            const isByVol = document.getElementById('sell-by-vol').checked;
+            const volume = isByVol ? document.getElementById('sell-vol-bottom').value.trim() : null;
+            const positionRate = isByVol ? null : document.getElementById('sell-position-bottom').value.trim();
+            const specifiedPrice = document.getElementById('sell-price-specified').value.trim();
+
+            // 基础校验
+            if (!stockCode || stockCode === '--') {
+                console.error('请先选择持仓股票');
+                return null;
+            }
+            if (isByVol) {
+                if (!volume || isNaN(volume) || parseInt(volume) <= 0) {
+                    console.error('请输入有效的卖出数量');
+                    return null;
+                }
+            } else {
+                if (!positionRate || isNaN(positionRate) || parseInt(positionRate) < 1 || parseInt(positionRate) > 100) {
+                    console.error('请输入1-100之间的持仓比例');
+                    return null;
+                }
+            }
+            if (!specifiedPrice || isNaN(specifiedPrice) || parseFloat(specifiedPrice) <= 0) {
+                console.error('请输入有效的卖出价格');
+                return null;
+            }
+
+            return {
+                username: currentUser.username,
+                stock_code: stockCode,
+                target_usr: targetUsr,
+                sell_mode: isByVol ? 'volume' : 'position',
+                volume: isByVol ? parseInt(volume) : null,
+                position_rate: isByVol ? null : parseInt(positionRate),
+                specified_price: parseFloat(specifiedPrice)
+            };
+        }
+
+        // 新增：显示手动卖预览弹窗
+        function showManualSellPreview(previewList, params) {
+            // 创建弹窗HTML
+            const previewHtml = `
+                <div id="manualSellPreviewModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[80vh] overflow-y-auto">
+                        <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                            <h3 class="text-lg font-bold text-gray-800">卖出预览（共${previewList.length}个账户）</h3>
+                            <button id="closePreviewBtn" class="text-gray-500 hover:text-gray-700">
+                                <i class="fa fa-times text-xl"></i>
+                            </button>
+                        </div>
+                        <div class="p-4">
+                            <table class="w-full border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-50">
+                                        <th class="border border-gray-200 p-2 text-left">账户</th>
+                                        <th class="border border-gray-200 p-2 text-left">股票代码</th>
+                                        <th class="border border-gray-200 p-2 text-left">股票名称</th>
+                                        <th class="border border-gray-200 p-2 text-left">可卖持仓</th>
+                                        <th class="border border-gray-200 p-2 text-left">卖出数量</th>
+                                        <th class="border border-gray-200 p-2 text-left">卖出价格</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${previewList.map(item => `
+                                        <tr>
+                                            <td class="border border-gray-200 p-2">${item.usr}</td>
+                                            <td class="border border-gray-200 p-2">${item.code}</td>
+                                            <td class="border border-gray-200 p-2">${item.codename}</td>
+                                            <td class="border border-gray-200 p-2">${item.sellable}</td>
+                                            <td class="border border-gray-200 p-2">${item.sell_volume}</td>
+                                            <td class="border border-gray-200 p-2">${item.sell_price.toFixed(2)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="p-4 border-t border-gray-200 flex justify-end gap-2">
+                            <button id="cancelPreviewBtn" class="px-4 py-2 border border-gray-300 rounded hover:bg-gray-500 transition-colors">
+                                取消
+                            </button>
+                            <button id="confirmPreviewBtn" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors">
+                                确认卖出
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 添加到页面
+            document.body.insertAdjacentHTML('beforeend', previewHtml);
+
+            // 绑定弹窗事件
+            const modal = document.getElementById('manualSellPreviewModal');
+            document.getElementById('closePreviewBtn').addEventListener('click', () => modal.remove());
+            document.getElementById('cancelPreviewBtn').addEventListener('click', () => modal.remove());
+            document.getElementById('confirmPreviewBtn').addEventListener('click', () => {
+                submitManualSell(params);
+                modal.remove();
+            });
+
+            // 点击外部关闭
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.remove();
+            });
+        }
+
+        // 新增：提交手动卖请求
+        function submitManualSell(params) {
+            fetch('/api/manual-sell', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify(params)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (!data.success) {
+                    console.error('手动卖出失败:', data.message);
+                }
+            })
+            .catch(error => {
+                console.error('手动卖出异常:', error);
+            });
+        }
 
 
         // 报单明细页面

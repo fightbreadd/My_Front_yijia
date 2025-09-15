@@ -805,5 +805,158 @@ def get_upload_status(task_id):
                 'message': '任务ID不存在'
             })
 
+   
+@app.route('/api/manual-sell/preview', methods=['POST'])
+@login_required_with_activity
+def manual_sell_preview():
+    try:
+        data = request.get_json()
+        username = data.get('username')
+        stock_code = data.get('stock_code')
+        target_usr = data.get('target_usr')
+        sell_mode = data.get('sell_mode')  # 'volume' 或 'position'
+        volume = data.get('volume')
+        position_rate = data.get('position_rate')
+        specified_price = data.get('specified_price')
+
+        # 获取当前用户配置的账户列表
+        current_user = Usr_Info[username]
+        syslist = current_user.get('syslist', [])
+        
+        # 获取所有目标账户的持仓数据
+        trade_hold = update_tradehold()
+        target_holds = [h for h in trade_hold if h['sysid'] in syslist and h['code'] == stock_code]
+        
+        preview_list = []
+        for hold in target_holds:
+            usr = hold['usr']
+            codename = hold['codename']
+            sellable = hold['sellable']  # 可卖持仓量
+            
+            # 计算卖出数量（优化逻辑）
+            if sell_mode == 'volume':
+                # 按数量：min(可卖持仓, 输入数量)
+                sell_volume = min(sellable, volume)
+            else:
+                # 按仓位：持仓量 * 百分比，四舍五入到整百，不超过可卖
+                raw_volume = hold['curvol'] * (position_rate / 100)
+                sell_volume = round(raw_volume / 100) * 100  # 四舍五入到整百
+                sell_volume = min(sell_volume, sellable)  # 不超过可卖
+                sell_volume = max(sell_volume, 100)  # 最低100股（可根据规则调整）
+            
+            preview_list.append({
+                'usr': usr,
+                'code': stock_code,
+                'codename': codename,
+                'sellable': sellable,
+                'sell_volume': sell_volume,
+                'sell_price': specified_price
+            })
+        
+        return jsonify({'success': True, 'preview_list': preview_list})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)})
+    
+# 交易终端主数据接口
+@app.route('/api/trading-terminal/data', methods=['POST'])
+@login_required_with_activity
+def trading_terminal_data():
+    try:
+        data = request.get_json()
+        username = data.get('username')
+        syslist = data.get('syslist', [])
+        
+        # 过滤用户有权限的数据（复用原有逻辑）
+        ord_msg_inline = update_ordmsginline()
+        filtered_ord = {
+            code: info for code, info in ord_msg_inline.items()
+            if any(usr['sysid'] in syslist for usr in info['UsrList'])
+        }
+        
+        trade_hold = [h for h in update_tradehold() if h['sysid'] in syslist]
+        usr_asset = [a for a in update_usrasset() if a['sysid'] in syslist]
+        buy_ordin_all = update_ordlist()[0] + update_ordlist()[1]
+        buy_ordin = [o for o in buy_ordin_all if o['sysid'] in syslist]
+        sell_ordin_all = update_ordlist()[2] + update_ordlist()[3]
+        sell_ordin = [o for o in sell_ordin_all if o['sysid'] in syslist]
+        msg_list = [
+            m for m in update_msglist()
+            if any(s in syslist for s in m['syslist'])
+        ]
+        
+        return jsonify({
+            'success': True,
+            'ord_msg_inline': filtered_ord,
+            'trade_hold': trade_hold,
+            'usr_asset': usr_asset,
+            'buy_ordin': buy_ordin,
+            'sell_ordin': sell_ordin,
+            'msg_list': msg_list
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)})
+
+# 全息数据接口
+@app.route('/api/hologram/data', methods=['POST'])
+@login_required_with_activity
+def hologram_data():
+    try:
+        data = request.get_json()
+        stock_code = data.get('stock_code')
+        ord_msg_inline = update_ordmsginline()
+        ord_info = ord_msg_inline.get(stock_code, {})
+        return jsonify({'success': True, 'ord_info': ord_info})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)})
+
+# 切换撤单状态接口
+@app.route('/api/toggle-cancel', methods=['POST'])
+@login_required_with_activity
+def toggle_cancel():
+    try:
+        data = request.get_json()
+        username = data.get('username')
+        stock_code = data.get('stock_code')
+        # 此处添加切换撤单状态的业务逻辑
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)})
+
+# 执行撤单接口
+@app.route('/api/do-cancel', methods=['POST'])
+@login_required_with_activity
+def do_cancel():
+    # 类似切换撤单逻辑，添加执行撤单的业务代码
+    pass
+
+# 切换卖出状态接口
+@app.route('/api/toggle-sell', methods=['POST'])
+@login_required_with_activity
+def toggle_sell():
+    # 持仓卖出状态切换逻辑
+    pass
+
+# 委托撤单接口
+@app.route('/api/ord-cancel', methods=['POST'])
+@login_required_with_activity
+def ord_cancel():
+    # 委托列表撤单逻辑
+    pass
+
+# 自动卖接口
+@app.route('/api/auto-sell', methods=['POST'])
+@login_required_with_activity
+def auto_sell():
+    # 自动卖业务逻辑
+    pass
+
+# 手动卖接口
+@app.route('/api/manual-sell', methods=['POST'])
+@login_required_with_activity
+def manual_sell():
+    # 手动卖业务逻辑
+    pass
+
+
 if __name__ == '__main__':
     app.run(debug=True)

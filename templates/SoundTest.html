@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>消息自动播放系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        header {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background-color: #f0f4f8;
+            border-bottom: 1px solid #ddd;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        label {
+            font-weight: bold;
+            color: #444;
+        }
+        input, select, button {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            padding: 8px 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #volume {
+            width: 100px;
+        }
+        .messages-container {
+            height: 500px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        .message {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 5px solid;
+            background-color: white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s;
+        }
+        .message.info {
+            border-color: #2196F3;
+            background-color: #e3f2fd;
+        }
+        .message.warning {
+            border-color: #FF9800;
+            background-color: #fff3e0;
+        }
+        .message.error {
+            border-color: #f44336;
+            background-color: #ffebee;
+        }
+        .message.playing {
+            background-color: #e8f5e9;
+            transform: scale(1.01);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+            border-left: 5px solid #4CAF50;
+        }
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        .message-id {
+            color: #666;
+            font-size: 0.9em;
+        }
+        .message-content {
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+        .message-timestamp {
+            font-size: 0.85em;
+            color: #888;
+            text-align: right;
+        }
+        .status-bar {
+            padding: 10px 20px;
+            background-color: #f0f4f8;
+            border-top: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+        }
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .status-playing {
+            background-color: #4CAF50;
+        }
+        .status-paused {
+            background-color: #FF9800;
+        }
+        .status-stopped {
+            background-color: #f44336;
+        }
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+                gap: 15px;
+                align-items: flex-start;
+            }
+            .control-group {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>消息自动播放系统</h1>
+            <p>自动播放系统消息，支持自定义起始位置和音量控制</p>
+        </header>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="start-index">起始消息ID:</label>
+                <input type="number" id="start-index" min="1" value="1">
+                <button id="set-start">设置起始点</button>
+            </div>
+            
+            <div class="control-group">
+                <button id="play-btn">开始播放</button>
+                <button id="pause-btn">暂停</button>
+                <button id="stop-btn">停止</button>
+            </div>
+            
+            <div class="control-group volume-control">
+                <label for="volume">音量:</label>
+                <input type="range" id="volume" min="0" max="1" step="0.1" value="0.7">
+                <span id="volume-value">70%</span>
+            </div>
+        </div>
+        
+        <div class="messages-container" id="messages-list">
+            <!-- 消息将动态添加到这里 -->
+            <div class="message info">
+                <div class="message-header">
+                    <span>系统消息</span>
+                    <span class="message-id">ID: 0</span>
+                </div>
+                <div class="message-content">
+                    等待消息加载...
+                </div>
+                <div class="message-timestamp">
+                    {{timestamp}}
+                </div>
+            </div>
+        </div>
+        
+        <div class="status-bar">
+            <div class="status-item">
+                状态: 
+                <span class="status-indicator status-stopped"></span>
+                <span id="status-text">已停止</span>
+            </div>
+            <div class="status-item">
+                已播放: <span id="played-count">0</span> 条消息
+            </div>
+            <div class="status-item">
+                最新消息ID: <span id="latest-id">0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 音频元素用于播放前置提示音 -->
+    <audio id="info-sound" src="https://assets.mixkit.co/sfx/preview/mixkit-game-ball-tap-2073.mp3" preload="auto"></audio>
+    <audio id="warning-sound" src="https://assets.mixkit.co/sfx/preview/mixkit-retro-game-notification-212.mp3" preload="auto"></audio>
+    <audio id="error-sound" src="https://assets.mixkit.co/sfx/preview/mixkit-unlock-game-notification-253.mp3" preload="auto"></audio>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 元素引用
+            const messagesList = document.getElementById('messages-list');
+            const startIndexInput = document.getElementById('start-index');
+            const setStartBtn = document.getElementById('set-start');
+            const playBtn = document.getElementById('play-btn');
+            const pauseBtn = document.getElementById('pause-btn');
+            const stopBtn = document.getElementById('stop-btn');
+            const volumeSlider = document.getElementById('volume');
+            const volumeValue = document.getElementById('volume-value');
+            const statusText = document.getElementById('status-text');
+            const playedCount = document.getElementById('played-count');
+            const latestId = document.getElementById('latest-id');
+            
+            // 音频元素
+            const infoSound = document.getElementById('info-sound');
+            const warningSound = document.getElementById('warning-sound');
+            const errorSound = document.getElementById('error-sound');
+            
+            // 状态变量
+            let currentStartIndex = 1;
+            let messages = [];
+            let isPlaying = false;
+            let currentMessageIndex = -1;
+            let playedMessages = 0;
+            let lastMessageCount = 0;
+            let waitingForNewMessages = false; // 标记是否在等待新消息
+            let audioInitialized = false; // 标记音频是否已初始化
+            let newMessageCheckInterval = null; // 新消息检查定时器
+            
+            // 音量控制
+            volumeSlider.addEventListener('input', function() {
+                const value = Math.round(this.value * 100);
+                volumeValue.textContent = `${value}%`;
+                
+                // 更新音频元素的音量
+                infoSound.volume = this.value;
+                warningSound.volume = this.value;
+                errorSound.volume = this.value;
+            });
+            
+            // 初始化音频音量
+            infoSound.volume = volumeSlider.value;
+            warningSound.volume = volumeSlider.value;
+            errorSound.volume = volumeSlider.value;
+            
+            // 初始化音频（解决浏览器自动播放限制）
+            function initAudio() {
+                if (audioInitialized) return;
+                
+                // 尝试播放一个极短的静音来激活音频上下文
+                const tempAudio = new Audio();
+                tempAudio.src = 'data:audio/wav;base64,UklGRigBAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQBAAD8A/wAAAAAAAAAAAAAAAAAA';
+                tempAudio.play().then(() => {
+                    audioInitialized = true;
+                    console.log('音频初始化完成');
+                }).catch(error => {
+                    console.warn('音频初始化失败，将在用户交互后重试:', error);
+                });
+            }
+            
+            // 用户首次交互时初始化音频
+            document.body.addEventListener('click', initAudio, { once: true });
+            document.body.addEventListener('touchstart', initAudio, { once: true });
+            
+            // 设置起始点
+            setStartBtn.addEventListener('click', function() {
+                const newStartIndex = parseInt(startIndexInput.value);
+                if (newStartIndex > 0) {
+                    currentStartIndex = newStartIndex;
+                    alert(`已设置起始消息ID为: ${currentStartIndex}`);
+                    if (isPlaying) {
+                        stopPlayback();
+                        startPlayback();
+                    }
+                } else {
+                    alert('请输入有效的消息ID');
+                }
+            });
+            
+            // 播放控制
+            playBtn.addEventListener('click', function() {
+                initAudio(); // 确保音频已初始化
+                startPlayback();
+            });
+            pauseBtn.addEventListener('click', pausePlayback);
+            stopBtn.addEventListener('click', stopPlayback);
+            
+            // 获取消息
+            function fetchMessages() {
+                // 模拟获取消息（实际项目中替换为真实API调用）
+                fetch('/get_messages')
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('网络响应错误');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        const previousLength = messages.length;
+                        messages = data;
+                        latestId.textContent = messages.length;
+                        renderMessages();
+                        
+                        // 如果正在播放且有新消息
+                        handleNewMessages(previousLength);
+                    })
+                    .catch(error => {
+                        console.error('获取消息失败:', error);
+                        // 模拟一些测试消息用于演示
+                        if (messages.length === 0) {
+                            createTestMessages();
+                        } else {
+                            // 即使API失败，也检查是否有新消息（针对测试消息）
+                            handleNewMessages(lastMessageCount);
+                        }
+                    });
+                lastMessageCount = messages.length;
+            }
+            
+            // 处理新消息的统一逻辑
+            function handleNewMessages(previousLength) {
+                if (isPlaying && messages.length > previousLength) {
+                    console.log(`检测到新消息，从${previousLength}条增加到${messages.length}条`);
+                    
+                    // 如果之前在等待新消息，立即续播
+                    if (waitingForNewMessages) {
+                        console.log('检测到新消息，开始续播');
+                        waitingForNewMessages = false;
+                        statusText.textContent = '播放中';
+                        
+                        // 清除可能存在的旧定时器
+                        if (newMessageCheckInterval) {
+                            clearInterval(newMessageCheckInterval);
+                            newMessageCheckInterval = null;
+                        }
+                        
+                        // 确保currentMessageIndex指向最后播放的位置
+                        if (currentMessageIndex >= previousLength) {
+                            currentMessageIndex = previousLength - 1;
+                        }
+                        
+                        // 开始播放新消息
+                        playNextMessage();
+                    }
+                }
+            }
+            
+            // 创建测试消息（用于本地测试）
+            function createTestMessages() {
+                const testMessages = [
+                    {
+                        level: 'info',
+                        content: '系统正常启动，版本号V2.1.0',
+                        timestamp: new Date().toLocaleString(),
+                        raw_code: '123456',
+                        raw_vol: '100'
+                    },
+                    {
+                        level: 'warning',
+                        content: '服务器负载达到85%，请注意监控',
+                        timestamp: new Date().toLocaleString(),
+                        raw_code: '654321',
+                        raw_vol: '500'
+                    },
+                    {
+                        level: 'info',
+                        content: '用户admin登录成功',
+                        timestamp: new Date().toLocaleString(),
+                        raw_code: '112233',
+                        raw_vol: '1000'
+                    },
+                    {
+                        level: 'error',
+                        content: '数据库连接超时，请检查网络',
+                        timestamp: new Date().toLocaleString(),
+                        raw_code: '332211',
+                        raw_vol: '1500'
+                    },
+                    {
+                        level: 'info',
+                        content: '备份任务完成，共备份1024个文件',
+                        timestamp: new Date().toLocaleString(),
+                        raw_code: '121212',
+                        raw_vol: '1024'
+                    }
+                ];
+                
+                messages = testMessages;
+                latestId.textContent = messages.length;
+                renderMessages();
+                
+                // 5秒后添加新的测试消息，模拟实时消息
+                setTimeout(() => {
+                    const newMessage = {
+                        level: 'info',
+                        content: `新消息通知：系统已运行${Math.floor(Math.random() * 100)}分钟`,
+                        timestamp: new Date().toLocaleString(),
+                        raw_code: Math.floor(Math.random() * 1000000).toString().padStart(6, '0'),
+                        raw_vol: (Math.floor(Math.random() * 9000) + 1000).toString()
+                    };
+                    
+                    messages.push(newMessage);
+                    latestId.textContent = messages.length;
+                    renderMessages();
+                    
+                    // 处理新消息
+                    handleNewMessages(messages.length - 1);
+                }, 5000);
+                
+                // 10秒后再添加一条测试消息
+                setTimeout(() => {
+                    const newMessage2 = {
+                        level: 'warning',
+                        content: `磁盘空间不足，剩余${Math.floor(Math.random() * 10) + 1}GB`,
+                        timestamp: new Date().toLocaleString(),
+                        raw_code: Math.floor(Math.random() * 1000000).toString().padStart(6, '0'),
+                        raw_vol: (Math.floor(Math.random() * 5000) + 5000).toString()
+                    };
+                    
+                    messages.push(newMessage2);
+                    latestId.textContent = messages.length;
+                    renderMessages();
+                    
+                    // 处理新消息
+                    handleNewMessages(messages.length - 1);
+                }, 10000);
+            }
+            
+            // 渲染消息列表
+            function renderMessages() {
+                messagesList.innerHTML = '';
+                
+                if (messages.length === 0) {
+                    // 显示空消息提示
+                    const emptyMsg = document.createElement('div');
+                    emptyMsg.className = 'message info';
+                    emptyMsg.innerHTML = `
+                        <div class="message-header">
+                            <span>系统消息</span>
+                            <span class="message-id">ID: 0</span>
+                        </div>
+                        <div class="message-content">
+                            等待消息加载...
+                        </div>
+                        <div class="message-timestamp">
+                            ${new Date().toLocaleString()}
+                        </div>
+                    `;
+                    messagesList.appendChild(emptyMsg);
+                    return;
+                }
+                
+                messages.forEach((msg, index) => {
+                    const messageElement = document.createElement('div');
+                    messageElement.className = `message ${msg.level}`;
+                    messageElement.id = `msg-${index + 1}`;
+                    
+                    messageElement.innerHTML = `
+                        <div class="message-header">
+                            <span>${msg.level.toUpperCase()} 消息</span>
+                            <span class="message-id">ID: ${index + 1}</span>
+                        </div>
+                        <div class="message-content">
+                            ${msg.content}
+                        </div>
+                        <div class="message-timestamp">
+                            ${msg.timestamp || new Date().toLocaleString()}
+                        </div>
+                    `;
+                    
+                    messagesList.appendChild(messageElement);
+                });
+                
+                // 滚动到最后一条消息
+                if (messages.length > 0) {
+                    const lastMsg = document.getElementById(`msg-${messages.length}`);
+                    lastMsg.scrollIntoView({ behavior: 'smooth' });
+                }
+            }
+            
+            // 开始播放
+            function startPlayback() {
+                if (messages.length === 0) {
+                    alert('没有可播放的消息，正在尝试加载...');
+                    fetchMessages();
+                    // 2秒后再次尝试开始播放
+                    setTimeout(() => {
+                        if (messages.length > 0) {
+                            startPlayback();
+                        } else {
+                            alert('仍然无法加载消息，请检查网络连接');
+                        }
+                    }, 2000);
+                    return;
+                }
+                
+                // 如果已经在播放，先停止
+                if (isPlaying) {
+                    stopPlayback();
+                }
+                
+                isPlaying = true;
+                waitingForNewMessages = false;
+                statusText.textContent = '播放中';
+                document.querySelector('.status-indicator').className = 'status-indicator status-playing';
+                
+                // 从起始点开始播放
+                currentMessageIndex = currentStartIndex - 2; // 因为会立即增加
+                playNextMessage();
+            }
+            
+            // 播放下一条消息 - 修复后的核心逻辑
+            function playNextMessage() {
+                if (!isPlaying) return;
+                
+                currentMessageIndex++;
+                
+                // 检查是否还有消息需要播放
+                if (currentMessageIndex >= messages.length) {
+                    // 已经播放到最后一条消息，进入等待状态
+                    enterWaitForNewMessagesState();
+                    return;
+                }
+                
+                // 跳过起始点之前的消息
+                if (currentMessageIndex < currentStartIndex - 1) {
+                    playNextMessage();
+                    return;
+                }
+                
+                const msg = messages[currentMessageIndex];
+                
+                // 高亮当前消息
+                highlightCurrentMessage();
+                
+                // 播放前置提示音
+                playTone(msg.level, function() {
+                    // 提示音播放完成后，转换并播放消息文本
+                    const textToSpeak = convertTextToSpeech(msg.content, msg.raw_code, msg.raw_vol);
+                    speakText(textToSpeak, function() {
+                        // 播放完成后取消高亮，播放下一条
+                        unhighlightCurrentMessage();
+                        
+                        // 只在播放的是有效消息时增加计数
+                        if (currentMessageIndex >= currentStartIndex - 1) {
+                            playedMessages++;
+                            playedCount.textContent = playedMessages;
+                        }
+                        
+                        // 播放下一条消息，增加一点间隔
+                        setTimeout(playNextMessage, 500);
+                    });
+                });
+            }
+            
+            // 进入等待新消息状态
+            function enterWaitForNewMessagesState() {
+                waitingForNewMessages = true;
+                statusText.textContent = '播放中 (等待新消息)';
+                console.log(`已播放到最后一条消息(ID: ${messages.length})，等待新消息...`);
+                
+                // 清除旧的定时器（如果存在）
+                if (newMessageCheckInterval) {
+                    clearInterval(newMessageCheckInterval);
+                }
+                
+                // 设置新的消息检查定时器（双重保险）
+                newMessageCheckInterval = setInterval(() => {
+                    if (!isPlaying || !waitingForNewMessages) {
+                        clearInterval(newMessageCheckInterval);
+                        newMessageCheckInterval = null;
+                        return;
+                    }
+                    
+                    // 检查是否有新消息
+                    if (currentMessageIndex < messages.length) {
+                        console.log('定时器检测到新消息，开始续播');
+                        clearInterval(newMessageCheckInterval);
+                        newMessageCheckInterval = null;
+                        waitingForNewMessages = false;
+                        statusText.textContent = '播放中';
+                        playNextMessage();
+                    }
+                }, 1000);
+            }
+            
+            // 播放提示音
+            function playTone(level, callback) {
+                let sound;
+                
+                switch(level) {
+                    case 'info':
+                        sound = infoSound;
+                        break;
+                    case 'warning':
+                        sound = warningSound;
+                        break;
+                    case 'error':
+                        sound = errorSound;
+                        break;
+                    default:
+                        sound = infoSound;
+                }
+                
+                // 确保音频已初始化
+                if (!audioInitialized) {
+                    initAudio();
+                    // 给音频初始化一点时间
+                    setTimeout(() => {
+                        playToneFallback(level, callback);
+                    }, 300);
+                    return;
+                }
+                
+                try {
+                    // 重置并播放声音
+                    sound.currentTime = 0;
+                    
+                    // 使用正确的事件监听
+                    const onPlayEnd = function() {
+                        sound.removeEventListener('ended', onPlayEnd);
+                        sound.removeEventListener('error', onPlayError);
+                        callback();
+                    };
+                    
+                    const onPlayError = function(error) {
+                        console.error('播放提示音出错:', error);
+                        sound.removeEventListener('ended', onPlayEnd);
+                        sound.removeEventListener('error', onPlayError);
+                        // 出错时也执行回调，确保流程继续
+                        setTimeout(callback, 300);
+                    };
+                    
+                    sound.addEventListener('ended', onPlayEnd);
+                    sound.addEventListener('error', onPlayError);
+                    
+                    // 使用play()并处理可能的错误
+                    sound.play().catch(error => {
+                        console.error('播放提示音失败，使用备用方案:', error);
+                        playToneFallback(level, callback);
+                    });
+                } catch (error) {
+                    console.error('播放提示音时发生异常:', error);
+                    playToneFallback(level, callback);
+                }
+            }
+            
+            // 提示音播放备用方案
+            function playToneFallback(level, callback) {
+                console.log('使用提示音备用方案');
+                // 创建一个简单的音调使用Web Audio API
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    
+                    // 根据消息级别设置不同的音调
+                    switch(level) {
+                        case 'info':
+                            oscillator.frequency.setValueAtTime(440, audioContext.currentTime); // A4
+                            break;
+                        case 'warning':
+                            oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime); // C5
+                            break;
+                        case 'error':
+                            oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime); // E5
+                            break;
+                    }
+                    
+                    oscillator.type = 'sine';
+                    gainNode.gain.setValueAtTime(volumeSlider.value * 0.3, audioContext.currentTime);
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    
+                    oscillator.start();
+                    oscillator.stop(audioContext.currentTime + 0.15); // 播放150毫秒
+                    
+                    oscillator.onended = function() {
+                        callback();
+                    };
+                } catch (error) {
+                    console.error('备用提示音也失败，跳过提示音:', error);
+                    // 完全失败时直接执行回调
+                    setTimeout(callback, 300);
+                }
+            }
+            
+            // 转换文本为语音读法
+            function convertTextToSpeech(content, rawCode, rawVol) {
+                let result = content || '';
+                
+                // 转换代码中的数字（6位编码）
+                if (rawCode) {
+                    const codeSpeech = convertCodeToSpeech(rawCode);
+                    result = result.replace(rawCode, codeSpeech);
+                }
+                
+                // 转换数量
+                if (rawVol) {
+                    const volSpeech = convertVolumeToSpeech(rawVol);
+                    result = result.replace(rawVol, volSpeech);
+                }
+                
+                return result;
+            }
+            
+            // 转换代码为语音读法
+            function convertCodeToSpeech(code) {
+                const digitMap = {
+                    '0': '零',
+                    '1': '妖',
+                    '2': '二',
+                    '3': '三',
+                    '4': '四',
+                    '5': '五',
+                    '6': '六',
+                    '7': '七',
+                    '8': '八',
+                    '9': '九'
+                };
+                
+                return code.split('').map(digit => digitMap[digit] || digit).join(' ');
+            }
+            
+            // 转换数量为语音读法
+            function convertVolumeToSpeech(vol) {
+                // 移除可能存在的非数字字符
+                const numStr = vol.replace(/\D/g, '');
+                const num = parseInt(numStr, 10);
+                
+                if (isNaN(num)) return vol;
+                
+                // 处理万单位
+                if (num >= 10000) {
+                    const wan = Math.floor(num / 10000);
+                    const remainder = num % 10000;
+                    
+                    if (remainder === 0) {
+                        return `${convertNumberToSpeech(wan)}万`;
+                    } else {
+                        return `${convertNumberToSpeech(wan)}万${convertVolumeToSpeech(remainder.toString())}`;
+                    }
+                }
+                
+                // 处理千单位
+                if (num >= 1000) {
+                    const qian = Math.floor(num / 1000);
+                    const remainder = num % 1000;
+                    
+                    if (remainder === 0) {
+                        return `${convertNumberToSpeech(qian)}千`;
+                    } else {
+                        return `${convertNumberToSpeech(qian)}千${convertVolumeToSpeech(remainder.toString())}`;
+                    }
+                }
+                
+                // 处理百单位
+                if (num >= 100) {
+                    const bai = Math.floor(num / 100);
+                    const remainder = num % 100;
+                    
+                    if (remainder === 0) {
+                        return `${convertNumberToSpeech(bai)}百`;
+                    } else {
+                        return `${convertNumberToSpeech(bai)}百${convertVolumeToSpeech(remainder.toString())}`;
+                    }
+                }
+                
+                // 处理十单位
+                if (num >= 10) {
+                    const shi = Math.floor(num / 10);
+                    const remainder = num % 10;
+                    
+                    if (remainder === 0) {
+                        return `${convertNumberToSpeech(shi)}十`;
+                    } else if (shi === 1) {
+                        return `十${convertVolumeToSpeech(remainder.toString())}`;
+                    } else {
+                        return `${convertNumberToSpeech(shi)}十${convertVolumeToSpeech(remainder.toString())}`;
+                    }
+                }
+                
+                // 个位数
+                return convertNumberToSpeech(num);
+            }
+            
+            // 转换数字为语音读法
+            function convertNumberToSpeech(num) {
+                const digitMap = {
+                    '0': '零',
+                    '1': '一',
+                    '2': '二',
+                    '3': '三',
+                    '4': '四',
+                    '5': '五',
+                    '6': '六',
+                    '7': '七',
+                    '8': '八',
+                    '9': '九'
+                };
+                
+                return digitMap[num.toString()] || num.toString();
+            }
+            
+            // 使用语音合成API朗读文本
+            function speakText(text, callback) {
+                if (!text) {
+                    callback();
+                    return;
+                }
+                
+                if ('speechSynthesis' in window) {
+                    // 确保语音合成已准备就绪
+                    let voices = speechSynthesis.getVoices();
+                    if (voices.length === 0) {
+                        // 等待语音加载完成
+                        const voiceLoadInterval = setInterval(() => {
+                            voices = speechSynthesis.getVoices();
+                            if (voices.length > 0) {
+                                clearInterval(voiceLoadInterval);
+                                doSpeak(text, callback, voices);
+                            }
+                        }, 100);
+                        
+                        // 5秒超时
+                        setTimeout(() => {
+                            clearInterval(voiceLoadInterval);
+                            if (voices.length === 0) {
+                                console.warn('语音合成引擎加载超时');
+                                callback();
+                            }
+                        }, 5000);
+                    } else {
+                        doSpeak(text, callback, voices);
+                    }
+                } else {
+                    // 浏览器不支持语音合成
+                    console.log('语音合成不支持，模拟延迟');
+                    setTimeout(callback, text.length * 50); // 缩短模拟延迟，提升体验
+                }
+            }
+            
+            // 实际执行语音朗读
+            function doSpeak(text, callback, voices) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                
+                // 设置语音属性
+                utterance.rate = 1.2; // 稍快的语速
+                utterance.pitch = 1.1; // 稍高的音调（更甜美）
+                utterance.volume = parseFloat(volumeSlider.value);
+                utterance.lang = 'zh-CN'; // 指定中文
+                
+                // 尝试使用中文女声
+                let chineseVoice = voices.find(voice => 
+                    (voice.lang === 'zh-CN' || voice.lang === 'zh') && 
+                    (voice.name.includes('Female') || voice.name.includes('女') || !voice.name.includes('Male')));
+                
+                // 如果没有找到中文女声，尝试其他中文语音
+                if (!chineseVoice) {
+                    chineseVoice = voices.find(voice => 
+                        voice.lang === 'zh-CN' || voice.lang === 'zh' || 
+                        voice.name.includes('Chinese') || voice.name.includes('中文'));
+                }
+                
+                if (chineseVoice) {
+                    utterance.voice = chineseVoice;
+                } else {
+                    console.warn('未找到合适的中文语音，使用默认语音');
+                }
+                
+                utterance.onend = function() {
+                    callback();
+                };
+                
+                utterance.onerror = function(error) {
+                    console.error('语音合成错误:', error);
+                    callback();
+                };
+                
+                // 如果正在等待新消息，先取消等待状态
+                if (waitingForNewMessages) {
+                    waitingForNewMessages = false;
+                    statusText.textContent = '播放中';
+                }
+                
+                speechSynthesis.speak(utterance);
+            }
+            
+            // 高亮当前消息
+            function highlightCurrentMessage() {
+                const msgElement = document.getElementById(`msg-${currentMessageIndex + 1}`);
+                if (msgElement) {
+                    // 先取消所有消息的高亮
+                    document.querySelectorAll('.message.playing').forEach(el => {
+                        el.classList.remove('playing');
+                    });
+                    // 高亮当前消息
+                    msgElement.classList.add('playing');
+                    msgElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+            
+            // 取消高亮当前消息
+            function unhighlightCurrentMessage() {
+                const msgElement = document.getElementById(`msg-${currentMessageIndex + 1}`);
+                if (msgElement) {
+                    msgElement.classList.remove('playing');
+                }
+            }
+            
+            // 暂停播放
+            function pausePlayback() {
+                isPlaying = false;
+                statusText.textContent = '已暂停';
+                document.querySelector('.status-indicator').className = 'status-indicator status-paused';
+                
+                // 暂停语音合成
+                if ('speechSynthesis' in window) {
+                    speechSynthesis.pause();
+                }
+                
+                // 暂停时清除新消息检查定时器
+                if (newMessageCheckInterval) {
+                    clearInterval(newMessageCheckInterval);
+                    newMessageCheckInterval = null;
+                }
+            }
+            
+            // 停止播放
+            function stopPlayback() {
+                isPlaying = false;
+                waitingForNewMessages = false;
+                currentMessageIndex = -1;
+                statusText.textContent = '已停止';
+                document.querySelector('.status-indicator').className = 'status-indicator status-stopped';
+                
+                // 停止语音合成
+                if ('speechSynthesis' in window) {
+                    speechSynthesis.cancel();
+                }
+                
+                // 取消高亮
+                unhighlightCurrentMessage();
+                
+                // 清除新消息检查定时器
+                if (newMessageCheckInterval) {
+                    clearInterval(newMessageCheckInterval);
+                    newMessageCheckInterval = null;
+                }
+            }
+            
+            // 初始获取消息
+            fetchMessages();
+            
+            // 每隔3秒获取新消息
+            setInterval(fetchMessages, 3000);
+        });
+    </script>
+</body>
+</html>
