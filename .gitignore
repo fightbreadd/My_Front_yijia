@@ -1,2 +1,4 @@
 # ssl文件
 ssl/*
+# log文件
+log/*

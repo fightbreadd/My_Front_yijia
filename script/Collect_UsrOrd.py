@@ -98,7 +98,7 @@ def GetNameDict(client):
     return data_dict
 
 
-def QueryStream(client, key: str, stream_id: int, NameDict: dict):
+def QueryListData(client, key: str, stream_id: int, NameDict: dict):
         '''
         查询Stream数据
         '''
@@ -137,12 +137,42 @@ def QueryStream(client, key: str, stream_id: int, NameDict: dict):
 
 
 # 查询客户最新调用策略
-def QueryUsrStr(client, stream_id, NameDict: dict):
-    stream_name = 'notification'
-    cur_stream_id, list_data = QueryStream(client, stream_name, stream_id, NameDict)
-    stream_id = cur_stream_id
+def QueryUsrStr(client, locat: int, NameDict: dict):
+    ListName = 'userconfig'
+    StrList = []
+    list_data = client.lrange(ListName, locat, -1)
+    parsed_data = []
+    for item in list_data:
+        try:
+            parsed_data.append(json.loads(item))
+        except json.JSONDecodeError as errjson:
+            PrintLog("Problematic JSON:{}".format(errjson.doc[errjson.pos:errjson.pos+50]))  # 打印出错的 JSON 部分
+            continue
+        except Exception as err:
+            PrintLog("UnicodeDecodeError:{}".format(err))
+            continue
+    for data in parsed_data:
+        try:
+            if data['strategy'] == 1 and data['open'] == 1:
+                if data['account_id'] in NameDict.keys():
+                    Name = NameDict[data['account_id']]
+                else:
+                    Name = data['account_id']
+                if data['type'] == 5:
+                    Msg = "手动买"
+                elif data['type'] == 4:
+                    Msg = f"封单{data['b1vol']}万股"
+                elif data['type'] == 3:
+                    Msg = f"压单{data['tradenum']}万股"
+                else:
+                    Msg = ""
+                    
+                StrList.append({'acc_id':data['account_id'], 'time': data['time'], 'name': Name, 'code': data['code'], 'msg': Msg})
+        except Exception as e:
+            continue
 
-    return stream_id, list_data
+    locat += len(list_data)
+    return StrList, locat
 
 
 # 向mongo数据库插入数据
@@ -195,9 +225,9 @@ def main():
     basename  = 'REM_Cloud'
     tablename = 'Usr_Str_Code'
 
-    stream_id_120 = b'0-0'
-    stream_id_8   = b'0-0'
-    stream_id_bj  = b'0-0'
+    locat_120 = 0
+    locat_8   = 0
+    locat_bj  = 0
 
     now = datetime.now()
     _start = datetime(now.year, now.month, now.day, 9 ,  5)
@@ -206,9 +236,9 @@ def main():
 
     while now < _end:
         try:
-            stream_id_120, list_data_120 = QueryUsrStr(client_r, stream_id_120, NameDict)
-            stream_id_8,   list_data_8   = QueryUsrStr(client_r_8, stream_id_8, NameDict)
-            stream_id_bj,  list_data_bj  = QueryUsrStr(client_r_bj, stream_id_bj, NameDict)
+            list_data_120, locat_120 = QueryUsrStr(client_r, locat_120, NameDict)
+            list_data_8,   locat_8   = QueryUsrStr(client_r_8, locat_8, NameDict)
+            list_data_bj,  locat_bj  = QueryUsrStr(client_r_bj, locat_bj, NameDict)
             list_data = list_data_120 + list_data_8 + list_data_bj
             if len(list_data) > 0:
                 # 向mongoDB中插入数据

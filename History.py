@@ -231,7 +231,11 @@ def Get_UsrBuyStrCode(Table, SymbolDict):
             SymbolName = SymbolDict[Symbol]['CodeName']
         else:
             SymbolName = Symbol
-        data_list.append({"用户名称": Usr, "策略时间": Time, "股票代码": Symbol, "股票名称": SymbolName})
+        if 'msg' in data.keys():
+            Msg = data['msg']
+        else:
+            Msg = ""
+        data_list.append({"用户名称": Usr, "策略时间": Time, "股票代码": Symbol, "股票名称": SymbolName, "策略信息": Msg})
 
     data_list = sorted(data_list, key=lambda x: x['策略时间'])
     

@@ -978,6 +978,7 @@
                                     <th>策略时间</th>
                                     <th>股票代码</th>
                                     <th>股票名称</th>
+                                    <th>策略信息</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -987,6 +988,7 @@
                                     <td>{{ item.time }}</td>
                                     <td>{{ item.symbol }}</td>
                                     <td>{{ item.codename }}</td>
+                                    <td>{{ item.msg }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -2984,7 +2986,7 @@
         }
 
         function updateUserOrder() {
-            updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename'], null, null)
+            updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename', 'msg'], null, null)
         }
 
         function updateSellOrder() {

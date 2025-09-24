@@ -1,6 +1,8 @@
 from flask import Flask, render_template, jsonify, redirect, url_for, session, request
 from datetime import datetime, timedelta
 from functools import wraps
+from pymongo import MongoClient as mc
+import configparser
 import threading
 import pandas as pd
 import numpy as np
@@ -26,115 +28,56 @@ app.config.update(
 app.permanent_session_lifetime = timedelta(days=30)
 
 AccInfo = {
-    1: "UST",
-    2: "LC" ,
-    3: "苏劲",
-    4: "wyy",
-    5: "何晓凤",
-    6: "测试",
+    9: "UST",
+    8: "LC" ,
+    7: "苏劲",
+    10: "wyy",
+    6: "何晓凤",
+    3: "付广南",
+    1: "测试",
 }
 
 Usr_Info = {
-    'admin':   {"passwd": "$2a$10$5QNoedQ2IAEflxDh..sGoep1GscSrZJMJAaZMXlLRbnlfIcIHmCzm", 'userid':1, 'permlev': 0, 'syslist': [1,2,3,4,5,6]},
-    'wyf':     {"passwd": "$2a$10$0yu9Tz9X5c6k2.097LG3a.UzvrFO5aF2J2WaB0lQsBOHwCfCpWnxm", 'userid':2, 'permlev': 0, 'syslist': [1,2,3,4,5,6]},
-    'zyb':     {"passwd": "$2a$10$kgwHWq07Dz2yf9CBfAl/VuRfW6ODusnpl05J1apwE//z.LSDlqO8C", 'userid':3, 'permlev': 0, 'syslist': [1,2,3,4,5,6]},
-    'lwz':     {"passwd": "$2a$10$COCNVF93PR45PsfliptWYeNVDDYGsN1ICIqmZfttHO09UHqaOSpxK", 'userid':4, 'permlev': 0, 'syslist': [1,2,3,4,5,6]},
+    'admin':   {"passwd": "$2a$10$5QNoedQ2IAEflxDh..sGoep1GscSrZJMJAaZMXlLRbnlfIcIHmCzm", 'userid':1, 'permlev': 0, 'syslist': [1,2,3,4,5,6,7,8,9,10]},
+    'wyf':     {"passwd": "$2a$10$0yu9Tz9X5c6k2.097LG3a.UzvrFO5aF2J2WaB0lQsBOHwCfCpWnxm", 'userid':2, 'permlev': 0, 'syslist': [1,2,3,4,5,6,7,8,9,10]},
+    'zyb':     {"passwd": "$2a$10$kgwHWq07Dz2yf9CBfAl/VuRfW6ODusnpl05J1apwE//z.LSDlqO8C", 'userid':3, 'permlev': 0, 'syslist': [1,2,3,4,5,6,7,8,9,10]},
+    'lwz':     {"passwd": "$2a$10$COCNVF93PR45PsfliptWYeNVDDYGsN1ICIqmZfttHO09UHqaOSpxK", 'userid':4, 'permlev': 0, 'syslist': [1,2,3,4,5,6,7,8,9,10]},
     'test':    {"passwd": "$2a$10$o/MvHU3hf/SHbUs7KF6gReogQAv6Shx19N8SRZv1vLZkU7klAbJ8C", 'userid':5, 'permlev': 1, 'syslist': []},  # 空syslist，需要手动配置
     'visitor': {"passwd": "$2a$10$meE7hiWLBGk0DNG/7E4Cr.Jgoxu9BS/whxKiAoWRGByosTrykWPD.", 'userid':6, 'permlev': 2, 'syslist': []},  # 空syslist，需要手动配置
 }
 
 OrdMsgInLine = {
-    "000001" : {'name': '平安银行',
-                'canceloff': False,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[188, 216]},
-                    {'sysid': 3, 'usr': '苏劲', 'vol':[171, 562]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[324, 845]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[842, 1168]}
-                ],
-                'List50': [random.randint(1, 10000) for _ in range(50)],
-                'QxList': [random.randint(1, 10000) for _ in range(200)],
-              },
-    "000063" : {'name': '中兴通讯', 
-                'canceloff': True,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[8, 21]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[121, 132]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[52, 865]},
-                ],
-                'List50': [random.randint(1, 10000) for _ in range(50)],
-                'QxList': [random.randint(1, 10000) for _ in range(200)],
-              },
-    "300345" : {'name': '华民股份', 
-                'canceloff': False,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
-                ],
-                'List50': [random.randint(1, 10000) for _ in range(50)],
-                'QxList': [random.randint(1, 10000) for _ in range(200)],
-              },
-    "300123" : {'name': '华民股份', 
-                'canceloff': False,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
-                ],
-                'List50': [random.randint(1, 10000) for _ in range(50)],
-                'QxList': [random.randint(1, 10000) for _ in range(200)],
-              },
-    "300124" : {'name': '华民股份', 
-                'canceloff': True,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
-                ],
-                'List50': [random.randint(1, 10000) for _ in range(50)],
-                'QxList': [random.randint(1, 10000) for _ in range(200)],
-              },
-    "300125" : {'name': '华民股份', 
-                'canceloff': True,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
-                ],
-                'List50': [random.randint(1, 500) for _ in range(50)],
-                'QxList': [random.randint(1, 500) for _ in range(200)],
-              },
-    "300126" : {'name': '华民股份', 
-                'canceloff': False,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
-                ],
-                'List50': [random.randint(1, 500) for _ in range(50)],
-                'QxList': [random.randint(1, 500) for _ in range(200)],
-              },
-    "300127" : {'name': '华民股份', 
-                'canceloff': False,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
-                ],
-                'List50': [random.randint(1, 500) for _ in range(50)],
-                'QxList': [random.randint(1, 500) for _ in range(200)],
-              },
-    "300128" : {'name': '华民股份', 
-                'canceloff': False,
-                'UsrList': [
-                    {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
-                    {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
-                    {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
-                ],
-                'List50': [random.randint(1, 500) for _ in range(50)],
-                'QxList': [random.randint(1, 500) for _ in range(200)],
-              },
+    # "000001" : {'name': '平安银行',
+    #             'canceloff': False,
+    #             'UsrList': [
+    #                 {'sysid': 1, 'usr': 'UST', 'vol':[188, 216]},
+    #                 {'sysid': 3, 'usr': '苏劲', 'vol':[171, 562]},
+    #                 {'sysid': 4, 'usr': '何晓凤', 'vol':[324, 845]},
+    #                 {'sysid': 2, 'usr': 'LC', 'vol':[842, 1168]}
+    #             ],
+    #             'List50': [random.randint(1, 10000) for _ in range(50)],
+    #             'QxList': [random.randint(1, 10000) for _ in range(200)],
+    #           },
+    # "000063" : {'name': '中兴通讯', 
+    #             'canceloff': True,
+    #             'UsrList': [
+    #                 {'sysid': 1, 'usr': 'UST', 'vol':[8, 21]},
+    #                 {'sysid': 2, 'usr': 'LC', 'vol':[121, 132]},
+    #                 {'sysid': 4, 'usr': '何晓凤', 'vol':[52, 865]},
+    #             ],
+    #             'List50': [random.randint(1, 10000) for _ in range(50)],
+    #             'QxList': [random.randint(1, 10000) for _ in range(200)],
+    #           },
+    # "300345" : {'name': '华民股份', 
+    #             'canceloff': False,
+    #             'UsrList': [
+    #                 {'sysid': 1, 'usr': 'UST', 'vol':[18, 521]},
+    #                 {'sysid': 2, 'usr': 'LC', 'vol':[321, 132]},
+    #                 {'sysid': 4, 'usr': '何晓凤', 'vol':[352, 865]},
+    #             ],
+    #             'List50': [random.randint(1, 10000) for _ in range(50)],
+    #             'QxList': [random.randint(1, 10000) for _ in range(200)],
+    #           },
 }
 
 TradeHold = [
@@ -334,6 +277,60 @@ def login_required_with_activity(f):
     return decorated
 
 
+def MongoLogin(config: str, sec: str):
+    conf = configparser.ConfigParser()
+    conf.read(config)
+
+    # 登录行情数据库
+    server = conf.get(sec, "server")
+    port = conf.getint(sec, "port")
+    user = conf.get(sec, "user")
+    pwd = conf.get(sec, "pwd")
+    uri = 'mongodb://{}:{}@{}:{}'.format(user, pwd, server, port)
+    print(uri)
+    client  = mc(uri)
+
+    return client
+
+
+def GetSymbolDict(client, basename: str, tablename: str):
+    db = client.get_database(basename)
+    table = db.get_collection(tablename)
+
+    SymbolDict = {}
+    for data in table.find():
+        SymbolDict[data['symbol']] = {'name': data['name'], 
+                                      'close_20': data['max_close_20'] }
+
+    return SymbolDict
+
+
+def GetBaseInfo(client, OrdMsgInLine: dict):
+    data_dict = {}
+    BuyOrdCancelable = []
+    BuyOrdNotCancelable = []
+    SellOrdCancelable = []
+    SellOrdNotCancelable = []
+    OrdTable = client["UST_Cloud"]["userorder"]
+
+    for data in OrdTable.find():
+        userid = data['account_id']
+        # 买入订单
+        if data['side'] == 1:
+            if data["cancelalbe"] == True:
+                BuyOrdCancelable.append()
+            else:
+                BuyOrdNotCancelable.append()
+        # 卖出订单
+        elif data['side'] == 2:
+            if data["cancelalbe"] == True:
+                SellOrdCancelable.append()
+            else:
+                SellOrdNotCancelable.append()
+
+    return 
+
+
 def update_basedata():
     pass
 
@@ -377,9 +374,75 @@ def process_csv_file(period, df):
             return False, 'csv has no data'
     else:
         return False, f'no keynamed{Key}'
-    
+
+
+_config = './config.ini'
+# 连接到 47-MongoDB
+mongo_sec = 'mongo-47'
+client_47 = MongoLogin(_config, mongo_sec)
+
 def update_ordmsginline():
-    return OrdMsgInLine
+    global OrdMsgInLine
+    OrdMsgInLine = {}
+    now = datetime.now()                                             # 获取当前时间
+    Today = now.strftime("%Y%m%d")                                   # 获取当前日期
+
+    while True:
+        # OrdMsgInLine = {
+        #     "000001" : {'name': '平安银行',
+        #                 'canceloff': False,
+        #                 'UsrList': [
+        #                     {'sysid': 9, 'usr': 'UST', 'vol':[188, 216]},
+        #                     {'sysid': 7, 'usr': '苏劲', 'vol':[171, 562]},
+        #                     {'sysid': 6, 'usr': '何晓凤', 'vol':[324, 845]},
+        #                     {'sysid': 8, 'usr': 'LC', 'vol':[842, 1168]}
+        #                 ],
+        #                 'List50': [random.randint(1, 10000) for _ in range(50)],
+        #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
+        #                 },
+        #     "000063" : {'name': '中兴通讯', 
+        #                 'canceloff': True,
+        #                 'UsrList': [
+        #                     {'sysid': 9, 'usr': 'UST', 'vol':[8, 21]},
+        #                     {'sysid': 8, 'usr': 'LC', 'vol':[121, 132]},
+        #                     {'sysid': 6, 'usr': '何晓凤', 'vol':[52, 865]},
+        #                 ],
+        #                 'List50': [random.randint(1, 10000) for _ in range(50)],
+        #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
+        #                 },
+        #     "300345" : {'name': '华民股份', 
+        #                 'canceloff': False,
+        #                 'UsrList': [
+        #                     {'sysid': 9, 'usr': 'UST', 'vol':[18, 521]},
+        #                     {'sysid': 8, 'usr': 'LC', 'vol':[321, 132]},
+        #                     {'sysid': 6, 'usr': '何晓凤', 'vol':[352, 865]},
+        #                 ],
+        #                 'List50': [random.randint(1, 10000) for _ in range(50)],
+        #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
+        #                 },
+        #     "002040" : {'name': '南京港', 
+        #                 'canceloff': False,
+        #                 'UsrList': [
+        #                     {'sysid': 9, 'usr': 'UST', 'vol':[1236, 5121]},
+        #                     {'sysid': 7, 'usr': '苏劲', 'vol':[8512, 981]},
+        #                     {'sysid': 6, 'usr': '何晓凤', 'vol':[352, 865]},
+        #                 ],
+        #                 'List50': [random.randint(1, 10000) for _ in range(50)],
+        #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
+        #                 },
+        # }
+        # 1-获取当前可撤股票代码/股票名称/可撤状态/报单数量,匹配用户权限
+        OrdMsgInLine = GetBaseInfo(client_47, OrdMsgInLine, SymbolDict)
+        # 2-获取50档信息
+        # 3-获取全息信息
+        # 判断是否跨天,跨天则清除缓存
+        if now.strftime("%Y%m%d") != Today:
+            OrdMsgInLine = {}
+            Today = now.strftime("%Y%m%d")
+        
+        now = datetime.now()
+        time.sleep(1)
+
 
 def update_tradehold():
     return TradeHold
@@ -503,7 +566,7 @@ def index():
 
     # 2. 过滤所有数据（仅保留当前用户有权限的记录）
     ord_msg_inline_data = {}
-    for code, ord_info in update_ordmsginline().items():
+    for code, ord_info in OrdMsgInLine.items():
         # 检查该股票是否有用户有权限的Usr记录
         has_perm = any(usr_item['sysid'] in user_syslist for usr_item in ord_info['UsrList'])
         if has_perm:
@@ -791,7 +854,8 @@ def upload_file():
             return jsonify({"success": False, "message": f"上传失败: {str(e)}"})
     else:
         return jsonify({"success": False, "message": "请上传CSV格式的文件"})
-    
+
+
 # 路由15：代码表上传任务状态
 @app.route('/get_upload_status/<task_id>')
 @login_required_with_activity
@@ -857,6 +921,7 @@ def manual_sell_preview():
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)})
     
+
 # 交易终端主数据接口
 @app.route('/api/trading-terminal/data', methods=['POST'])
 @login_required_with_activity
@@ -867,9 +932,8 @@ def trading_terminal_data():
         syslist = data.get('syslist', [])
         
         # 过滤用户有权限的数据（复用原有逻辑）
-        ord_msg_inline = update_ordmsginline()
         filtered_ord = {
-            code: info for code, info in ord_msg_inline.items()
+            code: info for code, info in OrdMsgInLine.items()
             if any(usr['sysid'] in syslist for usr in info['UsrList'])
         }
         
@@ -896,6 +960,7 @@ def trading_terminal_data():
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)})
 
+
 # 全息数据接口
 @app.route('/api/hologram/data', methods=['POST'])
 @login_required_with_activity
@@ -903,11 +968,11 @@ def hologram_data():
     try:
         data = request.get_json()
         stock_code = data.get('stock_code')
-        ord_msg_inline = update_ordmsginline()
-        ord_info = ord_msg_inline.get(stock_code, {})
+        ord_info = OrdMsgInLine.get(stock_code, {})
         return jsonify({'success': True, 'ord_info': ord_info})
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)})
+
 
 # 切换撤单状态接口
 @app.route('/api/toggle-cancel', methods=['POST'])
@@ -959,4 +1024,4 @@ def manual_sell():
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=True, port=6006)

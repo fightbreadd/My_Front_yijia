@@ -318,7 +318,11 @@ def Get_UsrBuyStrCode(client, basename: str, tablename: str, SymbolDict: dict):
             SymbolName = SymbolDict[Symbol]['name']
         else:
             SymbolName = Symbol
-        data_list.append({"user": Usr, "time": Time, "symbol": Symbol, "codename": SymbolName})
+        if 'msg' in data.keys():
+            Msg = data['msg']
+        else:
+            Msg = ""
+        data_list.append({"user": Usr, "time": Time, "symbol": Symbol, "codename": SymbolName, "msg": Msg})
 
     data_list = sorted(data_list, key=lambda x: x['time'])
     
