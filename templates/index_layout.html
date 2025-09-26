@@ -2595,9 +2595,11 @@
             // ------------ 内部辅助函数 ------------
             // 生成图例HTML
             function generateLegendHtml(usrList) {
-                if (!usrList || usrList.length === 0) return '<div class="qx-legend-item">无用户数据</div>';
+                // 字典格式：key=sysid，value={usr, vol}，空值判断需检查键的数量
+                if (!usrList || Object.keys(usrList).length === 0) return '<div class="qx-legend-item">无用户数据</div>';
                 let legendHtml = '';
-                usrList.forEach((usrItem, index) => {
+                // 遍历字典的“值”（原列表项结构：{usr, vol}）
+                Object.values(usrList).forEach((usrItem, index) => {
                     const color = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
                     const volStr = usrItem.vol?.length ? `[${usrItem.vol.join(', ')}]` : '[]';
                     legendHtml += `
@@ -2614,7 +2616,8 @@
             // 计算剩手
             function calculateRemaining(qxList, usrList) {
                 const allVolValues = new Set();
-                usrList.forEach(usrItem => usrItem.vol.forEach(vol => allVolValues.add(Number(vol))));
+                // 遍历字典的“值”，收集所有用户的vol数值
+                Object.values(usrList).forEach(usrItem => usrItem.vol.forEach(vol => allVolValues.add(Number(vol))));
                 const firstHighlightIndex = qxList.findIndex(val => allVolValues.has(Number(val)));
                 const targetData = firstHighlightIndex !== -1 ? qxList.slice(0, firstHighlightIndex) : qxList;
                 return targetData.reduce((sum, val) => sum + (Number(val) || 0), 0);
@@ -2628,13 +2631,15 @@
                 const itemsPerRow = 20;
 
                 const volToSysid = {};
-                usrList.forEach(usrItem => {
+                // 遍历字典的“键值对”（key=sysid，value=usrItem），建立vol→sysid的映射
+                Object.entries(usrList).forEach(([sysid, usrItem]) => {
                     usrItem.vol.forEach(vol => {
                         const volNum = Number(vol);
-                        if (!volToSysid[volNum]) volToSysid[volNum] = usrItem.sysid;
+                        if (!volToSysid[volNum]) volToSysid[volNum] = sysid; // 字典key即为sysid
                     });
                 });
 
+                // 以下表格渲染逻辑不变
                 for (let i = 0; i < qxList.length; i += itemsPerRow) {
                     const row = document.createElement('tr');
                     const rowData = qxList.slice(i, i + itemsPerRow);
@@ -2664,13 +2669,15 @@
                 if (!list50Tds?.length) return;
 
                 const volToSysid = {};
-                usrList.forEach(usrItem => {
+                // 遍历字典的“键值对”，建立vol→sysid的映射
+                Object.entries(usrList).forEach(([sysid, usrItem]) => {
                     usrItem.vol.forEach(vol => {
                         const volNum = Number(vol);
-                        if (!volToSysid[volNum]) volToSysid[volNum] = usrItem.sysid;
+                        if (!volToSysid[volNum]) volToSysid[volNum] = sysid; // 字典key即为sysid
                     });
                 });
 
+                // 以下高亮逻辑不变
                 list50Tds.forEach(td => {
                     const valNum = Number(td.textContent.trim());
                     if (volToSysid[valNum]) {
@@ -3002,11 +3009,15 @@
                     if (data.success && data.ord_info) {
                         const ordInfo = data.ord_info;
                         const sysidToColor = {};
-                        ordInfo.UsrList.forEach((usrItem, index) => {
-                            sysidToColor[usrItem.sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
+
+                        // 适配字典格式 UsrList
+                        Object.entries(ordInfo.UsrList).forEach(([sysid, usrItem], index) => {
+                            sysidToColor[sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
                         });
+
                         renderQxListTable(ordInfo.QxList, ordInfo.UsrList, sysidToColor);
-                        // 保留：仅更新弹窗内的剩手（主界面已通过主数据更新）
+
+                        // 更新剩手
                         const remainingValue = calculateRemaining(ordInfo.QxList, ordInfo.UsrList);
                         const remainingElement = document.querySelector(`.remaining-count[data-code="${stockCode}"]`);
                         if (remainingElement) remainingElement.textContent = remainingValue;
@@ -3401,8 +3412,9 @@
                         if (!ordInfo?.UsrList || !ordInfo?.List50) return;
 
                         const sysidToColor = {};
-                        ordInfo.UsrList.forEach((usrItem, index) => {
-                            sysidToColor[usrItem.sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
+                        // 遍历字典的“键值对”（key=sysid，value=usrItem），建立sysid→颜色的映射
+                        Object.entries(ordInfo.UsrList).forEach(([sysid, usrItem], index) => {
+                            sysidToColor[sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
                         });
 
                         highlightList50(stockCode, ordInfo.UsrList, sysidToColor);
@@ -3566,13 +3578,13 @@
 
                     if (hologramTitle) hologramTitle.textContent = `全息数据 - ${stockCode} ${stockName}`;
 
-                    // 生成用户颜色映射
+                    // 生成用户颜色映射（关键修改：遍历字典键值对）
                     const sysidToColor = {};
-                    ordInfo.UsrList.forEach((usrItem, index) => {
-                        sysidToColor[usrItem.sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
+                    Object.entries(ordInfo.UsrList).forEach(([sysid, usrItem], index) => {
+                        sysidToColor[sysid] = USER_HIGHLIGHT_COLORS[index % USER_HIGHLIGHT_COLORS.length];
                     });
 
-                    // 生成弹窗图例
+                    // 以下逻辑不变
                     const qxTableContainer = document.querySelector('#hologram-modal .mb-4.overflow-x-auto');
                     if (qxTableContainer) {
                         const oldLegend = qxTableContainer.parentNode.querySelector('.qx-legend');
@@ -3587,18 +3599,13 @@
                         qxTableContainer.parentNode.insertBefore(modalLegend, qxTableContainer);
                     }
 
-                    // 渲染QxList表格
                     renderQxListTable(ordInfo.QxList, ordInfo.UsrList, sysidToColor);
-
-                    // 高亮List50
                     highlightList50(stockCode, ordInfo.UsrList, sysidToColor);
 
-                    // 启动全息定时器
                     if (timers.hologram.timer) clearInterval(timers.hologram.timer);
                     timers.hologram.currentCode = stockCode;
                     timers.hologram.timer = setInterval(() => updateHologramData(stockCode), 1000);
 
-                    // 显示弹窗
                     if (hologramModal) hologramModal.style.display = 'flex';
                 });
             }

@@ -305,30 +305,96 @@ def GetSymbolDict(client, basename: str, tablename: str):
     return SymbolDict
 
 
-def GetBaseInfo(client, OrdMsgInLine: dict):
-    data_dict = {}
+def GetBaseInfo(client, OrdMsgInLine: dict, SymbolDict: dict):
+    # OrdMsgInLine = {
+    #     "000001" : {'name': '平安银行',
+    #                 'canceloff': False,
+    #                 'UsrList': {
+    #                     9: {'usr': 'UST', 'vol':[52, 16]},
+    #                     7: {'usr': '苏劲', 'vol':[71, 62]},
+    #                     6: {'usr': '何晓凤', 'vol':[34, 85]},
+    #                     8: {'usr': 'LC', 'vol':[35, 18]},
+    #                 },
+    #                 'List50': [random.randint(1, 100) for _ in range(50)],
+    #                 'QxList': [random.randint(1, 100) for _ in range(200)],
+    #                 },
+    #     "000063" : {'name': '中兴通讯', 
+    #                 'canceloff': True,
+    #                 'UsrList': {
+    #                     9: {'usr': 'UST', 'vol':[8, 21]},
+    #                     8: {'usr': 'LC', 'vol':[121, 132]},
+    #                     6: {'usr': '何晓凤', 'vol':[52, 865]},
+    #                 },
+    #                 'List50': [random.randint(1, 10000) for _ in range(50)],
+    #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
+    #                 },
+    #     "300345" : {'name': '华民股份', 
+    #                 'canceloff': False,
+    #                 'UsrList': {
+    #                     9: {'usr': 'UST', 'vol':[18, 521]},
+    #                     8: {'usr': 'LC', 'vol':[321, 132]},
+    #                     6: {'usr': '何晓凤', 'vol':[352, 865]},
+    #                 },
+    #                 'List50': [random.randint(1, 10000) for _ in range(50)],
+    #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
+    #                 },
+    #     "002040" : {'name': '南京港', 
+    #                 'canceloff': False,
+    #                 'UsrList': {
+    #                     9: {'usr': 'UST', 'vol':[1236, 5121]},
+    #                     7: {'usr': '苏劲', 'vol':[8512, 981]},
+    #                     6: {'usr': '何晓凤', 'vol':[352, 865]},
+    #                 },
+    #                 'List50': [random.randint(1, 10000) for _ in range(50)],
+    #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
+    #                 },
+    # }
+
     BuyOrdCancelable = []
     BuyOrdNotCancelable = []
     SellOrdCancelable = []
     SellOrdNotCancelable = []
     OrdTable = client["UST_Cloud"]["userorder"]
+    TestCode = ['000001', '600000']
 
     for data in OrdTable.find():
         userid = data['account_id']
+        if userid not in AccInfo.keys():
+            continue
+        # 股票代码
+        Code = data['code']
+        # 剔除测试代码
+        if Code in TestCode:
+            continue
+        # 股票名称
+        if Code in SymbolDict.keys():
+            CodeName = SymbolDict[Code]['name']
+        else:
+            CodeName = Code
+        
         # 买入订单
         if data['side'] == 1:
-            if data["cancelalbe"] == True:
-                BuyOrdCancelable.append()
+            if data["cancelable"] == True:
+                BuyOrdCancelable.append({})
+                if Code not in OrdMsgInLine.keys():
+                    OrdMsgInLine[Code] = {'name': CodeName, 'canceloff':  False,
+                                          'UsrList': {userid: {'usr': AccInfo[userid], 'vol': [data['vol']]}} 
+                                       }
+                else:
+                    if userid in OrdMsgInLine[Code]['UsrList'].keys() and data['vol'] not in OrdMsgInLine[Code]['UsrList'][userid]['vol']:
+                        OrdMsgInLine[Code]['UsrList'][userid]['vol'].append(data['vol'])
+                    else:
+                        OrdMsgInLine[Code]['UsrList'][userid] = {'usr': AccInfo[userid], 'vol': [data['vol']]}
             else:
-                BuyOrdNotCancelable.append()
+                BuyOrdNotCancelable.append({})
         # 卖出订单
         elif data['side'] == 2:
-            if data["cancelalbe"] == True:
-                SellOrdCancelable.append()
+            if data["cancelable"] == True:
+                SellOrdCancelable.append({})
             else:
-                SellOrdNotCancelable.append()
-
-    return 
+                SellOrdNotCancelable.append({})
+    
+    return OrdMsgInLine
 
 
 def update_basedata():
@@ -381,6 +447,12 @@ _config = './config.ini'
 mongo_sec = 'mongo-47'
 client_47 = MongoLogin(_config, mongo_sec)
 
+# 初始化股票列表/20日收高以及用户name
+basename   = "Stock_Info"
+tablename  = "StockFactor"
+SymbolDict = GetSymbolDict(client_47, basename, tablename)
+
+
 def update_ordmsginline():
     global OrdMsgInLine
     OrdMsgInLine = {}
@@ -388,49 +460,6 @@ def update_ordmsginline():
     Today = now.strftime("%Y%m%d")                                   # 获取当前日期
 
     while True:
-        # OrdMsgInLine = {
-        #     "000001" : {'name': '平安银行',
-        #                 'canceloff': False,
-        #                 'UsrList': [
-        #                     {'sysid': 9, 'usr': 'UST', 'vol':[188, 216]},
-        #                     {'sysid': 7, 'usr': '苏劲', 'vol':[171, 562]},
-        #                     {'sysid': 6, 'usr': '何晓凤', 'vol':[324, 845]},
-        #                     {'sysid': 8, 'usr': 'LC', 'vol':[842, 1168]}
-        #                 ],
-        #                 'List50': [random.randint(1, 10000) for _ in range(50)],
-        #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
-        #                 },
-        #     "000063" : {'name': '中兴通讯', 
-        #                 'canceloff': True,
-        #                 'UsrList': [
-        #                     {'sysid': 9, 'usr': 'UST', 'vol':[8, 21]},
-        #                     {'sysid': 8, 'usr': 'LC', 'vol':[121, 132]},
-        #                     {'sysid': 6, 'usr': '何晓凤', 'vol':[52, 865]},
-        #                 ],
-        #                 'List50': [random.randint(1, 10000) for _ in range(50)],
-        #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
-        #                 },
-        #     "300345" : {'name': '华民股份', 
-        #                 'canceloff': False,
-        #                 'UsrList': [
-        #                     {'sysid': 9, 'usr': 'UST', 'vol':[18, 521]},
-        #                     {'sysid': 8, 'usr': 'LC', 'vol':[321, 132]},
-        #                     {'sysid': 6, 'usr': '何晓凤', 'vol':[352, 865]},
-        #                 ],
-        #                 'List50': [random.randint(1, 10000) for _ in range(50)],
-        #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
-        #                 },
-        #     "002040" : {'name': '南京港', 
-        #                 'canceloff': False,
-        #                 'UsrList': [
-        #                     {'sysid': 9, 'usr': 'UST', 'vol':[1236, 5121]},
-        #                     {'sysid': 7, 'usr': '苏劲', 'vol':[8512, 981]},
-        #                     {'sysid': 6, 'usr': '何晓凤', 'vol':[352, 865]},
-        #                 ],
-        #                 'List50': [random.randint(1, 10000) for _ in range(50)],
-        #                 'QxList': [random.randint(1, 10000) for _ in range(200)],
-        #                 },
-        # }
         # 1-获取当前可撤股票代码/股票名称/可撤状态/报单数量,匹配用户权限
         OrdMsgInLine = GetBaseInfo(client_47, OrdMsgInLine, SymbolDict)
         # 2-获取50档信息
@@ -441,7 +470,7 @@ def update_ordmsginline():
             Today = now.strftime("%Y%m%d")
         
         now = datetime.now()
-        time.sleep(1)
+        time.sleep(10)
 
 
 def update_tradehold():
@@ -568,7 +597,7 @@ def index():
     ord_msg_inline_data = {}
     for code, ord_info in OrdMsgInLine.items():
         # 检查该股票是否有用户有权限的Usr记录
-        has_perm = any(usr_item['sysid'] in user_syslist for usr_item in ord_info['UsrList'])
+        has_perm = any(sysid in user_syslist for sysid in ord_info['UsrList'])
         if has_perm:
             ord_msg_inline_data[code] = ord_info
 
@@ -931,10 +960,10 @@ def trading_terminal_data():
         username = data.get('username')
         syslist = data.get('syslist', [])
         
-        # 过滤用户有权限的数据（复用原有逻辑）
+        # 过滤掉未配置的账户
         filtered_ord = {
             code: info for code, info in OrdMsgInLine.items()
-            if any(usr['sysid'] in syslist for usr in info['UsrList'])
+            if any(sysid in syslist for sysid in info['UsrList'])
         }
         
         trade_hold = [h for h in update_tradehold() if h['sysid'] in syslist]
