@@ -238,12 +238,19 @@ def GetPastHoldUst(client, basename: str, tablename: str, SymbolDict: dict):
     db = client.get_database(basename)                  # 指定base
     table = db.get_collection(tablename)                # 指定表
 
+    AccDict = {
+        9: "UST",
+        6: "何晓凤",
+        8: "LC",
+    }
+
     hold_list = []
     # 设置查询条件
     qurey = {
                 "$or": [
                 {"account_id": 9},
-                {"account_id": 8}
+                {"account_id": 8},
+                {"account_id": 6},
                 ]
             }
     # 对列表进行查询
@@ -254,10 +261,10 @@ def GetPastHoldUst(client, basename: str, tablename: str, SymbolDict: dict):
         else:
             CodeName = data['code']
         # 匹配用户名称
-        if data['account_id'] == 4:
-            Name = "UST"
+        if data['account_id'] in AccDict.keys():
+            Name = AccDict[data['account_id']]
         else:
-            Name = "LC"
+            Name = data['account_id']
         # 构造持仓list
         hold_list.append({'user': Name, 'code':data['code'], 'codename': CodeName, 'vol': data['cur_vol']})
         hold_list = sorted(hold_list, key=lambda x: x['user'])
@@ -762,13 +769,13 @@ def SortByTime(item):
     return int(key.split('-')[1])
 
 
-def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dict, REM_2Dict: dict):
+def GetRank(OrdList: list, UST_OrdDict: dict, SJ_OrdDict: dict, FGN_OrdDict: dict, HXF_OrdDict: dict):
     Rank_List = []
 
     UST_ACC    = '1600001039'
-    REM_ACC    = '02709900326501'
+    SJ_ACC     = '02709900326501'
     FGN_ACC    = '02709900344001'
-    REM2_ACC   = '02709900344201'
+    HXF_ACC    = '02709900344201'
     test_symbol = ['000001', '600000']
 
     # 遍历用户已报单list
@@ -777,10 +784,13 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
         if len(item['account_no']) <= 0 or 'buy_times' not in item.keys() or 'seq' not in item.keys() or 'Idx' not in item.keys():
             continue
         # 如果是测试股票/上海股票
-        if item['code'] in test_symbol: # or item['code'][0] == '6':
+        if item['code'] in test_symbol or item['code'][0] == '6':
             continue
         # 股票代码 + 报单轮次
-        key = item['code'] + str(item['buy_times'])
+        if item['account_no'] == FGN_ACC or item['account_no'] == SJ_ACC:
+            key = item['code'] + str(item['buy_times'] + 1)
+        else:
+            key = item['code'] + str(item['buy_times'])
         if item['account_no'] == UST_ACC and item['Idx'] == 0:
             if key not in UST_OrdDict.keys():
                 # 新增
@@ -788,92 +798,93 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
             elif item['seq'] != 0:
                 # 如果key已在缓存队列,但seq变为0,说明重启,不更新数据
                 UST_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
-        elif item['account_no'] == REM_ACC:
-            if key not in REM_OrdDict.keys():
-                REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+        elif item['account_no'] == SJ_ACC:
+            if key not in SJ_OrdDict.keys():
+                SJ_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
             # 若重启,已存seq为最小seq,逻辑相同
-            elif item['seq'] != 0 and (item['seq'] < REM_OrdDict[key][1] or REM_OrdDict[key][1] == 0):
-                REM_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            elif item['seq'] != 0 and (item['seq'] < SJ_OrdDict[key][1] or SJ_OrdDict[key][1] == 0):
+                SJ_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
         elif item['account_no'] == FGN_ACC:
-            if key not in LC_OrdDict.keys():
-                LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            if key not in FGN_OrdDict.keys():
+                FGN_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
             # 若重启,已存seq为最小seq,逻辑相同
-            elif item['seq'] != 0 and (item['seq'] < LC_OrdDict[key][1] or LC_OrdDict[key][1] == 0):
-                LC_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
-        elif item['account_no'] == REM2_ACC:
-            if key not in REM_2Dict.keys():
-                REM_2Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            elif item['seq'] != 0 and (item['seq'] < FGN_OrdDict[key][1] or FGN_OrdDict[key][1] == 0):
+                FGN_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+        elif item['account_no'] == HXF_ACC:
+            if key not in HXF_OrdDict.keys():
+                HXF_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
             # 如果当前seq不为0,且当前seq小于已存seq(同一轮次), 或者已存seq为0(同一轮次存在未报出的订单)
             # 若重启,已存seq为最小seq,逻辑相同
-            elif item['seq'] != 0 and (item['seq'] < REM_2Dict[key][1] or REM_2Dict[key][1] == 0):
-                REM_2Dict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
+            elif item['seq'] != 0 and (item['seq'] < HXF_OrdDict[key][1] or HXF_OrdDict[key][1] == 0):
+                HXF_OrdDict[key] = [item['order_time'].strftime("%H%M%S"), item['seq']]
 
-    # print(len(UST_OrdDict), len(REM_OrdDict), len(LC_OrdDict), len(REM_2Dict))
     _ust   = set(UST_OrdDict.keys())
-    _rem   = set(REM_OrdDict.keys())
-    _lc    = set(LC_OrdDict.keys())
-    _rem2  = set(REM_2Dict.keys())
+    _sj    = set(SJ_OrdDict.keys())
+    _fgn   = set(FGN_OrdDict.keys())
+    _hxf   = set(HXF_OrdDict.keys())
     # 合并key
-    all_keys = list(_ust | _rem | _lc | _rem2)
+    all_keys = list(_ust | _sj | _fgn | _hxf)
+
+    # print(len(UST_OrdDict), len(SJ_OrdDict), len(FGN_OrdDict), len(HXF_OrdDict), len(all_keys))
 
     for item in all_keys:
         if item in UST_OrdDict.keys():
             _key = item[0:6] + '-' + UST_OrdDict[item][0]
             UST_Seq = UST_OrdDict[item][1]
 
-            if item in REM_OrdDict.keys():
-                REM_Seq = REM_OrdDict[item][1]
+            if item in SJ_OrdDict.keys():
+                SJ_Seq = SJ_OrdDict[item][1]
             else:
-                REM_Seq = 0
+                SJ_Seq = 0
 
-            if item in LC_OrdDict.keys():
-                LC_Seq = LC_OrdDict[item][1]
+            if item in FGN_OrdDict.keys():
+                FGN_Seq = FGN_OrdDict[item][1]
             else:
-                LC_Seq = 0
+                FGN_Seq = 0
 
-            if item in REM_2Dict.keys():
-                REMA5_Seq = REM_2Dict[item][1]
+            if item in HXF_OrdDict.keys():
+                HXF_Seq = HXF_OrdDict[item][1]
             else:
-                REMA5_Seq = 0
-        elif item in REM_OrdDict.keys():
-            _key = item[0:6] + '-' + REM_OrdDict[item][0]
+                HXF_Seq = 0
+        elif item in SJ_OrdDict.keys():
+            _key = item[0:6] + '-' + SJ_OrdDict[item][0]
             UST_Seq = 0
-            REM_Seq = REM_OrdDict[item][1]
+            SJ_Seq = SJ_OrdDict[item][1]
 
-            if item in LC_OrdDict.keys():
-                LC_Seq = LC_OrdDict[item][1]
+            if item in FGN_OrdDict.keys():
+                FGN_Seq = FGN_OrdDict[item][1]
             else:
-                LC_Seq = 0
+                FGN_Seq = 0
 
-            if item in REM_2Dict.keys():
-                REMA5_Seq = REM_2Dict[item][1]
+            if item in HXF_OrdDict.keys():
+                HXF_Seq = HXF_OrdDict[item][1]
             else:
-                REMA5_Seq = 0
-        elif item in LC_OrdDict.keys():
-            _key = item[0:6] + '-' + LC_OrdDict[item][0]
+                HXF_Seq = 0
+        elif item in FGN_OrdDict.keys():
+            _key = item[0:6] + '-' + FGN_OrdDict[item][0]
             UST_Seq = 0
-            REM_Seq = 0
-            LC_Seq = LC_OrdDict[item][1]
+            SJ_Seq  = 0
+            FGN_Seq = FGN_OrdDict[item][1]
 
-            if item in REM_2Dict.keys():
-                REMA5_Seq = REM_2Dict[item][1]
+            if item in HXF_OrdDict.keys():
+                HXF_Seq = HXF_OrdDict[item][1]
             else:
-                REMA5_Seq = 0
+                HXF_Seq = 0
         else:
             UST_Seq = 0
-            REM_Seq = 0
-            LC_Seq  = 0
-            REMA5_Seq = 0
+            SJ_Seq  = 0
+            FGN_Seq = 0
+            HXF_Seq = 0
 
         # 如果仅一家报单
-        count_zeros = (UST_Seq == 0) + (REM_Seq == 0) + (LC_Seq == 0) + (REMA5_Seq == 0)
+        count_zeros = (UST_Seq == 0) + (SJ_Seq == 0) + (FGN_Seq == 0) + (HXF_Seq == 0)
         if count_zeros >= 3:
             continue
         
         # 构造value
-        _value = {'ust': UST_Seq, 'rem': REM_Seq, "lc": LC_Seq, 'rem2': REMA5_Seq}
+        _value = {'ust': UST_Seq, 'sj': SJ_Seq, "fgn": FGN_Seq, 'hxf': HXF_Seq}
         Rank_List.append({_key : _value})
 
     Rank_List.sort(key=SortByTime)
@@ -881,7 +892,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, REM_OrdDict: dict, LC_OrdDict: dic
     # for item in Rank_List:
     #     print(item)
             
-    return Rank_List, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_2Dict
+    return Rank_List, UST_OrdDict, SJ_OrdDict, FGN_OrdDict, HXF_OrdDict
 
 
 # 获取ust可撤单数据-47
@@ -1059,9 +1070,9 @@ def GetPastHold():
     PastHoldRem = GetPastHoldRem(client_120, basename, tablename, SymbolDict)
     
     # 47 昨持仓
-    # basename  = "UST_Cloud"
-    # tablename = "pos_cost"
-    # PastHoldUst = GetPastHoldUst(client_47, basename, tablename, SymbolDict)
+    basename  = "UST_Cloud"
+    tablename = "pos_cost"
+    PastHoldUst = GetPastHoldUst(client_47, basename, tablename, SymbolDict)
     past_hold = PastHoldRem + PastHoldUst
 
     return past_hold
@@ -2101,10 +2112,10 @@ def update_rank():
     ]
 
     # 程序运行时缓存当天已报单dict,避免重启导致数据丢失
-    UST_OrdDict = {}
-    REM_OrdDict = {}
-    LC_OrdDict  = {}
-    REM_2Dict  = {}
+    UST_OrdDict  = {}
+    SJ_OrdDict   = {}
+    FGN_OrdDict  = {}
+    HXF_OrdDict  = {}
     # 2期用户报单数据
     UsrOrdList_2 = []
     
@@ -2117,14 +2128,14 @@ def update_rank():
         # 更新2期用户报单
         UsrOrdList_2 = GetUsrSendOrd()
         # 更新排名函数,并缓存各用户报单
-        Rank, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_2Dict = GetRank(UsrOrdList_2, UST_OrdDict, REM_OrdDict, LC_OrdDict, REM_2Dict)
+        Rank, UST_OrdDict, SJ_OrdDict, FGN_OrdDict, HXF_OrdDict = GetRank(UsrOrdList_2, UST_OrdDict, SJ_OrdDict, FGN_OrdDict, HXF_OrdDict)
 
         # 判断是否刷新缓存
         if now > _Refresh:
             UST_OrdDict = {}
-            REM_OrdDict = {}
-            LC_OrdDict  = {}
-            REM_2Dict   = {}
+            SJ_OrdDict  = {}
+            FGN_OrdDict = {}
+            HXF_OrdDict = {}
         
         time.sleep(Rank_Inerval)
         now = datetime.now()                                # 刷新时间

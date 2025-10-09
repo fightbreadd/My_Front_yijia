@@ -1148,10 +1148,10 @@
                             <thead>
                                 <tr>
                                     <th>Symbol-Time</th>
-                                    <th>UST</th>
-                                    <th>REM</th>
-                                    <th>LC </th>
-                                    <th>REM2</th>
+                                    <th>UST </th>
+                                    <th>SJ  </th>
+                                    <th>FGN </th>
+                                    <th>HXF </th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1159,10 +1159,10 @@
                                     {% for symbol, values in item.items() %}
                                     <tr>
                                         <td>{{ symbol }}</td>
-                                        <td {% if values.ust > 0 and values.ust == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
-                                        <td {% if values.rem > 0 and values.rem == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem }}</td>
-                                        <td {% if values.lc > 0 and values.lc == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.lc }}</td>
-                                        <td {% if values.rem2 > 0 and values.rem2 == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem2 }}</td>
+                                        <td {% if values.ust > 0 and values.ust == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
+                                        <td {% if values.sj > 0 and values.sj == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.sj }}</td>
+                                        <td {% if values.fgn > 0 and values.fgn == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.fgn }}</td>
+                                        <td {% if values.hxf > 0 and values.hxf == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.hxf }}</td>
                                     </tr>
                                     {% endfor %}
                                 {% endfor %}
@@ -3015,28 +3015,28 @@
 
                             const ustCell = document.createElement('td');
                             ustCell.textContent = values.ust;
-                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
+                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
                                 ustCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(ustCell);
 
                             const remCell = document.createElement('td');
-                            remCell.textContent = values.rem;
-                            if (values.rem > 0 && values.rem === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
+                            remCell.textContent = values.sj;
+                            if (values.sj > 0 && values.sj === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
                                 remCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(remCell);
 
                             const lcCell = document.createElement('td');
-                            lcCell.textContent = values.lc;
-                            if (values.lc > 0 && values.lc === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
+                            lcCell.textContent = values.fgn;
+                            if (values.fgn > 0 && values.fgn === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
                                 lcCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(lcCell);
 
                             const rem2Cell = document.createElement('td');
-                            rem2Cell.textContent = values.rem2;
-                            if (values.rem2 > 0 && values.rem2 === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
+                            rem2Cell.textContent = values.hxf;
+                            if (values.hxf > 0 && values.hxf === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
                                 rem2Cell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(rem2Cell);

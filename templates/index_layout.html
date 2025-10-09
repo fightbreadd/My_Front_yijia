@@ -1975,7 +1975,7 @@
                                                     <td>{{ item.vol }}</td>
                                                     <td>{{ item.tradevol }}</td>
                                                     <td>{{ item.notradevol }}</td>
-                                                    <td>{{ item.price }}</td>
+                                                    <td>{{ "%.2f"|format(item.price) }}</td>
                                                     <td>
                                                         {% if item.state == '已报' %}
                                                             <span class="bg-primary text-white px-1.5 py-0.5 rounded text-xs">已报</span>
@@ -2045,7 +2045,7 @@
                                                     <td>{{ item.vol }}</td>
                                                     <td>{{ item.tradevol }}</td>
                                                     <td>{{ item.notradevol }}</td>
-                                                    <td>{{ item.price }}</td>
+                                                    <td>{{ "%.2f"|format(item.price) }}</td>
                                                     <td>
                                                         {% if item.state == '已报' %}
                                                             <span class="bg-primary text-white px-1.5 py-0.5 rounded text-xs">已报</span>
@@ -2830,10 +2830,10 @@
                             <td>${item.codename}</td>
                             <td>${item.sellable}</td>
                             <td>${item.curvol}</td>
-                            <td>${"%.2f"|format(item.value)}</td>
-                            <td>${"%.2f"|format(item.cost)}</td>
+                            <td>${parseFloat(item.value).toFixed(2)}</td>
+                            <td>${parseFloat(item.cost).toFixed(2)}</td>
                             <td class="${item.profit >= 0 ? 'text-danger' : 'text-success'}">
-                                ${"%.2f"|format(item.profit)}
+                                ${parseFloat(item.profit).toFixed(2)}
                             </td>
                             <td>
                                 ${item.sellable > 0 ? `
@@ -2885,7 +2885,7 @@
                                 <td>${item.vol}</td>
                                 <td>${item.tradevol}</td>
                                 <td>${item.notradevol}</td>
-                                <td>${item.price}</td>
+                                <td>${parseFloat(item.price).toFixed(2)}</td>
                                 <td>
                                     <span class="${getStateClass(item.state)} px-1.5 py-0.5 rounded text-xs">${item.state}</span>
                                 </td>
@@ -2918,7 +2918,7 @@
                                 <td>${item.vol}</td>
                                 <td>${item.tradevol}</td>
                                 <td>${item.notradevol}</td>
-                                <td>${item.price}</td>
+                                <td>${parseFloat(item.price).toFixed(2)}</td>
                                 <td>
                                     <span class="${getStateClass(item.state)} px-1.5 py-0.5 rounded text-xs">${item.state}</span>
                                 </td>
@@ -2970,7 +2970,7 @@
                     const stockData = ordMsgInlineData[stockCode];
                     // 校验计算所需的核心字段（QxList：剩手计算源数据，UsrList：用户高亮数据）
                     if (!stockData?.QxList || !stockData?.UsrList) {
-                        console.warn(`股票${stockCode}缺少QxList/UsrList，无法计算剩手`);
+                        console.warn(`股票${stockCode}缺少QxList/UsrList,无法计算剩手`);
                         return;
                     }
                     // 调用现有计算逻辑得到剩手值

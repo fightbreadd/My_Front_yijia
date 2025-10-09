@@ -2,6 +2,7 @@ from flask import Flask, render_template, jsonify, redirect, url_for, session, r
 from datetime import datetime, timedelta
 from functools import wraps
 from pymongo import MongoClient as mc
+import redis
 import configparser
 import threading
 import pandas as pd
@@ -12,6 +13,7 @@ import bcrypt
 import os
 import time
 import random
+import json
 
 
 app = Flask(__name__)
@@ -26,6 +28,19 @@ app.config.update(
 
 # 设置会话有效期为30天(实际改为30s)
 app.permanent_session_lifetime = timedelta(days=30)
+
+
+# 订单状态字典
+STATE_DICT = {
+    0: "UNKNOWN",
+    1: "已报",
+    2: "部分成交",
+    3: "全部成交",
+    4: "部成部撤",
+    5: "已撤",
+    6: "拒绝",
+}
+
 
 AccInfo = {
     9: "UST",
@@ -107,17 +122,17 @@ UsrAsset = [
 ]
 
 BuyOrdinList = [
-    {'sysid': 1, "usr": "UST", "code": "000001", "codename": "平安银行", "vol": 3000, 'tradevol': 0, 'notradevol': 3000, 'state': "已报", "price": 11.84, "local_id": '100012'},
-    {'sysid': 2, "usr": "LC", "code": "600000", "codename": "浦发银行", "vol": 2000, 'tradevol': 0, 'notradevol': 2000, "state": "已报", "price": 12.56, "local_id": '100016'},
-    {'sysid': 3, "usr": "苏劲", "code": "000001", "codename": "平安银行", "vol": 5000, 'tradevol': 0, 'notradevol': 5000, "state": "已报", "price": 11.84, "local_id": '100018'},
-    {'sysid': 5, "usr": "何晓凤", "code": "600000", "codename": "浦发银行", "vol": 6000, 'tradevol': 2000, 'notradevol': 4000, "state": "部分成交", "price": 12.56, "local_id": '100026'},
+    # {'sysid': 1, "usr": "UST", "code": "000001", "codename": "平安银行", "vol": 3000, 'tradevol': 0, 'notradevol': 3000, 'state': "已报", "price": 11.84, "local_id": '100012'},
+    # {'sysid': 2, "usr": "LC", "code": "600000", "codename": "浦发银行", "vol": 2000, 'tradevol': 0, 'notradevol': 2000, "state": "已报", "price": 12.56, "local_id": '100016'},
+    # {'sysid': 3, "usr": "苏劲", "code": "000001", "codename": "平安银行", "vol": 5000, 'tradevol': 0, 'notradevol': 5000, "state": "已报", "price": 11.84, "local_id": '100018'},
+    # {'sysid': 5, "usr": "何晓凤", "code": "600000", "codename": "浦发银行", "vol": 6000, 'tradevol': 2000, 'notradevol': 4000, "state": "部分成交", "price": 12.56, "local_id": '100026'},
 ]
 
 BuyOrdnotCancel = [
-    {'sysid': 1, "usr": "UST", "code": "000001", "codename": "平安银行", "vol": 1000, "tradevol": 1000, 'notradevol': 0, 'state': "全部成交", "price": 12.56, "local_id": '100012'},
-    {'sysid': 2, "usr": "LC", "code": "300542", "codename": "新晨科技", "vol": 2000, 'tradevol': 1200, 'notradevol': 800, 'state': "部成部撤", "price": 26.30, "local_id": '100018'},
-    {'sysid': 3, "usr": "苏劲", "code": "688788", "codename": "科思科技", "vol": 3000, 'tradevol': 0, 'notradevol': 3000, 'state': "已撤", "price": 73.98, "local_id": '100128'},
-    {'sysid': 5, "usr": "何晓凤", "code": "002953", "codename": "日丰股份", "vol": 5000, 'tradevol': 0, 'notradevol': 5000, "state": "已拒绝", "price": 12.61, "local_id": '1000252'},
+    # {'sysid': 1, "usr": "UST", "code": "000001", "codename": "平安银行", "vol": 1000, "tradevol": 1000, 'notradevol': 0, 'state': "全部成交", "price": 12.56, "local_id": '100012'},
+    # {'sysid': 2, "usr": "LC", "code": "300542", "codename": "新晨科技", "vol": 2000, 'tradevol': 1200, 'notradevol': 800, 'state': "部成部撤", "price": 26.30, "local_id": '100018'},
+    # {'sysid': 3, "usr": "苏劲", "code": "688788", "codename": "科思科技", "vol": 3000, 'tradevol': 0, 'notradevol': 3000, 'state': "已撤", "price": 73.98, "local_id": '100128'},
+    # {'sysid': 5, "usr": "何晓凤", "code": "002953", "codename": "日丰股份", "vol": 5000, 'tradevol': 0, 'notradevol': 5000, "state": "已拒绝", "price": 12.61, "local_id": '1000252'},
 ]
 
 SellOrdinList = []
@@ -293,6 +308,31 @@ def MongoLogin(config: str, sec: str):
     return client
 
 
+# 登录redis
+def RedisLogin(config: str, sec: str):
+    conf = configparser.ConfigParser()
+    conf.read(config)
+    server = conf.get(sec, "server")
+    port = conf.getint(sec, "port")
+    db = conf.get(sec, "db_num")
+    use_ssl = conf.getint(sec, "use_ssl")
+    if not use_ssl:
+        client = redis.Redis(host=server, port=port, db=db)
+        print("{}:{} db={}".format(server, port, db))
+    else:
+        # 定义证书文件路径
+        ca_file = conf.get(sec, "cert_auth")
+        cert_file = conf.get(sec, "cert")
+        key_file = conf.get(sec, "key")
+        
+        # 连接到Redis服务器，指定SSL上下文和端口
+        client = redis.Redis(host=server, port=port, db=db, ssl=True, ssl_cert_reqs='required', 
+                                ssl_ca_certs=ca_file, ssl_certfile=cert_file, ssl_keyfile=key_file)
+        print("{}:{} db={} using ssl".format(server, port, db))
+
+    return client
+
+
 def GetSymbolDict(client, basename: str, tablename: str):
     db = client.get_database(basename)
     table = db.get_collection(tablename)
@@ -303,6 +343,44 @@ def GetSymbolDict(client, basename: str, tablename: str):
                                       'close_20': data['max_close_20'] }
 
     return SymbolDict
+
+
+def GetRedisStream(client, stream_key, stream_id):
+    List50Dict = {}
+    parsed_data = []
+
+    response = client.xread(streams={stream_key: stream_id}, count=100)
+
+    if response:
+        # messages 是一个列表，每个元素是 (stream_key, messages)
+        for key, messages in response:
+            for msg_id, fields in messages:
+                try:
+                    # fields 是字典类型，直接使用
+                    parsed_data.append(fields)
+                    stream_id = msg_id  # 更新 last_id
+                except Exception as e:
+                    continue
+
+    for item in parsed_data:
+        try:
+            # 转换 bytes 到字符串
+            decoded = {k.decode('utf-8'): v.decode('utf-8') for k, v in item.items()}
+            # 解析 message 字段
+            message_str = decoded.get("message", "")
+            if message_str:
+                message_data = json.loads(message_str)
+            Code = message_data.get("code", "")
+            VolList = message_data.get("vol_list", [])
+            List50Dict[Code] = VolList
+        except Exception as e:
+            continue
+
+    # for key, value in List50Dict.items():
+    #     print(key, value)
+
+    return List50Dict, stream_id
+
 
 
 def GetBaseInfo(client, OrdMsgInLine: dict, SymbolDict: dict):
@@ -363,38 +441,49 @@ def GetBaseInfo(client, OrdMsgInLine: dict, SymbolDict: dict):
             continue
         # 股票代码
         Code = data['code']
-        # 剔除测试代码
-        if Code in TestCode:
-            continue
         # 股票名称
         if Code in SymbolDict.keys():
             CodeName = SymbolDict[Code]['name']
         else:
             CodeName = Code
-        
+
+        OrdState = STATE_DICT[data['order_state']] if data['order_state'] in  STATE_DICT.keys() else "未知"
+
         # 买入订单
         if data['side'] == 1:
             if data["cancelable"] == True:
-                BuyOrdCancelable.append({})
+                # {'sysid': 1, "usr": "UST", "code": "000001", "codename": "平安银行", "vol": 3000, 'tradevol': 0, 'notradevol': 3000, 'state': "已报", "price": 11.84, "local_id": '100012'},
+                BuyOrdCancelable.append({"sysid": userid, "usr": AccInfo[userid], "code": Code, "codename": CodeName, 
+                                         "vol": data['vol'], "tradevol": data["trade_vol"], "notradevol": data["residual_vol"], 
+                                         "state": OrdState, "price": data["price"], "local_id": data["order_id"]})
                 if Code not in OrdMsgInLine.keys():
+                    # 构造可撤队列时剔除测试单
+                    if Code in TestCode:
+                        continue
                     OrdMsgInLine[Code] = {'name': CodeName, 'canceloff':  False,
-                                          'UsrList': {userid: {'usr': AccInfo[userid], 'vol': [data['vol']]}} 
+                                          'UsrList': {userid: {'usr': AccInfo[userid], 'vol': [data['vol']/100]}} 
                                        }
                 else:
-                    if userid in OrdMsgInLine[Code]['UsrList'].keys() and data['vol'] not in OrdMsgInLine[Code]['UsrList'][userid]['vol']:
-                        OrdMsgInLine[Code]['UsrList'][userid]['vol'].append(data['vol'])
+                    if userid in OrdMsgInLine[Code]['UsrList'].keys() and (data['vol']/100) not in OrdMsgInLine[Code]['UsrList'][userid]['vol']:
+                        OrdMsgInLine[Code]['UsrList'][userid]['vol'].append(data['vol']/100)
                     else:
-                        OrdMsgInLine[Code]['UsrList'][userid] = {'usr': AccInfo[userid], 'vol': [data['vol']]}
+                        OrdMsgInLine[Code]['UsrList'][userid] = {'usr': AccInfo[userid], 'vol': [data['vol']/100]}
             else:
-                BuyOrdNotCancelable.append({})
+                BuyOrdNotCancelable.append({"sysid": userid, "usr": AccInfo[userid], "code": Code, "codename": CodeName, 
+                                         "vol": data['vol'], "tradevol": data["trade_vol"], "notradevol": data["residual_vol"], 
+                                         "state": OrdState, "price": data["price"], "local_id": data["order_id"]})
         # 卖出订单
         elif data['side'] == 2:
             if data["cancelable"] == True:
-                SellOrdCancelable.append({})
+                SellOrdCancelable.append({"sysid": userid, "usr": AccInfo[userid], "code": Code, "codename": CodeName, 
+                                          "vol": data['vol'], "tradevol": data["trade_vol"], "notradevol": data["residual_vol"], 
+                                          "state": OrdState, "price": data["price"], "local_id": data["order_id"]})
             else:
-                SellOrdNotCancelable.append({})
+                SellOrdNotCancelable.append({"sysid": userid, "usr": AccInfo[userid], "code": Code, "codename": CodeName, 
+                                             "vol": data['vol'], "tradevol": data["trade_vol"], "notradevol": data["residual_vol"], 
+                                             "state": OrdState, "price": data["price"], "local_id": data["order_id"]})
     
-    return OrdMsgInLine
+    return OrdMsgInLine, BuyOrdCancelable, BuyOrdNotCancelable, SellOrdCancelable, SellOrdNotCancelable
 
 
 def update_basedata():
@@ -447,6 +536,10 @@ _config = './config.ini'
 mongo_sec = 'mongo-47'
 client_47 = MongoLogin(_config, mongo_sec)
 
+# 连接到 47-redis
+redis_sec = 'redis-47'
+client_r_47 = RedisLogin(_config, redis_sec)
+
 # 初始化股票列表/20日收高以及用户name
 basename   = "Stock_Info"
 tablename  = "StockFactor"
@@ -455,20 +548,50 @@ SymbolDict = GetSymbolDict(client_47, basename, tablename)
 
 def update_ordmsginline():
     global OrdMsgInLine
-    OrdMsgInLine = {}
+    global BuyOrdinList
+    global BuyOrdnotCancel
+    global SellOrdinList
+    global SellOrdnotCancel
+    OrdMsgInLine     = {}
+    BuyOrdinList     = []
+    BuyOrdnotCancel  = []
+    SellOrdinList    = []
+    SellOrdnotCancel = []
+    LastList50Id     = 0
+    LastQxId         = 0
     now = datetime.now()                                             # 获取当前时间
     Today = now.strftime("%Y%m%d")                                   # 获取当前日期
 
     while True:
         # 1-获取当前可撤股票代码/股票名称/可撤状态/报单数量,匹配用户权限
-        OrdMsgInLine = GetBaseInfo(client_47, OrdMsgInLine, SymbolDict)
+        OrdMsgInLine, BuyOrdinList, BuyOrdnotCancel, SellOrdinList, SellOrdnotCancel = GetBaseInfo(client_47, OrdMsgInLine, SymbolDict)
         # 2-获取50档信息
+        AllList50, LastList50Id = GetRedisStream(client_r_47, 'SZticksnap', LastList50Id)
         # 3-获取全息信息
+        AllListQX, LastQxId = GetRedisStream(client_r_47, 'SZtickstream', LastQxId)
+
+        for key, value in OrdMsgInLine.items():
+            if key in AllList50.keys():
+                OrdMsgInLine[key]['List50'] = AllList50[key]
+            else:
+                OrdMsgInLine[key]['List50'] = []
+            if key in AllListQX.keys():
+                OrdMsgInLine[key]['QxList'] = AllListQX[key]
+            else:
+                OrdMsgInLine[key]['QxList'] = []
+        
         # 判断是否跨天,跨天则清除缓存
         if now.strftime("%Y%m%d") != Today:
-            OrdMsgInLine = {}
+            OrdMsgInLine     = {}
+            BuyOrdinList     = []
+            BuyOrdnotCancel  = []
+            SellOrdinList    = []
+            SellOrdnotCancel = []
+            LastList50Id     = 0
+            LastQxId         = 0
             Today = now.strftime("%Y%m%d")
         
+        # print(len(OrdMsgInLine), len(BuyOrdinList), len(BuyOrdnotCancel), len(SellOrdinList) )
         now = datetime.now()
         time.sleep(10)
 
@@ -478,9 +601,6 @@ def update_tradehold():
 
 def update_usrasset():
     return UsrAsset
-
-def update_ordlist():
-    return BuyOrdinList, BuyOrdnotCancel, SellOrdinList, SellOrdnotCancel
 
 def update_msglist():
     return MsgList
@@ -509,16 +629,12 @@ threads = [
     # 线程10：过期会话清理线程
     threading.Thread(target=clean_expired_online_users), 
     # 以下是交易监控线程
-    # 线程11：用户可撤单列表
+    # 线程11：用户可撤单列表/买卖委托
     threading.Thread(target=update_ordmsginline),
     # 线程12：交易用户持仓
     threading.Thread(target=update_tradehold),
     # 线程13: 交易用户资金
     threading.Thread(target=update_usrasset),
-    # 线程14: 交易用户委托(买/卖)
-    threading.Thread(target=update_ordlist),
-    # 线程15：用户消息列表
-    threading.Thread(target=update_msglist),
 ]
 
 
@@ -608,11 +724,11 @@ def index():
     usr_asset_data = [item for item in update_usrasset() if item['sysid'] in user_syslist]
     
     # - 买委托数据：BuyOrdinList + BuyOrdnotCancel（按sysid过滤）
-    buy_ordin_all = update_ordlist()[0] + update_ordlist()[1]
+    buy_ordin_all = BuyOrdinList + BuyOrdnotCancel
     buy_ordin_data = [item for item in buy_ordin_all if item['sysid'] in user_syslist]
     
     # - 卖委托数据：SellOrdinList + SellOrdnotCancel（按sysid过滤）
-    sell_ordin_all = update_ordlist()[2] + update_ordlist()[3]
+    sell_ordin_all = SellOrdinList + SellOrdnotCancel
     sell_ordin_data = [item for item in sell_ordin_all if item['sysid'] in user_syslist]
     
     # - 消息列表：MsgList（syslist与用户syslist有交集）
@@ -968,9 +1084,9 @@ def trading_terminal_data():
         
         trade_hold = [h for h in update_tradehold() if h['sysid'] in syslist]
         usr_asset = [a for a in update_usrasset() if a['sysid'] in syslist]
-        buy_ordin_all = update_ordlist()[0] + update_ordlist()[1]
+        buy_ordin_all = BuyOrdinList + BuyOrdnotCancel
         buy_ordin = [o for o in buy_ordin_all if o['sysid'] in syslist]
-        sell_ordin_all = update_ordlist()[2] + update_ordlist()[3]
+        sell_ordin_all = SellOrdinList + SellOrdnotCancel
         sell_ordin = [o for o in sell_ordin_all if o['sysid'] in syslist]
         msg_list = [
             m for m in update_msglist()
