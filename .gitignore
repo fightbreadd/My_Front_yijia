@@ -2,3 +2,5 @@
 ssl/*
 # log文件
 log/*
+# csv文件
+script/*.csv

@@ -77,8 +77,8 @@ def GetSendList(table):
             data_list.append({'code': data['code'], 'account_no': data['account_no'], 'exec_id': exec_id, 'clx_exec_id': clx_exec_id,
                             'state': data['order_state'], 'order_time': int(OrdTime), 'local_id': data['order_id'], 'vol': data['vol']})
         else:
-            sell_list.append({"code": data['code'], 'account_no': data['account_no'], 'state': data['order_state'], 
-                              'local_id': data['order_id'], 'order_time': int(OrdTime), 'vol': data['vol']})
+            sell_list.append({"code": data['code'], 'account_no': data['account_no'], 'state': data['order_state'],
+                              'local_id': data['order_id'], 'order_time': int(OrdTime), 'vol': data['trade_vol']})
 
 
     return data_list, sell_list

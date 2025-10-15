@@ -221,16 +221,18 @@ def GetPastHoldRem(client, basename: str, tablename: str, SymbolDict: dict):
     db = client.get_database(basename)                  # 指定base
     table = db.get_collection(tablename)                # 指定表
 
-    hold_list = []
+    HoldDict = {}
     for data in table.find():
         for items in data['hold_list']:
+            Key = data['acc_no'] + "_" + items[0]
             if items[0] in SymbolDict.keys():
                 CodeName = SymbolDict[items[0]]['name']
             else:
                 CodeName = items[0]
-            hold_list.append({'user': data['name'], 'code':items[0], 'codename': CodeName, 'vol': items[1]})
+            
+            HoldDict[Key] = {'user': data['name'], 'code':items[0], 'codename': CodeName, 'vol': items[1]}
 
-    return hold_list
+    return HoldDict
 
 
 # 获取ust昨仓(47-pos_cost)
@@ -244,7 +246,7 @@ def GetPastHoldUst(client, basename: str, tablename: str, SymbolDict: dict):
         8: "LC",
     }
 
-    hold_list = []
+    HoldDict = {}
     # 设置查询条件
     qurey = {
                 "$or": [
@@ -265,11 +267,13 @@ def GetPastHoldUst(client, basename: str, tablename: str, SymbolDict: dict):
             Name = AccDict[data['account_id']]
         else:
             Name = data['account_id']
+        AccNo = data['account_no'] if len(data['account_no']) < 12 else data['account_no'][:-2]
+        Key = AccNo + "_" + data['code']
         # 构造持仓list
-        hold_list.append({'user': Name, 'code':data['code'], 'codename': CodeName, 'vol': data['cur_vol']})
-        hold_list = sorted(hold_list, key=lambda x: x['user'])
+        HoldDict[Key] = {'user': Name, 'code':data['code'], 'codename': CodeName, 'vol': data['cur_vol']}
+        # hold_list = sorted(hold_list, key=lambda x: x['user'])
 
-    return hold_list
+    return HoldDict
 
 
 # 获取今仓
@@ -337,43 +341,24 @@ def Get_UsrBuyStrCode(client, basename: str, tablename: str, SymbolDict: dict):
 
 
 # 获取客户卖出单列表
-def Get_UsrSellOrd(client, NameDict: dict, SymbolDict: dict):
+def Get_UsrSellOrd(client):
     Table = client["REM_Cloud"]["totalSellOrd"]
 
     SellOrdDict = {}
     for data in Table.find():
-        if len(data['account_no']) >= 14:
-            acc_no = data['account_no'][:-2]
-        else:
-            acc_no = data['account_no']
-        if acc_no in NameDict.keys():
-            acc_id = NameDict[acc_no]['acc_id']
-            Usr    = NameDict[acc_no]['name']
-        else:
-            acc_id = acc_no
-            Usr    = acc_no
         # 剔除拒绝单
         if data['state'] == 6:
             continue
-        
-        Symbol = data['code']
-        if Symbol in SymbolDict.keys():
-            SymbolName = SymbolDict[Symbol]['name']
+        acc_no = data['account_no'][:-2] if len(data['account_no']) >= 14 else data['account_no']
+        Key = acc_no + '_' + data['code']    
+      
+        if Key not in SellOrdDict.keys():
+            SellOrdDict[Key] = {"start_time": data["order_time"], "end_time": data["order_time"], "vol": data["vol"]}
         else:
-            SymbolName = Symbol
-        # 构造key(每个用户的acc_id + code, 成交vol计算和)
-        _id = str(acc_id) + '_' + data['code']
-        
-        if _id not in SellOrdDict.keys():
-            SellOrdDict[_id] = {"user": Usr, "time": data['order_time'], "symbol": Symbol, "codename": SymbolName, 
-                                "local_id": [data['local_id']], "vol": data['vol']}
-        elif data['local_id'] not in SellOrdDict[_id]["local_id"]:
-            SellOrdDict[_id]["local_id"].append(data['local_id'])
-            # 更新成交时间/数量
-            SellOrdDict[_id]["time"] = data['order_time']
-            SellOrdDict[_id]["vol"] += data['vol']
+            SellOrdDict[Key]["end_time"]   = data["order_time"]
+            SellOrdDict[Key]["vol"]       += data["vol"]
     
-    return list(SellOrdDict.values())
+    return SellOrdDict
 
 
 # 获取用户报单dict
@@ -787,10 +772,7 @@ def GetRank(OrdList: list, UST_OrdDict: dict, SJ_OrdDict: dict, FGN_OrdDict: dic
         if item['code'] in test_symbol or item['code'][0] == '6':
             continue
         # 股票代码 + 报单轮次
-        if item['account_no'] == FGN_ACC or item['account_no'] == SJ_ACC:
-            key = item['code'] + str(item['buy_times'] + 1)
-        else:
-            key = item['code'] + str(item['buy_times'])
+        key = item['code'] + str(item['buy_times'])
         if item['account_no'] == UST_ACC and item['Idx'] == 0:
             if key not in UST_OrdDict.keys():
                 # 新增
@@ -1062,18 +1044,40 @@ def process_csv_file(period, df):
 
 # 获取昨仓
 def GetPastHold():
+    past_hold = []
     # 获取用户昨持仓,并将acc_no和name记入内存
     # 120 昨持仓
     basename  = "REM_Cloud"
     tablename = "CustomList"
-    PastHoldUst = []
     PastHoldRem = GetPastHoldRem(client_120, basename, tablename, SymbolDict)
     
     # 47 昨持仓
     basename  = "UST_Cloud"
     tablename = "pos_cost"
     PastHoldUst = GetPastHoldUst(client_47, basename, tablename, SymbolDict)
-    past_hold = PastHoldRem + PastHoldUst
+
+    SellDict = Get_UsrSellOrd(client_120)
+
+    for key, value in PastHoldRem.items():
+        value['StartTime'] = 0
+        value['EndTime']   = 0
+        value['TradeVol']  = 0
+        if key in SellDict.keys():
+            value['StartTime'] = SellDict[key]['start_time']
+            value['EndTime']   = SellDict[key]['end_time']
+            value['TradeVol']  = SellDict[key]['vol']
+        past_hold.append(value)
+
+    for key, value in PastHoldUst.items():
+        value['StartTime'] = 0
+        value['EndTime']   = 0
+        value['TradeVol']  = 0
+        if key in SellDict.keys():
+            value['StartTime'] = SellDict[key]['start_time']
+            value['EndTime']   = SellDict[key]['end_time']
+            value['TradeVol']  = SellDict[key]['vol']
+        past_hold.append(value)
+
 
     return past_hold
 
@@ -1086,9 +1090,9 @@ def GetHold():
     HoldREM = GetHold_Today(client_120, basename, tablename, NameDict, SymbolDict)
 
     # 47  今持仓
-    # basename  = "UST_Cloud"
-    # tablename = "userposition"
-    # HoldUst = GetHold_Today(client_47, basename, tablename, NameDict, SymbolDict)
+    basename  = "UST_Cloud"
+    tablename = "userposition"
+    HoldUst = GetHold_Today(client_47, basename, tablename, NameDict, SymbolDict)
     # 用户今持仓
     hold = HoldREM + HoldUst
 
@@ -1102,13 +1106,6 @@ def GetUsrBuyStr():
     Buy_StrCode = Get_UsrBuyStrCode(client_120, basename, tablename, SymbolDict)
 
     return Buy_StrCode
-
-
-def GetUsrSellOrd():
-    # 获取客户卖出单
-    SellOrdList = Get_UsrSellOrd(client_120, NameDict, SymbolDict)
-
-    return SellOrdList
 
 
 def GetUsrOrdMsg():
@@ -1956,28 +1953,6 @@ def update_UsrOrd():
         now = datetime.now()
 
 
-# 更新用户卖出单
-def update_SellOrd():
-    global User_SellOrd
-    # 获取当前时间
-    now = datetime.now()
-    User_SellOrd = []
-    
-    while True:
-        _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
-        _end   = datetime(now.year, now.month, now.day, 17, 35)
-
-        User_SellOrd = GetUsrSellOrd()
-
-        # 判断是否在交易时间
-        if now > _start and now < _end:
-            time.sleep(UsrOrd_Interval)
-        else:
-            time.sleep(NotTrade_Interval)    
-
-        now = datetime.now()
-
-
 # 更新高于20日收盘高价价股票\沪深涨幅排名\涨停次数
 def update_upper20close():
     global Upper20Close
@@ -2246,8 +2221,6 @@ threads = [
     threading.Thread(target=update_hold),
     # 线程3 统计用户启动策略线程
     threading.Thread(target=update_UsrOrd),
-    # 线程4 统计用户卖出单线程
-    threading.Thread(target=update_SellOrd),
     # 线程5 更新高于20日收/涨幅排名/涨停次数
     threading.Thread(target=update_upper20close),
     # 线程6 更新集合买二量
@@ -2275,7 +2248,6 @@ def index():
                            past_hold    = Past_Hold,
                            hold         = Current_Hold,
                            userord      = User_StrOrd,
-                           sellord      = User_SellOrd,
                            byd20close   = Upper20Close,
                            jhup         = JHBuy2up,
                            rank         = Rank,

@@ -908,7 +908,6 @@
                         <button class="tablinks" onclick="openTab(event, 'pastHold')">昨持仓</button>
                         <button class="tablinks" onclick="openTab(event, 'currentHold')">今持仓</button>
                         <button class="tablinks" onclick="openTab(event, 'userOrder')">策略统计</button>
-                        <button class="tablinks" onclick="openTab(event, 'SellOrder')">卖出统计</button>
                         <button class="tablinks" onclick="openTab(event, 'Upper20Close')">20日收高</button>
                         <button class="tablinks" onclick="openTab(event, 'UpRateRank')">涨幅榜</button>
                         <button class="tablinks" onclick="openTab(event, 'Rank')">Rank</button>
@@ -927,6 +926,9 @@
                                     <th>股票代码</th>
                                     <th>股票名称</th>
                                     <th>持仓数量</th>
+                                    <th>卖出数量</th>
+                                    <th>开始时间</th>
+                                    <th>最近时间</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -936,6 +938,9 @@
                                     <td>{{ item.code }}</td>
                                     <td>{{ item.codename}}</td>
                                     <td>{{ item.vol }}</td>
+                                    <td>{{ item.TradeVol }}</td>
+                                    <td>{{ item.StartTime }}</td>
+                                    <td>{{ item.EndTime }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -989,35 +994,6 @@
                                     <td>{{ item.symbol }}</td>
                                     <td>{{ item.codename }}</td>
                                     <td>{{ item.msg }}</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-
-
-                    <div id="SellOrder" class="tabcontent">
-                        <select id="sellorder-filter" onchange="filterSellOrder()">
-                            <!-- 由javaScript自动填充 -->
-                        </select>
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>用户名称</th>
-                                    <th>时间</th>
-                                    <th>股票代码</th>
-                                    <th>股票名称</th>
-                                    <th>数量</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for item in sellord %}
-                                <tr>
-                                    <td>{{ item.user }}</td>
-                                    <td>{{ item.time }}</td>
-                                    <td>{{ item.symbol }}</td>
-                                    <td>{{ item.codename }}</td>
-                                    <td>{{ item.vol }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -2962,7 +2938,7 @@
 
         function updatePastHold() {
             const filterValue = document.getElementById('past-user-filter').value;
-            updateTable('/get_past_hold', '#pastHold', ['user', 'code', 'codename', 'vol'], filterPastHold, filterValue);
+            updateTable('/get_past_hold', '#pastHold', ['user', 'code', 'codename', 'vol', 'TradeVol', 'StartTime', 'EndTime'], filterPastHold, filterValue);
         }
 
         function updateCurrentHold() {
@@ -3164,7 +3140,6 @@
             updateUpper20Close();               // 更新大于20日收高
             updateJHbuy2Up();                   // 更新集合买二数据
             updateUserOrder();                  // 更新用户策略启动数据
-            updateSellOrder();                  // 更新用户卖出数据
             updateRank();                       // 更新报单排名数据
             updateUpRateRank();                 // 更新涨幅排名数据
             updateUplimitNum();                 // 更新涨停次数数据

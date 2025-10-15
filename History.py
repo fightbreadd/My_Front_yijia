@@ -160,9 +160,10 @@ def GetSymbolList(Table):
     return symboldict, UplimitTimeList
 
 
-def GetNameDict(Table, SymbolDict):
+def GetNameDict(Table, SellTable, SymbolDict: dict):
     Acc_Dict = {}
     NameDict = {}
+    HoldDict = {}
     HoldList = []
     if "1600001039" not in NameDict.keys():
         NameDict["1600001039"] = {'acc_id': 96, 'name': 'UST'}
@@ -181,7 +182,33 @@ def GetNameDict(Table, SymbolDict):
                 CodeName = SymbolDict[items[0]]['CodeName']
             else:
                 CodeName = items[0]
-            HoldList.append({'用户名称': data['name'], '股票代码':items[0], '股票名称': CodeName, '持仓数量': items[1]})
+
+            Key = str(data['acc_id']) + "_" + items[0]
+            HoldDict[Key] = {'用户名称': data['name'], '股票代码': items[0], '股票名称': CodeName, '持仓数量': items[1]}
+
+    for data in SellTable.find():
+        AccNo = data['account_no'] if len(data['account_no']) < 12 else data['account_no'][:-2]
+        if AccNo not in NameDict.keys():
+            continue
+        Key = str(NameDict[AccNo]['acc_id']) + "_" + data['code']
+
+        if Key not in HoldDict.keys():
+            continue
+        if '开始时间' not in HoldDict[Key].keys():
+            HoldDict[Key]['开始时间'] = data['order_time']
+            HoldDict[Key]['结束时间'] = data['order_time']
+            HoldDict[Key]['成交数量'] = data['vol']
+        else:
+            HoldDict[Key]['结束时间'] = data['order_time']
+            HoldDict[Key]['成交数量'] += data['vol']
+
+    for key, value in HoldDict.items():
+        if '开始时间' not in value.keys():
+            value['开始时间'] = 0
+            value['结束时间'] = 0
+            value['成交数量'] = 0
+
+        HoldList.append(value)
 
     return Acc_Dict, NameDict, HoldList
 
@@ -1080,13 +1107,11 @@ def index():
         # 获取SymbolDict
         SymbolDict, UplimitTime = GetSymbolList(ClientLocal[inputDB]['StockFactor'])
         # 获取用户列表和昨持仓
-        AccDict, NameDict, Past_Hold = GetNameDict(ClientLocal[inputDB]['CustomList'], SymbolDict)
+        AccDict, NameDict, Past_Hold = GetNameDict(ClientLocal[inputDB]['CustomList'], ClientLocal[inputDB]['totalSellOrd'], SymbolDict)
         # 获取今仓
         Hold = GetHold(ClientLocal[inputDB]['totalposition'], NameDict, SymbolDict)
         # 获取策略统计
         UsrStr = Get_UsrBuyStrCode(ClientLocal[inputDB]['Usr_Str_Code'], SymbolDict)
-        # 获取用户卖出
-        SellOrd = Get_UsrSellOrd(ClientLocal[inputDB]['totalSellOrd'], NameDict, SymbolDict)
         # 获取20日收高
         Upper20Close = GetUpper20Close(ClientLocal[inputDB]['Upper20Close'], SymbolDict)
         # 获取集合买二
@@ -1101,7 +1126,6 @@ def index():
             {"name": "昨持仓", "data": Past_Hold, "count": 1},
             {"name": "今持仓", "data": Hold, "count": 1},
             {"name": "策略统计", "data": UsrStr, "count": 1},
-            {"name": "卖出统计", "data": SellOrd, "count": 1},
             {"name": "Rank", "data": Rank, "count": len(Rank)},
             {"name": "涨停切片", "data": UplimitSnapShot, "count": 1},
             {"name": "20日收高", "data": Upper20Close, "count": 1},
