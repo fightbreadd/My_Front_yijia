@@ -987,7 +987,7 @@ def validate_csv_columns(period, df):
     if period == '2期':
         required_columns = ['symbol', 'type']
     elif period == '3期':
-        required_columns = ['symbol', 'temp']
+        required_columns = ['symbol']
     else:
         return pd.DataFrame(), False, "无效的按钮"
     
