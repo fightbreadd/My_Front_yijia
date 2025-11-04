@@ -110,25 +110,27 @@ def DownLoadMongoData(client_17, client_47, client_120, Today):
     '''
     获取需要复制的表
     '''
-    PastHoldTB = client_120['REM_Cloud']['CustomList']                  # 用户列表+昨仓表
-    HoldTB     = client_120['REM_Cloud']['totalposition']               # 今仓表
-    UsrStr     = client_120['REM_Cloud']['Usr_Str_Code']                # 用户策略统计表
-    TotalOrd   = client_120['REM_Cloud']['totalSendOrd']                # 用户报单统计表
-    TotalSell  = client_120['REM_Cloud']['totalSellOrd']                # 用户卖单统计表
-    TickLevel  = client_120['REM_Cloud']['ticklevel']
-    EagData    = client_120['REM_Record'][Today]
+    CustomListTB = client_120['REM_Cloud']['CustomList']                  # 用户列表
+    PastHoldTB   = client_120['REM_Cloud']['PastHold']                    # 昨仓表
+    HoldTB       = client_120['REM_Cloud']['totalposition']               # 今仓表
+    UsrStr       = client_120['REM_Cloud']['Usr_Str_Code']                # 用户策略统计表
+    TotalOrd     = client_120['REM_Cloud']['totalSendOrd']                # 用户报单统计表
+    TotalSell    = client_120['REM_Cloud']['totalSellOrd']                # 用户卖单统计表
+    TickLevel    = client_120['REM_Cloud']['ticklevel']
+    EagData      = client_120['REM_Record'][Today]
     
-    SymbolList = client_47['Stock_Info']['StockFactor']                 # 股票列表+20日收
-    JHBuy2     = client_47['Stock_Info']['CallauctionUplimitStock']     # 集合买二表
-    JHBuy2List = client_47['Stock_Info']['JHBuy2List']
-    UserOrd2   = client_47['UST_Cloud']['userorder']                    # 2期用户报单表(Rank)
-    SnapShot   = client_47['UST_Cloud']['uplimit_snapshot']             # 涨停切片
+    SymbolList   = client_47['Stock_Info']['StockFactor']                 # 股票列表+20日收
+    JHBuy2       = client_47['Stock_Info']['CallauctionUplimitStock']     # 集合买二表
+    JHBuy2List   = client_47['Stock_Info']['JHBuy2List']
+    UserOrd2     = client_47['UST_Cloud']['userorder']                    # 2期用户报单表(Rank)
+    SnapShot     = client_47['UST_Cloud']['uplimit_snapshot']             # 涨停切片
 
     '''
     源列表和目标列表对应字典
     '''
     # 源表和目标表对应dict
-    SourceTBDict = {'CustomList':                   PastHoldTB,
+    SourceTBDict = {'CustomList':                   CustomListTB,
+                    'PastHold':                     PastHoldTB,
                     'totalposition':                HoldTB,
                     'Usr_Str_Code':                 UsrStr,
                     'totalSendOrd':                 TotalOrd,

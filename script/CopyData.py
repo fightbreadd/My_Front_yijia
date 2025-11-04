@@ -42,8 +42,8 @@ def main():
     client_47 = MongoLogin(_config, sec_47)
 
     # SourcTB = client_47['Stock_Info']['JHBuy2List']
-    SourcTB = client_17[Date]['userorder']
-    BaseTB  = client_47['UST_Cloud']['userorder']
+    SourcTB = client_17[Date]['CustomList']
+    BaseTB  = client_120["REM_Cloud"]['CustomList']
     # BaseTB = client_120['REM_Record'][Date]
     
     DataList = []

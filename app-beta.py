@@ -216,62 +216,20 @@ def GetNameDict(client, basename: str, tablename: str):
     return Acc_Dict, NameDict
 
 
-# 获取rem昨仓(120-CustomList)
-def GetPastHoldRem(client, basename: str, tablename: str, SymbolDict: dict):
-    db = client.get_database(basename)                  # 指定base
-    table = db.get_collection(tablename)                # 指定表
+# 获取rem昨仓(120-PastHold)
+def QueryPastHold(client, basename: str, tablename: str, SymbolDict: dict):
+    Table = client[basename][tablename]
 
     HoldDict = {}
-    for data in table.find():
-        for items in data['hold_list']:
-            Key = data['acc_no'] + "_" + items[0]
-            if items[0] in SymbolDict.keys():
-                CodeName = SymbolDict[items[0]]['name']
+    for data in Table.find():
+        for Code, Vol in data['HoldDict'].items():
+            Key = data['acc_no'] + "_" + Code
+            if Code in SymbolDict.keys():
+                CodeName = SymbolDict[Code]['name']
             else:
-                CodeName = items[0]
+                CodeName = Code
             
-            HoldDict[Key] = {'user': data['name'], 'code':items[0], 'codename': CodeName, 'vol': items[1]}
-
-    return HoldDict
-
-
-# 获取ust昨仓(47-pos_cost)
-def GetPastHoldUst(client, basename: str, tablename: str, SymbolDict: dict):
-    db = client.get_database(basename)                  # 指定base
-    table = db.get_collection(tablename)                # 指定表
-
-    AccDict = {
-        9: "UST",
-        6: "何晓凤",
-        8: "LC",
-    }
-
-    HoldDict = {}
-    # 设置查询条件
-    qurey = {
-                "$or": [
-                {"account_id": 9},
-                {"account_id": 8},
-                {"account_id": 6},
-                ]
-            }
-    # 对列表进行查询
-    for data in table.find(qurey):
-        # 匹配代码名称
-        if data['code'] in SymbolDict.keys():
-            CodeName = SymbolDict[data['code']]['name']
-        else:
-            CodeName = data['code']
-        # 匹配用户名称
-        if data['account_id'] in AccDict.keys():
-            Name = AccDict[data['account_id']]
-        else:
-            Name = data['account_id']
-        AccNo = data['account_no'] if len(data['account_no']) < 12 else data['account_no'][:-2]
-        Key = AccNo + "_" + data['code']
-        # 构造持仓list
-        HoldDict[Key] = {'user': Name, 'code':data['code'], 'codename': CodeName, 'vol': data['cur_vol']}
-        # hold_list = sorted(hold_list, key=lambda x: x['user'])
+            HoldDict[Key] = {'user': data['Name'], 'code':Code, 'codename': CodeName, 'vol': Vol}
 
     return HoldDict
 
@@ -1046,19 +1004,13 @@ def process_csv_file(period, df):
 def GetPastHold():
     past_hold = []
     # 获取用户昨持仓,并将acc_no和name记入内存
-    # 120 昨持仓
     basename  = "REM_Cloud"
-    tablename = "CustomList"
-    PastHoldRem = GetPastHoldRem(client_120, basename, tablename, SymbolDict)
+    tablename = "PastHold"
+    PastHold = QueryPastHold(client_120, basename, tablename, SymbolDict)
     
-    # 47 昨持仓
-    basename  = "UST_Cloud"
-    tablename = "pos_cost"
-    PastHoldUst = GetPastHoldUst(client_47, basename, tablename, SymbolDict)
-
     SellDict = Get_UsrSellOrd(client_120)
 
-    for key, value in PastHoldRem.items():
+    for key, value in PastHold.items():
         value['StartTime'] = 0
         value['EndTime']   = 0
         value['TradeVol']  = 0
@@ -1068,16 +1020,7 @@ def GetPastHold():
             value['TradeVol']  = SellDict[key]['vol']
         past_hold.append(value)
 
-    for key, value in PastHoldUst.items():
-        value['StartTime'] = 0
-        value['EndTime']   = 0
-        value['TradeVol']  = 0
-        if key in SellDict.keys():
-            value['StartTime'] = SellDict[key]['start_time']
-            value['EndTime']   = SellDict[key]['end_time']
-            value['TradeVol']  = SellDict[key]['vol']
-        past_hold.append(value)
-
+    past_hold = sorted(past_hold, key=lambda x: x['user'])
 
     return past_hold
 

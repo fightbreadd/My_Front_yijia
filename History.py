@@ -160,11 +160,10 @@ def GetSymbolList(Table):
     return symboldict, UplimitTimeList
 
 
-def GetNameDict(Table, SellTable, SymbolDict: dict):
+def GetNameDict(Table, SymbolDict: dict):
     Acc_Dict = {}
     NameDict = {}
     HoldDict = {}
-    HoldList = []
     if "1600001039" not in NameDict.keys():
         NameDict["1600001039"] = {'acc_id': 96, 'name': 'UST'}
         Acc_Dict[96] = 'UST'
@@ -186,23 +185,39 @@ def GetNameDict(Table, SellTable, SymbolDict: dict):
             Key = str(data['acc_id']) + "_" + items[0]
             HoldDict[Key] = {'用户名称': data['name'], '股票代码': items[0], '股票名称': CodeName, '持仓数量': items[1]}
 
+    # HoldDict key值为 acc_id + _ + code
+    return Acc_Dict, NameDict, HoldDict
+
+
+def GetPastHold(Table, SellTable, Past_Hold: dict, NameDict: dict, SymbolDict):
+    for data in Table.find():
+        for Code, Vol in data["HoldDict"].items():
+            Key = str(data["acc_id"]) + "_" + Code
+            if Code in SymbolDict.keys():
+                CodeName = SymbolDict[Code]['CodeName']
+            else:
+                CodeName = Code
+            if Key not in Past_Hold.keys():
+                Past_Hold[Key] = {'用户名称': data['Name'], '股票代码': Code, '股票名称': CodeName, '持仓数量': Vol}
+
     for data in SellTable.find():
         AccNo = data['account_no'] if len(data['account_no']) < 12 else data['account_no'][:-2]
         if AccNo not in NameDict.keys():
             continue
         Key = str(NameDict[AccNo]['acc_id']) + "_" + data['code']
 
-        if Key not in HoldDict.keys():
+        if Key not in Past_Hold.keys():
             continue
-        if '开始时间' not in HoldDict[Key].keys():
-            HoldDict[Key]['开始时间'] = data['order_time']
-            HoldDict[Key]['结束时间'] = data['order_time']
-            HoldDict[Key]['成交数量'] = data['vol']
+        if '开始时间' not in Past_Hold[Key].keys():
+            Past_Hold[Key]['开始时间'] = data['order_time']
+            Past_Hold[Key]['结束时间'] = data['order_time']
+            Past_Hold[Key]['成交数量'] = data['vol']
         else:
-            HoldDict[Key]['结束时间'] = data['order_time']
-            HoldDict[Key]['成交数量'] += data['vol']
-
-    for key, value in HoldDict.items():
+            Past_Hold[Key]['结束时间'] = data['order_time']
+            Past_Hold[Key]['成交数量'] += data['vol']
+    
+    HoldList = []
+    for key, value in Past_Hold.items():
         if '开始时间' not in value.keys():
             value['开始时间'] = 0
             value['结束时间'] = 0
@@ -210,7 +225,7 @@ def GetNameDict(Table, SellTable, SymbolDict: dict):
 
         HoldList.append(value)
 
-    return Acc_Dict, NameDict, HoldList
+    return HoldList
 
 
 def GetHold(Table, NameDict, SymbolDict):
@@ -1106,8 +1121,10 @@ def index():
         ''' 
         # 获取SymbolDict
         SymbolDict, UplimitTime = GetSymbolList(ClientLocal[inputDB]['StockFactor'])
-        # 获取用户列表和昨持仓
-        AccDict, NameDict, Past_Hold = GetNameDict(ClientLocal[inputDB]['CustomList'], ClientLocal[inputDB]['totalSellOrd'], SymbolDict)
+        # 获取用户列表
+        AccDict, NameDict, Past_Hold = GetNameDict(ClientLocal[inputDB]['CustomList'], SymbolDict)
+        # 获取昨仓
+        Past_Hold = GetPastHold(ClientLocal[inputDB]['PastHold'], ClientLocal[inputDB]['totalSellOrd'], Past_Hold, NameDict, SymbolDict)
         # 获取今仓
         Hold = GetHold(ClientLocal[inputDB]['totalposition'], NameDict, SymbolDict)
         # 获取策略统计
