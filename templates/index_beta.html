@@ -1154,6 +1154,7 @@
                     <div class="tab">
                         <button class="tablinks_2" onclick="openTab_2(event, 'UplimitTimes')">涨停次数</button>
                         <button class="tablinks_2" onclick="openTab_2(event, 'JHBuy2Up')">集合买二</button>
+                        <button class="tablinks_2" onclick="openTab_2(event, 'MonitorCode')">策略信号</button>
                     </div>
 
                     <div id="UplimitTimes" class="tabcontent_2">
@@ -1187,7 +1188,7 @@
                     <div id="JHBuy2Up" class="tabcontent_2">
                         <select id="jhbuy2-user-filter" onchange="filterJHBuy2Up()">
                             <option value="">全部</option>
-                            <option value="SH">上海主板</option>
+                            <option value="SH">上海</option>
                             <option value="300">深圳创业板</option>
                             <option value="SZ">深圳主板</option>
                         </select>
@@ -1222,8 +1223,37 @@
                             <ul id="full-list"></ul>
                         </div>
                     </div>
+
+                    <div id="MonitorCode" class="tabcontent_2">
+                        <select id="monitorcode-filter" onchange="filterMonitoCode()">
+                            <option value="">全部</option>
+                            <option value="SH">上海</option>
+                            <option value="300">深圳创业板</option>
+                            <option value="SZ">深圳主板</option>
+                        </select>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>更新时间</th>
+                                    <th>股票代码</th>
+                                    <th>股票名称</th>
+                                    <th>策略名称</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in monitocode %}
+                                <tr>
+                                    <td>{{ item.time}}</td>
+                                    <td>{{ item.code }}</td>
+                                    <td>{{ item.codename }}</td>
+                                    <td>{{ item.type }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
                 </div>
-            
             </div>
 
             <!-- 右侧上下半分隔 -->
@@ -2522,6 +2552,33 @@
             }
         }
 
+        // 筛选策略新
+        function filterMonitoCode() {
+            var filter = document.getElementById('monitorcode-filter').value;
+            var table = document.getElementById('MonitorCode');
+            var rows = table.getElementsByTagName('tr');
+            for (var i = 1; i < rows.length; i++) {
+                var marketCell = rows[i].getElementsByTagName('td')[1];
+                // 检查当前行是否存在第2个单元格(code)
+                if (marketCell) {
+                    var marketTxt = marketCell.textContent || marketCell.innerText;
+                    if (filter === "" || (filter === 'SH' && marketTxt[0] === '6') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === 'SZ' && marketTxt[0] === '0')  ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else if (filter === "" || (filter === '300' && marketTxt[0] === '3') ){
+                        // 显示当前行
+                        rows[i].style.display = "";
+                    } else {
+                        // 隐藏当前行
+                        rows[i].style.display = "none";
+                    }
+                }
+            }
+        }
+
         // 筛选卖出单
         function filterSellOrder() {
             var filterSelect = document.getElementById('sellorder-filter');
@@ -2915,6 +2972,9 @@
                         else if (filterFunction === filterJHBuy2Up) {
                             document.getElementById('jhbuy2-user-filter').value = filterValue;
                         }
+                        else if (filterFunction === filterMonitoCode) {
+                            document.getElementById('monitorcode-filter').value = filterValue;
+                        }
                         else if (filterFunction === filterUplimitTimes) {
                             document.getElementById('times-user-filter').value = filterValue;
                         }
@@ -2954,6 +3014,11 @@
         function updateJHbuy2Up() {
             const filterValue = document.getElementById('jhbuy2-user-filter').value;
             updateTable('/get_jhbuy2_up', '#JHBuy2Up', ['code', 'codename', 'time', 'buy2amt', 'buy2vol'], filterJHBuy2Up, filterValue);
+        }
+
+        function updateMonitorCode() {
+            const filterValue = document.getElementById('monitorcode-filter').value;
+            updateTable('/get_monitorcode', '#MonitorCode', ['time', 'code', 'codename', 'type'], filterMonitoCode, filterValue);
         }
 
         function updateUplimitNum() {
@@ -3139,6 +3204,7 @@
             updateCurrentHold();                // 更新今仓
             updateUpper20Close();               // 更新大于20日收高
             updateJHbuy2Up();                   // 更新集合买二数据
+            updateMonitorCode();                // 更新策略信息数据
             updateUserOrder();                  // 更新用户策略启动数据
             updateRank();                       // 更新报单排名数据
             updateUpRateRank();                 // 更新涨幅排名数据

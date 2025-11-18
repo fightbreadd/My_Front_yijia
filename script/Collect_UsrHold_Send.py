@@ -207,15 +207,16 @@ def UpDateOrdSend(client_8, client_bj, client_120, client_47):
 
 
 # 每天清除报单
-def Clear_UsrData(client, basename: str, tablename: str):
-    Table = client[basename][tablename]
+def Clear_UsrData(client, basename: str, TableList: list):
+    for item in TableList:
+        Table = client[basename][item]
 
-    # 判断数据表是否存在
-    if Table.estimated_document_count() > 0:
-        Table.delete_many({})
-        print("delete data in {}-{}".format(basename, tablename))
-    else:
-        print("{}-{} not exsit or no data".format(basename, tablename))
+        # 判断数据表是否存在
+        if Table.estimated_document_count() > 0:
+            Table.delete_many({})
+            print("delete data in {}-{}".format(basename, item))
+        else:
+            print("{}-{} not exsit or no data".format(basename, item))
 
 
 def main():
@@ -253,14 +254,10 @@ def main():
     # 程序结束后将今持仓写入昨持仓表
     ToPastHold(client_120, NameDict, HoldList)
     # 程序结束后清除当天报单
-    basename    = 'REM_Cloud'
-    tablename   = 'totalposition'
+    basename  = 'REM_Cloud'
+    TableList = ['totalposition', 'totalSendOrd', 'totalSellOrd']
     # 删除昨数据
-    Clear_UsrData(client_120, basename, tablename)
-    tablename = 'totalSendOrd'
-    Clear_UsrData(client_120, basename, tablename)
-    tablename = 'totalSellOrd'
-    Clear_UsrData(client_120, basename, tablename)
+    Clear_UsrData(client_120, basename, TableList)
 
 
 if __name__ == '__main__':

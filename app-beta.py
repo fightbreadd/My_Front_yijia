@@ -24,6 +24,7 @@ Ord_Interval_Ahead        = 5                                     # 盘前获取
 Ord_Interval_Ing          = 1.5                                   # 盘中获取用户可撤单的间隔
 JH_Buy2_Interval          = 3                                     # 集合买二量期间更新频率
 LastPr_Interval           = 5                                     # 查询当前价格的间隔
+MonitorCode_Interval      = 10                                    # 查询策略股票间隔
 Rank_Inerval              = 30                                    # 更新各系统报单排名数据
 NotTrade_Interval         = 60                                    # 不在交易时间的更新间隔(单位s)
 StockList_Interval        = 1.5                                   # 校验代码表是否上传至mongodb间隔
@@ -38,6 +39,15 @@ STATE_DICT = {
     4: "部成部撤",
     5: "已撤",
     6: "拒绝",
+}
+
+
+# 策略信号字典
+STRATEGY_DICT = {
+    'BreakUpHigh1': "昨烂板新高",
+    'BreakUpHigh2': "前烂板新高",
+    'RGR1'        : "两阳夹一阴",
+    'RGR2'        : "两阳夹两阴",
 }
 
 
@@ -517,6 +527,23 @@ def Get_JHBuy2Up(client, basename: str, tablename: str, SymbolDict: dict, _Cache
                 data_list.append(Cache_Dict[data['code']])
             
     return data_list, Cache_Dict
+
+
+def GetMonitorList(Table, SymbolDict: dict):
+    data_list = []
+    for data in Table.find():
+        Code = data['code']
+        if Code in SymbolDict.keys():
+            CodeName = SymbolDict[Code]['name']
+        else:
+            CodeName = Code
+        OccurTime = data['Time'].split(" ")[1]
+        Type = STRATEGY_DICT[data["type"]]
+        data_list.append({"code": Code, "codename": CodeName, "time": OccurTime, "type": Type})
+
+    data_list = sorted(data_list, key=lambda x: x['time'], reverse=False)
+
+    return data_list
 
 
 def GetUsrOrdDict(ord_list: list, NameDict: dict):
@@ -1499,8 +1526,7 @@ def WriteUplimitTime(UplimitTimeDict: dict):
         Table.update_one({"_id": Key}, update)
 
 
-def ClearJHBuy2():
-    Table = client_47['Stock_Info']['JHBuy2List']
+def ClearMongoDB(Table):
     if Table.estimated_document_count() > 0:
         Table.delete_many({})
 
@@ -1525,6 +1551,11 @@ def GetJHBuy2(_Cache, Cache_dict: dict):
     VolUpList, Cache_dict = Get_JHBuy2Up(client_47, basename, tablename, SymbolDict, _Cache, Cache_dict)
 
     return VolUpList, Cache_dict
+
+
+def GetMonitorCode(Table):
+    MonitorList = GetMonitorList(Table, SymbolDict)
+    return MonitorList
 
 
 def GetSnapShot(ord_dict: dict):
@@ -1724,6 +1755,7 @@ JHBuy2up          = {}
 UplimitSnapShot   = {}
 Rank              = []
 UpRateRank        = {}
+MonitorList       = []
 FilterUptimeDict  = {}
 StockListLen      = {"Ver2": 0, "Ver3": 0}
 
@@ -2001,7 +2033,7 @@ def update_jhbuy2():
             _Cache_Dict = {}
             JHBuy2up = []
             # 清除集合买二库
-            ClearJHBuy2()
+            ClearMongoDB(client_47['Stock_Info']['JHBuy2List'])
             # 重置更新集合买二状态
             UpdateJHBuy2 = False
             # 更新日期
@@ -2019,6 +2051,31 @@ def update_jhbuy2():
                 time.sleep(NotTrade_Interval)
 
         now = datetime.now()
+
+
+# 更新策略信息
+def update_monitorcode():
+    global MonitorList
+
+    # 获取当前时间/日期
+    now = datetime.now()
+    Today = now.strftime("%Y%m%d")
+
+    MonitorList = []
+    Table = client_47['Front_Info']['MonitorCode']
+    while True:
+        # 跨天清空缓存
+        if now.strftime("%Y%m%d") != Today:
+            MonitorList = []
+            # 清空数据库
+            ClearMongoDB(Table)
+            # 更新日期
+            Today = now.strftime("%Y%m%d")
+        else:
+            MonitorList = GetMonitorCode(Table)
+
+        now = datetime.now()
+        time.sleep(MonitorCode_Interval)
 
 
 def update_rank():
@@ -2168,11 +2225,13 @@ threads = [
     threading.Thread(target=update_upper20close),
     # 线程6 更新集合买二量
     threading.Thread(target=update_jhbuy2),
-    # 线程7 更新二期用户报单&排名线程
+    # 线程7 更新策略信号
+    threading.Thread(target=update_monitorcode),
+    # 线程8 更新二期用户报单&排名线程
     threading.Thread(target=update_rank),
-    # 线程8 更新所有用户排单及涨停队列
+    # 线程9 更新所有用户排单及涨停队列
     threading.Thread(target=update_snapshot),
-    # 线程9 更新用户上传代码表
+    # 线程10 更新用户上传代码表
     threading.Thread(target=update_stocklist),
 ]
 
@@ -2195,6 +2254,7 @@ def index():
                            jhup         = JHBuy2up,
                            rank         = Rank,
                            snap_list    = UplimitSnapShot,
+                           monitocode   = MonitorList,
                            gtdata       = GTDataList,
                            upraterank   = UpRateRank,
                            UplimitNum   = FilterUptimeDict,
@@ -2254,6 +2314,11 @@ def get_rank():
 @app.route('/get_upraterank')
 def get_upraterank():
     return jsonify(UpRateRank)
+
+# 路由11 更新策略信息
+@app.route('/get_monitorcode')
+def get_monitorcode():
+    return jsonify(MonitorList)
 
 # 路由11 更新涨停次数
 @app.route('/get_uplimitnum')

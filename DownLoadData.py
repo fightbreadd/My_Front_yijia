@@ -124,6 +124,7 @@ def DownLoadMongoData(client_17, client_47, client_120, Today):
     JHBuy2List   = client_47['Stock_Info']['JHBuy2List']
     UserOrd2     = client_47['UST_Cloud']['userorder']                    # 2期用户报单表(Rank)
     SnapShot     = client_47['UST_Cloud']['uplimit_snapshot']             # 涨停切片
+    MonitorCode  = client_47['Front_Info']['MonitorCode']                 # 策略信号
 
     '''
     源列表和目标列表对应字典
@@ -141,6 +142,7 @@ def DownLoadMongoData(client_17, client_47, client_120, Today):
                     'userorder':                    UserOrd2,
                     'uplimit_snapshot':             SnapShot,
                     'EagData':                      EagData,
+                    'MonitorCode':                  MonitorCode,
                     }
     
     # 错误信息
