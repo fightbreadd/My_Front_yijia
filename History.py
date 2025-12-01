@@ -20,6 +20,16 @@ STATE_DICT = {
 }
 
 
+# 策略信号字典
+STRATEGY_DICT = {
+    'BreakUpHigh1': "前一日烂板新高",
+    'BreakUpHigh2': "前两日烂板新高",
+    'BreakUpHigh3': "前三日烂板新高",
+    'RGR1'        : "两阳夹一阴",
+    'RGR2'        : "两阳夹两阴",
+}
+
+
 class QuoteTypes(IntEnum):
     UplimitInfo = 1,
     Tree = 2,
@@ -281,6 +291,24 @@ def Get_UsrBuyStrCode(Table, SymbolDict):
 
     data_list = sorted(data_list, key=lambda x: x['策略时间'])
     
+    return data_list
+
+
+def GetMonitorList(Table, SymbolDict: dict):
+    data_list = []
+
+    for data in Table.find():
+        Code = data['code']
+        if Code in SymbolDict.keys():
+            CodeName = SymbolDict[Code]['CodeName']
+        else:
+            CodeName = Code
+        OccurTime = data['Time'].strftime("%H:%M:%S")
+        Type = STRATEGY_DICT[data["type"]]
+        data_list.append({"更新时间": OccurTime, "股票代码": Code, "股票名称": CodeName, "策略信息": Type})
+
+    data_list = sorted(data_list, key=lambda x: x['更新时间'], reverse=False)
+
     return data_list
 
 
@@ -1083,6 +1111,7 @@ def index():
         # Past_Hold = [{'用户名称': 'test', '股票代码': '000001', '股票名称': '平安银行', '持仓数量': 1000} ]
         # Hold = [{'用户名称': 'test', '股票代码': '000001', '股票名称': '平安银行', '持仓数量': 3000} ] 
         # UsrStr = [{'用户名称': 'test', '策略时间': '09:50:21', '股票代码': '000001', '股票名称': '平安银行'} ]
+        # MonitorList = [{"code": Code, "codename": CodeName, "time": OccurTime, "type": Type} ]
         # Upper20Close = [{'股票代码': '000001', '股票名称': '平安银行', '20收高': 12.21, '当前价格': 13.15} ]
         # JHBuy2 = [
         #     {'code': '000001', 'codename': '平安银行', 'time': '092136','buy2vol': [1,2,3,4,5], 'buy2amt': 1234.5678, 'Is_Rise': True},
@@ -1129,6 +1158,8 @@ def index():
         Hold = GetHold(ClientLocal[inputDB]['totalposition'], NameDict, SymbolDict)
         # 获取策略统计
         UsrStr = Get_UsrBuyStrCode(ClientLocal[inputDB]['Usr_Str_Code'], SymbolDict)
+        # 获取策略信号
+        MonitorList = GetMonitorList(ClientLocal[inputDB]['MonitorCode'], SymbolDict)
         # 获取20日收高
         Upper20Close = GetUpper20Close(ClientLocal[inputDB]['Upper20Close'], SymbolDict)
         # 获取集合买二
@@ -1140,12 +1171,13 @@ def index():
 
         # 打包数据
         tables = [
-            {"name": "昨持仓", "data": Past_Hold, "count": 1},
-            {"name": "今持仓", "data": Hold, "count": 1},
-            {"name": "策略统计", "data": UsrStr, "count": 1},
+            {"name": "昨持仓", "data": Past_Hold, "count": len(Past_Hold)},
+            {"name": "今持仓", "data": Hold, "count": len(Hold)},
+            {"name": "策略统计", "data": UsrStr, "count": len(UsrStr)},
+            {"name": "策略信号", "data": MonitorList, "count": len(MonitorList)},
             {"name": "Rank", "data": Rank, "count": len(Rank)},
-            {"name": "涨停切片", "data": UplimitSnapShot, "count": 1},
-            {"name": "20日收高", "data": Upper20Close, "count": 1},
+            {"name": "涨停切片", "data": UplimitSnapShot, "count": len(UplimitSnapShot)},
+            {"name": "20日收高", "data": Upper20Close, "count": len(Upper20Close)},
             {"name": "集合买二", "data": JHBuy2, "count": len(JHBuy2)},
             {"name": "涨停次数", "data": UplimitTime, "count": len(UplimitTime)},
             {"name": "报单明细", "data": OrdMsg, "count": len(OrdMsg)},

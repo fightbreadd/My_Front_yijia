@@ -44,8 +44,9 @@ STATE_DICT = {
 
 # 策略信号字典
 STRATEGY_DICT = {
-    'BreakUpHigh1': "昨烂板新高",
-    'BreakUpHigh2': "前烂板新高",
+    'BreakUpHigh1': "前一日烂板新高",
+    'BreakUpHigh2': "前两日烂板新高",
+    'BreakUpHigh3': "前三日烂板新高",
     'RGR1'        : "两阳夹一阴",
     'RGR2'        : "两阳夹两阴",
 }
@@ -537,7 +538,7 @@ def GetMonitorList(Table, SymbolDict: dict):
             CodeName = SymbolDict[Code]['name']
         else:
             CodeName = Code
-        OccurTime = data['Time'].split(" ")[1]
+        OccurTime = data['Time'].strftime("%H:%M:%S")
         Type = STRATEGY_DICT[data["type"]]
         data_list.append({"code": Code, "codename": CodeName, "time": OccurTime, "type": Type})
 

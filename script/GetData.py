@@ -26,7 +26,7 @@ def MongoLogin(config: str, sec: str):
 
 def GetData(client, datestr: str):
     # db    = client[datestr]
-    Table = client["REM_Cloud"]["CustomList"]
+    Table = client[datestr]["MonitorCode"]
 
     # print(db.list_collection_names())
     for data in Table.find():
@@ -54,12 +54,12 @@ def main():
     else:
         Date = datetime.now().strftime("%Y%m%d")
 
-    # 登陆120/47mongo
+    # 登陆mongodb
     _config = './script/config.ini'
-    sec_120 = 'mongo-120'
-    client_120 = MongoLogin(_config, sec_120)
+    _sec    = 'mongo-17'
+    _client = MongoLogin(_config, _sec)
 
-    GetData(client_120, Date)
+    GetData(_client, Date)
 
 
 if __name__ == '__main__':

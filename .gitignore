@@ -4,3 +4,4 @@ ssl/*
 log/*
 # csv文件
 script/*.csv
+script/GT_Data/*
