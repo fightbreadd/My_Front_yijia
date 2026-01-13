@@ -2361,35 +2361,35 @@
             const table = document.getElementById('rank-table');
             const rows = table.getElementsByTagName('tr');
             let ustCount    = 0;
-            let remCount    = 0;
-            let lcCount     = 0;
-            let rem2Count   = 0;
+            let sjCount     = 0;
+            let fgnCount    = 0;
+            let hxfCount    = 0;
 
             // 从第二行开始遍历，跳过表头
             for (let i = 1; i < rows.length; i++) {
                 const cells = rows[i].getElementsByTagName('td');
                 if (cells.length >= 4) {
                     const ustCell   = cells[1];
-                    const remCell   = cells[2];
-                    const lcCell    = cells[3];
-                    const rem2Cell  = cells[4];
+                    const sjCell    = cells[2];
+                    const fgnCell   = cells[3];
+                    const hxfCell   = cells[4];
 
                     if (ustCell.style.backgroundColor === 'yellow') {
                         ustCount++;
                     }
-                    if (remCell.style.backgroundColor === 'yellow') {
-                        remCount++;
+                    if (sjCell.style.backgroundColor === 'yellow') {
+                        sjCount++;
                     }
-                    if (lcCell.style.backgroundColor === 'yellow') {
-                        lcCount++;
+                    if (fgnCell.style.backgroundColor === 'yellow') {
+                        fgnCount++;
                     }
-                    if (rem2Cell.style.backgroundColor === 'yellow') {
-                        rem2Count++;
+                    if (hxfCell.style.backgroundColor === 'yellow') {
+                        hxfCount++;
                     }
                 }
             }
 
-            return { ust: ustCount, rem: remCount, lc: lcCount, rem2: rem2Count };
+            return { ust: ustCount, sj: sjCount, fgn: lcCount, hxf: rem2Count };
         }
 
         // 在表头上方插入统计行
@@ -2397,7 +2397,7 @@
             const statContainer = document.getElementById('stat-container');
             const counts = countYellowCells();
             const total = counts.ust + counts.rem + counts.lc + counts.rem2;
-            const statText = `Total = ${total}   UST: REM: LC: REM2 =  ${counts.ust}: ${counts.rem}: ${counts.lc}: ${counts.rem2}`;
+            const statText = `Total = ${total}   UST: SJ: FGN: HXF =  ${counts.ust}: ${counts.rem}: ${counts.lc}: ${counts.rem2}`;
             statContainer.textContent = statText;
         }
 
@@ -2577,65 +2577,6 @@
                     }
                 }
             }
-        }
-
-        // 筛选卖出单
-        function filterSellOrder() {
-            var filterSelect = document.getElementById('sellorder-filter');
-            var selectedUser = filterSelect.value;
-            var table = document.querySelector('#SellOrder table');
-            var rows = table.querySelectorAll('tbody tr');
-            
-            // 填充下拉框选项（如果尚未填充）
-            if (filterSelect.options.length === 0) {
-                populateSellOrderFilter();
-            }
-            
-            // 执行筛选
-            rows.forEach(row => {
-                // 获取当前行的用户名（第一列数据）
-                var userName = row.querySelector('td:first-child').textContent;
-                
-                // 显示或隐藏行 based on 筛选条件
-                if (selectedUser === 'all' || userName === selectedUser) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
-                }
-            });
-        }
-
-        // 填充卖出单筛选下拉框
-        function populateSellOrderFilter() {
-            var filterSelect = document.getElementById('sellorder-filter');
-            var table = document.querySelector('#SellOrder table');
-            var rows = table.querySelectorAll('tbody tr');
-            var users = new Set(); // 使用Set确保用户名唯一
-            
-            // 收集所有用户名
-            rows.forEach(row => {
-                var userName = row.querySelector('td:first-child').textContent;
-                if (userName) {
-                    users.add(userName);
-                }
-            });
-            
-            // 清空现有选项
-            filterSelect.innerHTML = '';
-            
-            // 添加"全部"选项
-            var allOption = document.createElement('option');
-            allOption.value = 'all';
-            allOption.textContent = '全部';
-            filterSelect.appendChild(allOption);
-            
-            // 添加所有用户名选项
-            Array.from(users).forEach(user => {
-                var option = document.createElement('option');
-                option.value = user;
-                option.textContent = user;
-                filterSelect.appendChild(option);
-            });
         }
 
         // 页面加载时初始化筛选下拉框
@@ -3028,11 +2969,6 @@
 
         function updateUserOrder() {
             updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename', 'msg'], null, null)
-        }
-
-        function updateSellOrder() {
-            const filterValue = document.getElementById('sellorder-filter').value;
-            updateTable('/get_usr_sellord', '#SellOrder', ['user', 'time', 'symbol', 'codename', 'vol'], filterSellOrder, filterValue)
         }
 
         function updateRank() {

@@ -1,4 +1,4 @@
-from pymongo import MongoClient as mc
+from pymongo import MongoClient
 from datetime import datetime
 import configparser
 import time
@@ -16,7 +16,7 @@ def MongoLogin(config: str, sec: str):
     pwd = conf.get(sec, "pwd")
     uri = 'mongodb://{}:{}@{}:{}'.format(user, pwd, server, port)
     print(uri)
-    client  = mc(uri)
+    client  = MongoClient(uri)
 
     return client
 
@@ -35,79 +35,63 @@ def GetNameDict(client):
     return NameDict
 
 
-def GetPosData(client_8, client_bj, client_120, client_47, NameDict: dict):
-    basename    = 'REM_Cloud'
-    tablename   = 'userposition'
-    PosList = []
-    Id_Set = set()
-    table_8 = client_8[basename][tablename]
-
-    for data in table_8.find():
-        PosList.append(data)
-        Id_Set.add(data['_id'])
-
-    db_bj    = client_bj.get_database(basename)
-    table_bj = db_bj.get_collection(tablename)
-
-    for data in table_bj.find():
-        if data['_id'] not in Id_Set:
-            PosList.append(data)
-            Id_Set.add(data['_id'])
-
-    db_120    = client_120.get_database(basename)
-    table_120 = db_120.get_collection(tablename)
-
-    for data in table_120.find():
-        if data['_id'] not in Id_Set:
-            PosList.append(data)
-            Id_Set.add(data['_id'])
-    
-    # 获取2期账户所有持仓
-    basename    = 'UST_Cloud'
-    tablename   = 'userposition'
-    db_47    = client_47.get_database(basename)
-    table_47 = db_47.get_collection(tablename)
-
-    for data in table_47.find():
-        AccNo  = data["account_no"] if len(data["account_no"]) < 14 else data['account_no'][:-2]
-        market = '1' if data['code'][0] == '6' else '2'
-        if AccNo in NameDict.keys():
+def GetPosData(ClientDict: dict, HoldDict: dict, NameDict: dict):
+    for key, client in ClientDict.items():
+        if key != "47":
+            Table = client["REM_Cloud"]["userposition"]
+        else:
+            # 2期持仓
+            Table = client["UST_Cloud"]["userposition"]
+        for data in Table.find():
+            AccNo  = data["account_no"] if len(data["account_no"]) < 14 else data['account_no'][:-2]
+            if AccNo not in NameDict.keys():
+                continue
+            market = '1' if data['code'][0] == '6' else '2'
             _id = int(str(NameDict[AccNo]["acc"]) + market + data["code"])
-            if _id not in Id_Set:
+            # 重构_id和acc_id
+            if "_id" in data.keys():
                 data["_id"] = _id
-                PosList.append(data)
+            if "account_id" in data.keys():
+                data["account_id"] = NameDict[AccNo]["acc"]
+            HoldDict[_id] = data
 
-    return PosList
+    return HoldDict
 
 
-def ToPastHold(client, namedict: dict, pos_all: list):
-    Table = client["REM_Cloud"]["PastHold"]
-
+def ToPastHold(client, namedict: dict, HoldDict: dict):
     PastHold = {}
-    for item in pos_all:
-        if item['cur_vol'] > 0:
-            AccNo = item["account_no"] if len(item["account_no"]) < 14 else item["account_no"][:-2]
+    for key, value in HoldDict.items():
+        if value['cur_vol'] > 0:
+            AccNo = value["account_no"] if len(value["account_no"]) < 14 else value["account_no"][:-2]
             if AccNo in namedict.keys():
                 Name  = namedict[AccNo]["name"]
                 AccId = namedict[AccNo]["acc"]
             else:
                 Name  = AccNo
                 AccId = int(AccNo)
+            
+            if value['cur_vol'] <=  0:
+                continue
 
             if AccNo not in PastHold.keys():
-                PastHold[AccNo] = {"Name": Name, "acc_no": AccNo, "acc_id": AccId, "HoldDict": {item['code']: item["init_vol"]}}
+                PastHold[AccNo] = {"Name": Name, "acc_no": AccNo, "acc_id": AccId, "HoldDict": {value['code']: value["cur_vol"]}}
             else:
-                PastHold[AccNo]["HoldDict"][item["code"]] = item["init_vol"]
+                PastHold[AccNo]["HoldDict"][value["code"]] = value["cur_vol"]
 
-    Table.delete_many({})
+    if len(PastHold) <= 0:
+        return
+
+    Table = client["REM_Cloud"]["PastHold"]
+    # 判断数据表是否存在
+    if Table.estimated_document_count() > 0:
+        Table.delete_many({})
     Table.insert_many(list(PastHold.values()))
-    
+
 
 def GetSendList(table):
     TestSymbolList = ['000001', '600000']
     data_list = []
     sell_list = []
-    # 方向为买入
     for data in table.find():
         # 剔除测试订单
         if data['code'] in TestSymbolList:
@@ -115,7 +99,7 @@ def GetSendList(table):
         # 剔除acc_no不正确的订单
         if len(data['account_no']) <= 0:
             continue
-        OrdTime = data['order_time'].strftime('%H%M%S')
+        OrdTime = data['order_time'].strftime('%H:%M:%S')
         if data['side'] == 1:
             # 获取exec_id
             if 'exec_id' in data.keys():
@@ -127,10 +111,10 @@ def GetSendList(table):
             else:
                 clx_exec_id = -1
             data_list.append({'code': data['code'], 'account_no': data['account_no'], 'exec_id': exec_id, 'clx_exec_id': clx_exec_id,
-                            'state': data['order_state'], 'order_time': int(OrdTime), 'local_id': data['order_id'], 'vol': data['vol']})
+                            'state': data['order_state'], 'order_time': OrdTime, 'local_id': data['order_id'], 'vol': data['vol']})
         else:
             sell_list.append({"code": data['code'], 'account_no': data['account_no'], 'state': data['order_state'],
-                              'local_id': data['order_id'], 'order_time': int(OrdTime), 'vol': data['trade_vol']})
+                              'local_id': data['order_id'], 'order_time': OrdTime, 'vol': data['trade_vol']})
 
 
     return data_list, sell_list
@@ -166,27 +150,29 @@ def GetSendOrd(client_8, client_bj, client_120, client_47):
     
 
 def UpdateListData(client, basename: str, tablename: str, ListData: list):
-    db = client.get_database(basename)
-    table = db.get_collection(tablename)
-
-    table.delete_many({})
+    if len(ListData) < 0:
+        return
     
-    table.insert_many(ListData)
+    Table = client[basename][tablename]
+    if Table.estimated_document_count() > 0:
+        Table.delete_many({})
+    Table.insert_many(ListData)
+
     now = datetime.now()
-    print("{} Insert {} data to {} - {}".format(now, len(ListData), basename, tablename))
+    print("{} Insert {} data into {} - {}".format(now, len(ListData), basename, tablename))
 
 
-def UpDateAllHold(client_8, client_bj, client_120, client_47, NameDict: dict):
+def UpDateAllHold(ClientDict: dict, HoldDict: dict, NameDict: dict):
     # 获取各服务器持仓数据
-    pos_all = GetPosData(client_8, client_bj, client_120, client_47, NameDict)
+    HoldDict = GetPosData(ClientDict, HoldDict, NameDict)
 
-    if len(pos_all) > 0:
-        # 向120服务器写出所有持仓数据
-        basename  = 'REM_Cloud'
-        tablename = 'totalposition'
-        UpdateListData(client_120, basename, tablename, pos_all)
+    # 向120服务器写出所有持仓数据
+    basename  = "REM_Cloud"
+    tablename = "totalposition"
+    HoldList = list(HoldDict.values())
+    UpdateListData(ClientDict["120"], basename, tablename, HoldList)
 
-    return pos_all
+    return HoldDict
 
 
 def UpDateOrdSend(client_8, client_bj, client_120, client_47):
@@ -232,8 +218,14 @@ def main():
     client_bj  = MongoLogin(_config, sec_bj)
     client_47  = MongoLogin(_config, sec_47)
 
-    NameDict  = GetNameDict(client_120)
-    HoldList = []
+    NameDict   = GetNameDict(client_120)
+    HoldDict   = {}
+    ClientDict = {
+        "8"  : client_8, 
+        "bj" : client_bj,
+        "120": client_120,
+        "47" : client_47,
+    }
 
     now = datetime.now()
     _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
@@ -241,7 +233,7 @@ def main():
     _end   = datetime(now.year, now.month, now.day, 23, 30)
 
     while now < _end:
-        HoldList = UpDateAllHold(client_8, client_bj, client_120, client_47, NameDict)
+        HoldDict = UpDateAllHold(ClientDict, HoldDict, NameDict)
 
         UpDateOrdSend(client_8, client_bj, client_120, client_47)
         
@@ -252,7 +244,7 @@ def main():
             time.sleep(60)
     
     # 程序结束后将今持仓写入昨持仓表
-    ToPastHold(client_120, NameDict, HoldList)
+    ToPastHold(client_120, NameDict, HoldDict)
     # 程序结束后清除当天报单
     basename  = 'REM_Cloud'
     TableList = ['totalposition', 'totalSendOrd', 'totalSellOrd']

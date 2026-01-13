@@ -146,7 +146,6 @@ MsgList = [
 ]
 
 
-
 Past_Hold = [
     {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 1000},
     {'user': 'test_1', 'code': '000001', 'codename': '平安银行', 'vol': 2000},
@@ -164,12 +163,14 @@ Past_Hold = [
     {'user': 'test_1', 'code': '000004', 'codename': '平安银行', 'vol': 14000},
 ]
 
+
 Current_Hold = [
     {'user': 'test', 'code': '000001', 'codename': '平安银行', 'vol': 3000},
     {'user': 'test_1', 'code': '000002', 'codename': '平安银行', 'vol': 3000},
     {'user': 'test_2', 'code': '000003', 'codename': '平安银行', 'vol': 3000},
     {'user': 'test_3', 'code': '000004', 'codename': '平安银行', 'vol': 3000},
 ]
+
 
 User_StrOrd = [
     {'user': 'test', 'time': '09:50:21', 'symbol': '000001', 'codename': '平安银行'}, 
@@ -738,22 +739,22 @@ def index():
     ]
 
     return render_template('index_layout.html',
-                           usr_info     = Usr_Info,
-                           acc_info     = AccInfo,
-                           username     = session['username'],
-                           userid       = session['userid'],
-                           permlev      = session['permlev'],          # 登录校验部分
+                           usr_info       = Usr_Info,
+                           acc_info       = AccInfo,
+                           username       = session['username'],
+                           userid         = session['userid'],
+                           permlev        = session['permlev'],          # 登录校验部分
                            
-                           syslist      = user_syslist,                # 传递当前用户的账户列表
-                           isconfig     = IsConfig,                    # 传递配置状态（用于前端提示）
-
+                           syslist        = user_syslist,                # 传递当前用户的账户列表
+                           isconfig       = IsConfig,                    # 传递配置状态（用于前端提示）
+ 
                            # 新增过滤后的数据
-                           ord_msg_inline = ord_msg_inline_data,  # 撤单界面数据
-                           trade_hold     = trade_hold_data,      # 持仓数据
-                           usr_asset      = usr_asset_data,       # 用户信息数据
-                           buy_ordin      = buy_ordin_data,       # 买委托数据
-                           sell_ordin     = sell_ordin_data,      # 卖委托数据
-                           msg_list       = msg_list_data,        # 消息列表数据
+                           ord_msg_inline = ord_msg_inline_data,         # 撤单界面数据
+                           trade_hold     = trade_hold_data,             # 持仓数据
+                           usr_asset      = usr_asset_data,              # 用户信息数据
+                           buy_ordin      = buy_ordin_data,              # 买委托数据
+                           sell_ordin     = sell_ordin_data,             # 卖委托数据
+                           msg_list       = msg_list_data,               # 消息列表数据
 
                            ord_msg      = OrdMsg,
                            past_hold    = Past_Hold,

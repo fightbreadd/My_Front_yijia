@@ -1,4 +1,5 @@
 from pymongo import MongoClient
+from pymongo.errors import BulkWriteError
 import configparser
 from datetime import datetime
 import timeit
@@ -56,15 +57,20 @@ def GetUsrOrd(client, basename, tablename):
             print(item)
 
 
-
- 
-
 def NanoToHHMMSS(nanoseconds):
     s = nanoseconds // 1_000_000_000
     h, r = divmod(s, 3600)
     h = h % 24 + 8
     m, s = divmod(r, 60)
     return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def NanoWithoutNs_to_yyyymmddHHMMSS(Nano):
+    nanoseconds = Nano * 1000000000
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    formatted_time = dt.strftime('%Y%m%d %H:%M:%S')
+    return formatted_time
 
 
 def date_Meth(nanoseconds):
@@ -88,11 +94,34 @@ def check_passwd(user_password):
         print("密码不匹配")
 
 
+def InsertUsrInfo(client):
+    Usr_Info = [ 
+        {"usr": "admin",   "passwd": "$2a$10$5QNoedQ2IAEflxDh..sGoep1GscSrZJMJAaZMXlLRbnlfIcIHmCzm", "userid":1,  "permlev": 0, "syslist": [1,2,3,4,5,6,7,8,9,10]},
+        {"usr": 'test',    "passwd": "$2a$10$o/MvHU3hf/SHbUs7KF6gReogQAv6Shx19N8SRZv1vLZkU7klAbJ8C", 'userid':11, 'permlev': 1, 'syslist': []},  # 空syslist,需要手动配置
+        {"usr": 'visitor', "passwd": "$2a$10$meE7hiWLBGk0DNG/7E4Cr.Jgoxu9BS/whxKiAoWRGByosTrykWPD.", 'userid':21, 'permlev': 2, 'syslist': []},  # 空syslist,需要手动配置
+    ]
+
+    Table = client["Front_Info"]["Usr_Info"]
+    if Table.estimated_document_count() > 0:
+        Table.delete_many({})
+
+    try:
+        # 4. 执行批量插入并获取返回值
+        result = Table.insert_many(Usr_Info)
+        print(f"共插入{len(result.inserted_ids)}条数据")
+    except BulkWriteError as e:
+        # 处理批量插入时的异常（比如重复键等）
+        print("批量插入出错：", e.details)
+    finally:
+        # 关闭连接
+        client.close()
+
+
 def main():
     # 配置MongoDB连接
-    # _config = './config.ini'
-    # sec_17 = 'mongo-17'
-    # ClientLocal = MongoLogin(_config, sec_17)
+    _config = './config.ini'
+    sec_47  = 'mongo-47'
+    Client47 = MongoLogin(_config, sec_47)
 
     # print(NanoToHHMMSS(1753755521647076947))
     # print(date_Meth(1753755521647076947))
@@ -102,7 +131,9 @@ def main():
 
     # print("usetime = {} {}".format(use_time, met_time))
 
-    check_passwd('123456')
+    print(NanoWithoutNs_to_yyyymmddHHMMSS(1766453476))
+
+    # check_passwd('123456')
 
 
 if __name__ == '__main__':

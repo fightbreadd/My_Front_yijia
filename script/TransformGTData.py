@@ -212,15 +212,14 @@ def TransFormGTData(log: str, StartLine: int):
     df = df[StartLine - 1 :]
     # 剔除卖单
     df = df[df['柜台方向'].apply(lambda x: x == '0' or x == '1')]
-    df = df[df['网关方向'].apply(lambda x: x != '0' or x == '1')]
-
-    print(df)
-
+    df = df[df['网关方向'].apply(lambda x: x != '2')]
     # 填补股票代码
     df['股票代码'] = df['股票代码'].apply(lambda x: str(x).zfill(6))
+
+    print(df[df['\ufeff链路ID'] == '3'])
+    
     # 处理预埋单
     YMD_Dict = GetYMD(df)
-
     # 剔除预埋单
     df = df[df['资金账户'].notna()]
 
@@ -238,8 +237,8 @@ def TransFormGTData(log: str, StartLine: int):
         else:
             Ord_Dict[Key] = YMD_Dict[Key]
 
-    for key, value in Ord_Dict.items():
-        print(key, value)
+    # for key, value in Ord_Dict.items():
+    #     print(key, value)
 
     return Ord_Dict
 

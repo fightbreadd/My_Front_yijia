@@ -796,7 +796,7 @@
 
             /* 3. 表头样式 */
             .term-data-table th {
-                @apply py-2 px-3 bg-extra-light text-light-dark text-center;
+                @apply py-3 px-4 bg-extra-light text-light-dark text-center;
             }
 
             /* 4. 单元格样式 */
@@ -1066,7 +1066,6 @@
                             <button class="tab-btn active" data-target="pastHold" onclick="loadTableData('pastHold-table')">昨持仓</button>
                             <button class="tab-btn" data-target="currentHold" onclick="loadTableData('currentHold-table')">今持仓</button>
                             <button class="tab-btn" data-target="userOrder" onclick="loadTableData('userOrder-table')">策略统计</button>
-                            <button class="tab-btn" data-target="SellOrder" onclick="loadTableData('SellOrder-table')">卖出统计</button>
                             <button class="tab-btn" data-target="Upper20Close" onclick="loadTableData('Upper20Close-table')">20日收高</button>
                             <button class="tab-btn" data-target="rank-list" onclick="loadTableData('rank-list-table')">Rank</button>
                         </div>
@@ -1104,6 +1103,9 @@
                                                 <th>股票代码</th>
                                                 <th>股票名称</th>
                                                 <th>持仓数量</th>
+                                                <th>卖出数量</th>
+                                                <th>开始时间</th>
+                                                <th>最近时间</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -1113,6 +1115,9 @@
                                                 <td>{{ item.code }}</td>
                                                 <td>{{ item.codename}}</td>
                                                 <td>{{ item.vol }}</td>
+                                                <td>{{ item.TradeVol }}</td>
+                                                <td>{{ item.StartTime }}</td>
+                                                <td>{{ item.EndTime }}</td>
                                             </tr>
                                             {% endfor %}
                                         </tbody>
@@ -1208,6 +1213,7 @@
                                                 <th>策略时间</th>
                                                 <th>股票代码</th>
                                                 <th>股票名称</th>
+                                                <th>策略信息</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -1217,6 +1223,7 @@
                                                 <td>{{ item.time }}</td>
                                                 <td>{{ item.symbol }}</td>
                                                 <td>{{ item.codename }}</td>
+                                                <td>{{ item.msg }}</td>
                                             </tr>
                                             {% endfor %}
                                         </tbody>
@@ -1226,60 +1233,6 @@
                                     <div class="table-empty-state no-result" id="userOrderNoResult">
                                         <i class="fa fa-search-minus text-3xl mb-2 text-gray-400"></i>
                                         <p>未找到匹配的用户策略数据</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 用户卖单表格 -->
-                            <div class="tab-panel hidden" id="SellOrder">
-                                <div class="table-header-bar">
-                                    <div class="flex items-center gap-2">
-                                        <!-- 搜索框 -->
-                                        <input 
-                                            type="text" 
-                                            id="sellOrder-search" 
-                                            placeholder="请输入股票代码..." 
-                                            class="search-input" 
-                                            oninput="filterSellOrder()"
-                                        >
-                                        <!-- 筛选下拉框 -->
-                                        <select 
-                                            id="sellOrder-filter" 
-                                            onchange="filterSellOrder()" 
-                                            class="filter-select"
-                                        >
-                                            <option value="">全部</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div class="table-scrollable">
-                                    <table class="data-table" id="sellord">
-                                        <thead>
-                                            <tr>
-                                                <th>用户名称</th>
-                                                <th>时间</th>
-                                                <th>股票代码</th>
-                                                <th>股票名称</th>
-                                                <th>数量</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for item in sellord %}
-                                            <tr>
-                                                <td>{{ item.user }}</td>
-                                                <td>{{ item.time }}</td>
-                                                <td>{{ item.symbol }}</td>
-                                                <td>{{ item.codename }}</td>
-                                                <td>{{ item.vol }}</td>
-                                            </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                    <!-- 无结果提示 -->
-                                    <div class="table-empty-state no-result" id="SellOrderNoResult">
-                                        <i class="fa fa-search-minus text-3xl mb-2 text-gray-400"></i>
-                                        <p>未找到匹配的卖出数据</p>
                                     </div>
                                 </div>
                             </div>
@@ -1340,10 +1293,10 @@
                                         <thead>
                                             <tr>
                                                 <th>Symbol-Time</th>
-                                                <th>UST</th>
-                                                <th>REM</th>
-                                                <th>LC </th>
-                                                <th>REM2</th>
+                                                <th>UST </th>
+                                                <th>SJ  </th>
+                                                <th>FGN </th>
+                                                <th>HXF </th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -1351,10 +1304,10 @@
                                                 {% for symbol, values in item.items() %}
                                                 <tr>
                                                     <td>{{ symbol }}</td>
-                                                    <td {% if values.ust > 0 and values.ust == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
-                                                    <td {% if values.rem > 0 and values.rem == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem }}</td>
-                                                    <td {% if values.lc > 0 and values.lc == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.lc }}</td>
-                                                    <td {% if values.rem2 > 0 and values.rem2 == [values.ust, values.rem, values.lc, values.rem2]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.rem2 }}</td>
+                                                    <td {% if values.ust > 0 and values.ust == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
+                                                    <td {% if values.sj >  0 and values.sj  == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.sj  }}</td>
+                                                    <td {% if values.fgn > 0 and values.fgn == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.fgn }}</td>
+                                                    <td {% if values.hxf > 0 and values.hxf == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.hxf }}</td>
                                                 </tr>
                                                 {% endfor %}
                                             {% endfor %}
@@ -1371,6 +1324,7 @@
                         <div class="tab mb-2" data-tab-group="right-panel">
                             <button class="tab-btn active" data-target="UplimitTimes" onclick="loadTableData('UplimitTimes-table')">涨停次数</button>
                             <button class="tab-btn" data-target="JHBuy2Up" onclick="loadTableData('JHBuy2Up-table')">集合买二</button>
+                            <button class="tab-btn" data-target="MonitorCode" onclick="loadTableData('MonitorCode-table')">策略信号</button>
                         </div>
                         
                         <!-- 选项卡内容容器 - 填充剩余空间实现留白 -->
@@ -1424,6 +1378,7 @@
                                             <option value="SZ">深圳主板</option>
                                             <option value="300">深圳创业板</option>
                                             <option value="SH">上海主板</option>
+                                            <option value="688">上海科创板</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1463,6 +1418,48 @@
                                         <h3 id="list-title"></h3>
                                         <ul id="full-list"></ul>
                                     </div>
+                                </div>
+                            </div>
+
+                            <!-- 策略信号表格 -->
+                            <div class="tab-panel hidden" id="MonitorCode">
+                                <div class="table-header-bar">
+                                    <div class="flex items-center gap-2">
+                                        <select id="monitorcode-filter" onchange="filterMonitorCode()" class="filter-select">
+                                            <option value="" class="text-gray-500">全部</option>
+                                            <option value="SZ">深圳主板</option>
+                                            <option value="300">深圳创业板</option>
+                                            <option value="SH">上海主板</option>
+                                            <option value="688">上海科创板</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="table-scrollable">
+                                    <table class="data-table" id="monitorcode">
+                                        <thead>
+                                            <tr>
+                                                <th>更新时间</th>
+                                                <th>股票代码</th>
+                                                <th>股票名称</th>
+                                                <th>策略名称</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for item in monitocode %}
+                                                <td>{{ item.time}}</td>
+                                                <td>{{ item.code }}</td>
+                                                <td>{{ item.codename }}</td>
+                                                <td>{{ item.type }}</td>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                    <!-- 无结果提示 -->
+                                    <div class="table-empty-state no-result" id="MonitoCodeNoResult">
+                                        <i class="fa fa-search-minus text-3xl mb-2 text-gray-400"></i>
+                                        <p>未找到匹配的策略信号数据</p>
+                                    </div>
+
                                 </div>
                             </div>
 
@@ -1572,13 +1569,11 @@
                                 </div>
                             </div>
                             <div class="button-container" id="qx-buttons">
-                                {% for item in snap_list %}
-                                    {% for key, value in item.items() %}
-                                        <button 
-                                            data-value='{{ value.VolList|tojson }}'
-                                            data-usr='{{ value|tojson }}'
-                                            onclick="showPopup(this)">{{ key }}</button>
-                                    {% endfor %}
+                                {% for key, value in snap_dict.items() %}
+                                    <button 
+                                        data-value='{{ value.VolList|tojson }}'
+                                        data-usr='{{ value|tojson }}'
+                                        onclick="showPopup(this)">{{ key }}</button>
                                 {% endfor %}
                             </div>
                         </div>
@@ -3893,25 +3888,24 @@
         }
 
         // 生成按钮元素
-        function createButton(item) {
-            for (const key in item) {
-                if (item.hasOwnProperty(key)) {
-                    const value = item[key];
-                    const button = document.createElement('button');
-                    button.setAttribute('data-value', JSON.stringify(value.VolList));
-                    button.setAttribute('data-usr', JSON.stringify(value));
-                    button.textContent = key;
-                    button.addEventListener('click', function() {
-                        showPopup(this);
-                    });
-                    
-                    return {
-                        key: key,
-                        element: button
-                    };
-                }
+        function createButton(key, value) {
+            if (value && value.hasOwnProperty('VolList')) {
+                const button = document.createElement('button');
+                // 为按钮设置data属性，存储VolList和完整的value数据
+                button.setAttribute('data-value', JSON.stringify(value.VolList));
+                button.setAttribute('data-usr', JSON.stringify(value));
+                button.textContent = key;
+                button.addEventListener('click', function() {
+                    showPopup(this);
+                });
+                
+                return {
+                    key: key,
+                    element: button
+                };
             }
-            return null;
+            // 若数据不符合要求，返回undefined
+            return undefined;
         }
 
         // 从服务器更新涨停切片数据
@@ -3928,8 +3922,8 @@
                     allButtons = [];
                     
                     // 生成新按钮
-                    data.forEach(item => {
-                        const buttonData = createButton(item);
+                    Object.entries(data).forEach(([key, item]) => {
+                        const buttonData = createButton(key, item);
                         if (buttonData) {
                             allButtons.push(buttonData);
                         }
@@ -3994,8 +3988,8 @@
                         for (const user in currentDataUsr) {
                             // 过滤掉VolList本身，只处理用户数据
                             if (user!== 'VolList' && currentDataUsr.hasOwnProperty(user)) {
-                                // 用户数据结构是[{'msg':...}, [需要高亮的值列表]]
-                                const userHighlightValues = currentDataUsr[user][1];
+                                // 用户数据结构是[需要高亮的值列表]
+                                const userHighlightValues = currentDataUsr[user];
                                 
                                 if (userHighlightValues.includes(value)) {
                                     cell.style.backgroundColor = currentColors[user];
@@ -4053,7 +4047,7 @@
                 usedColors.push(newColor);
                 currentColors[user] = newColor;
                 // 存储用户数据结构：[{'msg': '自定义'}, [高亮值列表]]
-                currentDataUsr[user] = [{'msg': 'custom'}, values];
+                currentDataUsr[user] = values;
 
                 // 更新表格高亮
                 const tableCells = popupTable.getElementsByTagName('td');
@@ -4090,7 +4084,7 @@
                     checkbox.type = 'checkbox';
                     checkbox.checked = true;
                     checkbox.addEventListener('change', function () {
-                        const userValues = currentDataUsr[user][1]; // 取用户数据的value[1]部分
+                        const userValues = currentDataUsr[user];
                         const tableCells = popupTable.getElementsByTagName('td');
                         
                         for (let i = 0; i < tableCells.length; i++) {
@@ -4123,7 +4117,7 @@
                     legendItem.style.marginRight = '5px';
 
                     // 显示用户和对应的高亮值列表
-                    const userData = `${user}: [${currentDataUsr[user][1].join(', ')}]`;
+                    const userData = `${user}: [${currentDataUsr[user].join(', ')}]`;
                     const textSpan = document.createElement('span');
                     textSpan.textContent = userData;
                     legendItem.appendChild(textSpan);
@@ -4961,23 +4955,28 @@
             } 
             // 分支2：有搜索框（searchId存在）
             else {
-                const searchVal = document.getElementById(searchId)?.value.trim().toLowerCase() || '';
+                const searchVal = document.getElementById(searchId)?.value.trim().toLowerCase() || ''; // 股票代码搜索值
 
                 rows.forEach(row => {
+                    // 1. 获取股票代码（指定列）
                     const stockCodeEl = row.querySelector(`td:nth-child(${stockCodeColumnIndex})`);
-                    if (!stockCodeEl) return; // 跳过结构异常的行
+                    // 2. 获取用户名称（第1列）
+                    const userNameEl = row.querySelector('td:nth-child(1)');
+                    if (!stockCodeEl || !userNameEl) return; // 跳过结构异常的行
                     
                     const stockCode = stockCodeEl.textContent.trim().toLowerCase();
-                    // 搜索匹配（股票代码前缀匹配）
-                    const codeMatch = stockCode.startsWith(searchVal);
-                    // 市场筛选匹配
-                    const marketMatch = marketFilterFn(filterVal, stockCode);
+                    const userName = userNameEl.textContent.trim();
 
-                    row.style.display = (codeMatch && marketMatch) ? 'table-row' : 'none';
-                    if (codeMatch && marketMatch) visibleRowCount++;
+                    // 3. 双重筛选：股票代码前缀匹配 + 用户名精准匹配
+                    const codeMatch = stockCode.startsWith(searchVal); // 代码前缀匹配（原有逻辑）
+                    const userMatch = filterVal === "" ? true : userName === filterVal; // 用户名匹配（新增）
+
+                    // 两个条件同时满足才显示行
+                    row.style.display = (codeMatch && userMatch) ? 'table-row' : 'none';
+                    if (codeMatch && userMatch) visibleRowCount++;
                 });
 
-                // 处理无结果状态（仅显示/隐藏）
+                // 处理无结果状态
                 if (emptyState) {
                     emptyState.style.display = visibleRowCount === 0 ? 'flex' : 'none';
                 }
@@ -4988,7 +4987,7 @@
         // 1.1 昨持仓筛选函数
         function filterPastHold() {
             filterTableByMarket(
-                'pasthold',                         // 表格ID
+                'pastHold',                         // 表格ID
                 'past-search',                      // 搜索框ID
                 'past-user-filter',                 // 筛选框ID
                 'pastHoldNoResult',                 // 无结果提示ID
@@ -5000,7 +4999,7 @@
         // 1.2 今持仓筛选函数修改
         function filterCurrentHold() {
             filterTableByMarket(
-                'currenthold',                      // 表格ID
+                'currentHold',                      // 表格ID
                 'current-search',                   // 搜索框ID
                 'current-user-filter',              // 筛选框ID
                 'currentHoldNoResult',              // 无结果提示ID
@@ -5016,18 +5015,6 @@
                 'userOrder-search',                 // 搜索框ID
                 'userOrder-filter',                 // 筛选框ID
                 'userOrderNoResult',                // 无结果提示ID
-                marketFilterFn = () => true,        // 无市场筛选，全部匹配
-                3                                   // 股票代码列索引
-            );
-        }
-
-        // 1.4 卖出统计筛选函数
-        function filterSellOrder() {
-            filterTableByMarket(
-                'sellord',                          // 表格ID
-                'sellOrder-search',                 // 搜索框ID
-                'sellOrder-filter',                 // 筛选框ID
-                'SellOrderNoResult',                // 无结果提示ID
                 marketFilterFn = () => true,        // 无市场筛选，全部匹配
                 3                                   // 股票代码列索引
             );
@@ -5065,6 +5052,7 @@
                         case 'SH': return code.startsWith('6');
                         case 'SZ': return code.startsWith('0');
                         case '300': return code.startsWith('300');
+                        case '688': return code.startsWith('68');
                         default: return true;
                     }
                 },
@@ -5089,6 +5077,26 @@
                     }
                 },
                 1  // 股票代码所在列
+            );
+        }
+
+        // 5. 策略信号筛选
+        function filterMonitorCode() {
+            filterTableByMarket(
+                'monitorcode',         // 表格ID
+                null,                  // 搜索框ID
+                'monitorcode-filter',  // 筛选框ID
+                'MonitoCodeNoResult',  // 无结果提示ID
+                (filter, code) => {    // 市场匹配规则
+                    switch(filter) {
+                        case 'SH': return code.startsWith('60');
+                        case '688': return code.startsWith('68');
+                        case 'SZ': return code.startsWith('00');
+                        case '300': return code.startsWith('300');
+                        default: return true;
+                    }
+                },
+                2  // 股票代码所在列
             );
         }
 
@@ -5121,43 +5129,43 @@
             const table = document.getElementById('rank-table');
             const rows = table.getElementsByTagName('tr');
             let ustCount    = 0;
-            let remCount    = 0;
-            let lcCount     = 0;
-            let rem2Count   = 0;
+            let sjCount     = 0;
+            let fgnCount    = 0;
+            let hxfCount    = 0;
 
             // 从第二行开始遍历，跳过表头
             for (let i = 1; i < rows.length; i++) {
                 const cells = rows[i].getElementsByTagName('td');
                 if (cells.length >= 4) {
                     const ustCell   = cells[1];
-                    const remCell   = cells[2];
-                    const lcCell    = cells[3];
-                    const rem2Cell  = cells[4];
+                    const sjCell    = cells[2];
+                    const fgnCell   = cells[3];
+                    const hxfCell   = cells[4];
 
                     if (ustCell.style.backgroundColor === 'yellow') {
                         ustCount++;
                     }
-                    if (remCell.style.backgroundColor === 'yellow') {
-                        remCount++;
+                    if (sjCell.style.backgroundColor === 'yellow') {
+                        sjCount++;
                     }
-                    if (lcCell.style.backgroundColor === 'yellow') {
-                        lcCount++;
+                    if (fgnCell.style.backgroundColor === 'yellow') {
+                        fgnCount++;
                     }
-                    if (rem2Cell.style.backgroundColor === 'yellow') {
-                        rem2Count++;
+                    if (hxfCell.style.backgroundColor === 'yellow') {
+                        hxfCount++;
                     }
                 }
             }
 
-            return { ust: ustCount, rem: remCount, lc: lcCount, rem2: rem2Count };
+            return { ust: ustCount, sj: sjCount, fgn: fgnCount, hxf: hxfCount };
         }
 
         // 在表头上方插入统计行
         function insertStatRow() {
             const statContainer = document.getElementById('stat-container');
             const counts = countYellowCells();
-            const total = counts.ust + counts.rem + counts.lc + counts.rem2;
-            const statText = `Total = ${total}   UST: REM: LC: REM2 =  ${counts.ust}: ${counts.rem}: ${counts.lc}: ${counts.rem2}`;
+            const total = counts.ust + counts.sj + counts.fgn + counts.hxf;
+            const statText = `Total = ${total}   UST: SJ: FGN: HXF =  ${counts.ust}: ${counts.sj}: ${counts.fgn}: ${counts.hxf}`;
             statContainer.textContent = statText;
         }
 
@@ -5257,6 +5265,9 @@
                     case '#JHBuy2Up':
                         filterId = 'jhbuy2-user-filter';
                         break;
+                    case '#MonitorCode':
+                        filterId = 'monitorcode-filter';
+                        break;
                     default:
                         filterId = null;
                 }
@@ -5341,7 +5352,7 @@
                     }
 
                     // 处理需要用户筛选的表格
-                    const userFilterTables = ['#pastHold', '#currentHold', '#userOrder', '#SellOrder'];
+                    const userFilterTables = ['#pastHold', '#currentHold', '#userOrder'];
                     if (userFilterTables.includes(tableSelector) && filterId) {
                         const filterSelect = document.getElementById(filterId);
                         if (filterSelect) {
@@ -5415,7 +5426,6 @@
                     { tableId: 'pastHold', searchId: 'past-search', filterId: 'past-user-filter' },
                     { tableId: 'currentHold', searchId: 'current-search', filterId: 'current-user-filter' },
                     { tableId: 'userOrder', searchId: 'userOrder-search', filterId: 'userOrder-filter' },
-                    { tableId: 'SellOrder', searchId: 'sellOrder-search', filterId: 'sellOrder-filter' }
                 ];
 
                 tables.forEach(table => {
@@ -5425,14 +5435,13 @@
                         case 'pastHold': filterPastHold(); break;
                         case 'currentHold': filterCurrentHold(); break;
                         case 'userOrder': filterUserOrder(); break;
-                        case 'SellOrder': filterSellOrder(); break;
                     }
                 });
             }
         });
 
         function updatePastHold() {
-            updateTable('/get_past_hold', '#pastHold', ['user', 'code', 'codename', 'vol'], filterPastHold, 'past-search', 'past-user-filter');
+            updateTable('/get_past_hold', '#pastHold', ['user', 'code', 'codename', 'vol', 'TradeVol', 'StartTime', 'EndTime'], filterPastHold, 'past-search', 'past-user-filter');
         }
 
         function updateCurrentHold() {
@@ -5455,11 +5464,12 @@
         }
 
         function updateUserOrder() {
-            updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename'], filterUserOrder, 'userOrder-search', 'userOrder-filter' )
+            updateTable('/get_usr_str_ord', '#userOrder', ['user', 'time', 'symbol', 'codename', 'msg'], filterUserOrder, 'userOrder-search', 'userOrder-filter' )
         }
 
-        function updateSellOrder() {
-            updateTable('/get_usr_sellord', '#SellOrder', ['user', 'time', 'symbol', 'codename', 'vol'], filterSellOrder, 'sellOrder-search', 'sellOrder-filter')
+        function updateMonitorCode() {
+            const filterValue = document.getElementById('monitorcode-filter').value;
+            updateTable('/get_monitorcode', '#MonitorCode', ['time', 'code', 'codename', 'type'], filterMonitorCode, filterValue);
         }
 
         function updateRank() {
@@ -5483,31 +5493,31 @@
 
                             const ustCell = document.createElement('td');
                             ustCell.textContent = values.ust;
-                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
+                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
                                 ustCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(ustCell);
 
-                            const remCell = document.createElement('td');
-                            remCell.textContent = values.rem;
-                            if (values.rem > 0 && values.rem === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
-                                remCell.style.backgroundColor = 'yellow';
+                            const sjCell = document.createElement('td');
+                            sjCell.textContent = values.sj;
+                            if (values.sj > 0 && values.sj === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
+                                sjCell.style.backgroundColor = 'yellow';
                             }
-                            row.appendChild(remCell);
+                            row.appendChild(sjCell);
 
-                            const lcCell = document.createElement('td');
-                            lcCell.textContent = values.lc;
-                            if (values.lc > 0 && values.lc === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
-                                lcCell.style.backgroundColor = 'yellow';
+                            const fgnCell = document.createElement('td');
+                            fgnCell.textContent = values.fgn;
+                            if (values.fgn > 0 && values.fgn === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
+                                fgnCell.style.backgroundColor = 'yellow';
                             }
-                            row.appendChild(lcCell);
+                            row.appendChild(fgnCell);
 
-                            const rem2Cell = document.createElement('td');
-                            rem2Cell.textContent = values.rem2;
-                            if (values.rem2 > 0 && values.rem2 === Math.min(...[values.ust, values.rem, values.lc, values.rem2].filter(val => val > 0))) {
-                                rem2Cell.style.backgroundColor = 'yellow';
+                            const hxfCell = document.createElement('td');
+                            hxfCell.textContent = values.hxf;
+                            if (values.hxf > 0 && values.hxf === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
+                                hxfCell.style.backgroundColor = 'yellow';
                             }
-                            row.appendChild(rem2Cell);
+                            row.appendChild(hxfCell);
 
                             tableBody.appendChild(row);
                         }
@@ -5608,7 +5618,7 @@
             updateUpper20Close();               // 更新大于20日收高
             updateJHbuy2Up();                   // 更新集合买二数据
             updateUserOrder();                  // 更新用户策略启动数据
-            updateSellOrder();                  // 更新用户卖出数据
+            updateMonitorCode();                // 更新策略信号数据
             updateRank();                       // 更新报单排名数据
             updateUpRateRank();                 // 更新涨幅排名数据
             updateUplimitNum();                 // 更新涨停次数数据
@@ -5628,8 +5638,8 @@
             updateStockListStatus();
         };
 
-        // 每 1.5 秒检查一次数据是否更新
-        setInterval(updateAllGroups, 3000);
+        // 每 3 秒检查一次数据是否更新
+        setInterval(updateAllGroups, 2000);
 
         // 为刷新按钮添加点击事件监听器
         // const refreshButton = document.getElementById('refreshButton');

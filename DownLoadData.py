@@ -110,7 +110,6 @@ def DownLoadMongoData(client_17, client_47, client_120, Today):
     '''
     获取需要复制的表
     '''
-    CustomListTB = client_120['REM_Cloud']['CustomList']                  # 用户列表
     PastHoldTB   = client_120['REM_Cloud']['PastHold']                    # 昨仓表
     HoldTB       = client_120['REM_Cloud']['totalposition']               # 今仓表
     UsrStr       = client_120['REM_Cloud']['Usr_Str_Code']                # 用户策略统计表
@@ -119,6 +118,7 @@ def DownLoadMongoData(client_17, client_47, client_120, Today):
     TickLevel    = client_120['REM_Cloud']['ticklevel']
     EagData      = client_120['REM_Record'][Today]
     
+    CustomListTB = client_47['Front_Info']['CustomList']                  # 用户列表
     SymbolList   = client_47['Stock_Info']['StockFactor']                 # 股票列表+20日收
     JHBuy2       = client_47['Stock_Info']['CallauctionUplimitStock']     # 集合买二表
     JHBuy2List   = client_47['Stock_Info']['JHBuy2List']
