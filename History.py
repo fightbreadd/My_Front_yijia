@@ -131,6 +131,16 @@ def GetStrategyName(stg_cate: int, stg_type:str):
     return STRATEGY_MAP[stg_cate][stg_type]
 
 
+def time_to_int(time_str):
+    if type(time_str) == int:
+        return time_str
+    # 将字符串时间转换为datetime对象
+    time_obj = datetime.strptime(time_str, "%H:%M:%S")
+    # 转换为整数格式
+    time_int = time_obj.hour * 10000 + time_obj.minute * 100 + time_obj.second
+    return time_int
+
+
 # 登陆MongoDB
 def MongoLogin(config: str, sec: str):
     conf = configparser.ConfigParser()
@@ -567,7 +577,7 @@ def GetOrdDict(Table, NameDict: dict, SymbolDict: dict):
                             }
 
         # 构造报单字典(用于展示全息图例)
-        _Key = data['code'] + '-' + str(data['order_time']).zfill(6)
+        _Key = data['code'] + '-' + str(time_to_int(data['order_time'])).zfill(6)
         if _Key not in data_dict.keys():
             # vol 转换为手
             data_dict[_Key] = {Usr: {'msg': '', 'VolList': [int(data['vol'] / 100)], '_id': Key}}

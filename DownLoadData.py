@@ -7,6 +7,14 @@ import redis
 import json
 
 
+REDIS_STREAMKEY_DICT = {
+    b'config'  : [],
+    b'log'     : [], 
+    b'position': {"PastHold": {}, "Hold": {}},
+    b'asset'   : [],
+}
+
+
 # 登陆MongoDB
 def MongoLogin(config: str, sec: str):
     conf = configparser.ConfigParser()
@@ -104,27 +112,28 @@ def Upper20Close(SymbolList, SourceTB, db):
     下载当天mongo源的数据
     client_17   本地数据库
     client_47   47数据库
-    client_120  120数据库
 '''
-def DownLoadMongoData(client_17, client_47, client_120, Today):
+def DownLoadMongoData(client_17, client_47, Today):
     '''
     获取需要复制的表
     '''
-    PastHoldTB   = client_120['REM_Cloud']['PastHold']                    # 昨仓表
-    HoldTB       = client_120['REM_Cloud']['totalposition']               # 今仓表
-    UsrStr       = client_120['REM_Cloud']['Usr_Str_Code']                # 用户策略统计表
-    TotalOrd     = client_120['REM_Cloud']['totalSendOrd']                # 用户报单统计表
-    TotalSell    = client_120['REM_Cloud']['totalSellOrd']                # 用户卖单统计表
-    TickLevel    = client_120['REM_Cloud']['ticklevel']
-    EagData      = client_120['REM_Record'][Today]
-    
     CustomListTB = client_47['Front_Info']['CustomList']                  # 用户列表
+    PastHoldTB   = client_47['Front_Info']['PastHold']                    # 昨仓表
+    HoldTB       = client_47['Front_Info']['totalposition']               # 今仓表
+    UsrStr       = client_47['Front_Info']['Usr_Str_Code']                # 用户策略统计表
+    TotalOrd     = client_47['Front_Info']['totalSendOrd']                # 用户报单统计表
+    TotalSell    = client_47['Front_Info']['totalSellOrd']                # 用户卖单统计表
+    MonitorCode  = client_47['Front_Info']['MonitorCode']                 # 策略信号
+    EagData      = client_47['Front_Info']["GT_Data"]
+    
     SymbolList   = client_47['Stock_Info']['StockFactor']                 # 股票列表+20日收
     JHBuy2       = client_47['Stock_Info']['CallauctionUplimitStock']     # 集合买二表
     JHBuy2List   = client_47['Stock_Info']['JHBuy2List']
+    
+    TickLevel    = client_47['UST_Cloud']['ticklevel']
     UserOrd2     = client_47['UST_Cloud']['userorder']                    # 2期用户报单表(Rank)
     SnapShot     = client_47['UST_Cloud']['uplimit_snapshot']             # 涨停切片
-    MonitorCode  = client_47['Front_Info']['MonitorCode']                 # 策略信号
+    
 
     '''
     源列表和目标列表对应字典
@@ -168,7 +177,7 @@ def DownLoadMongoData(client_17, client_47, client_120, Today):
     return err_msg
 
 
-def InsertOrdMsg(Table, client):
+def InsertOrdMsg(Table, client, ListName: str):
     if Table.estimated_document_count() > 0:
         Table.delete_many({})
 
@@ -176,7 +185,7 @@ def InsertOrdMsg(Table, client):
     err_msg = ''
     
     # 获取msg
-    list_data = client.lrange('StgLog', 0, -1)
+    list_data = client.lrange(ListName, 0, -1)
     parsed_data = []
     # 逐条解析JSON格式的数据，并添加异常处理
     for item in list_data:
@@ -218,25 +227,21 @@ def To_Redis(Rclient, ListName: str, msg: str, err_list: list):
 client_17 为 mongo_client
 client_120和client_47 为 redis_client
 '''
-def DownLoadRedisData(client_17, client_120, client_47):
+def DownLoadRedisData(client_17, client_47):
     # 指定table
     Today = datetime.now().strftime("%Y%m%d")
     Table_2 = client_17[Today]['OrdMsg_2']
     Table_3 = client_17[Today]['OrdMsg_3']
 
     err_msg = ''
-    err_msg += InsertOrdMsg(Table_2, client_47)
-    err_msg += InsertOrdMsg(Table_3, client_120)
+    err_msg += InsertOrdMsg(Table_2, client_47, "StgLog")
+    err_msg += InsertOrdMsg(Table_3, client_47, "StgLog_3")
 
     return err_msg
 
 
 def main():
-    # 登陆120mongo
     _config = './config.ini'
-    sec_120 = 'mongo-120'
-    mongo120 = MongoLogin(_config, sec_120)
-
     # 登陆47mongo
     sec_47 = 'mongo-47'
     mongo47 = MongoLogin(_config, sec_47)
@@ -246,17 +251,14 @@ def main():
     mongo17 = MongoLogin(_config, sec_17)
 
     # 登陆120redis/47redis
-    redis_sec_120 = 'redis-120'
-    redis120 = RedisLogin(_config, redis_sec_120)
-
     redis_sec_47 = 'redis-47'
     redis47 = RedisLogin(_config, redis_sec_47)
 
     Today = datetime.now().strftime("%Y%m%d")
     db = mongo17[Today]
 
-    err_mongod = DownLoadMongoData(mongo17, mongo47, mongo120, Today)
-    err_redis  = DownLoadRedisData(mongo17, redis120, redis47)
+    err_mongod = DownLoadMongoData(mongo17, mongo47, Today)
+    err_redis  = DownLoadRedisData(mongo17, redis47)
 
     err_list = [err_mongod, err_redis]
 

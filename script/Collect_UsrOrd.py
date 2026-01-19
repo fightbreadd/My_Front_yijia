@@ -85,7 +85,7 @@ def RedisLogin(config: str, sec: str):
 
 
 def GetNameDict(client):
-    basename  = "REM_Cloud"
+    basename  = "Front_Info"
     tablename = "CustomList"
 
     data_dict = {}
@@ -141,34 +141,29 @@ def QueryUsrStr(client, locat: int, NameDict: dict):
     ListName = 'userconfig'
     StrList = []
     list_data = client.lrange(ListName, locat, -1)
-    parsed_data = []
     for item in list_data:
         try:
-            parsed_data.append(json.loads(item))
+            JsonData = json.loads(item)
+            if JsonData['strategy'] == 1 and JsonData['open'] == 1:
+                if JsonData['account_id'] in NameDict.keys():
+                    Name = NameDict[JsonData['account_id']]
+                else:
+                    Name = JsonData['account_id']
+                if JsonData['type'] == 5:
+                    Msg = "手动买"
+                elif JsonData['type'] == 4:
+                    Msg = f"封单{JsonData['b1vol']}万股"
+                elif JsonData['type'] == 3:
+                    Msg = f"压单{JsonData['tradenum']}万股"
+                else:
+                    Msg = ""
+                    
+                StrList.append({'acc_id':JsonData['account_id'], 'time': JsonData['send_time'], 'name': Name, 'code': JsonData['code'], 'msg': Msg})
         except json.JSONDecodeError as errjson:
             PrintLog("Problematic JSON:{}".format(errjson.doc[errjson.pos:errjson.pos+50]))  # 打印出错的 JSON 部分
             continue
         except Exception as err:
             PrintLog("UnicodeDecodeError:{}".format(err))
-            continue
-    for data in parsed_data:
-        try:
-            if data['strategy'] == 1 and data['open'] == 1:
-                if data['account_id'] in NameDict.keys():
-                    Name = NameDict[data['account_id']]
-                else:
-                    Name = data['account_id']
-                if data['type'] == 5:
-                    Msg = "手动买"
-                elif data['type'] == 4:
-                    Msg = f"封单{data['b1vol']}万股"
-                elif data['type'] == 3:
-                    Msg = f"压单{data['tradenum']}万股"
-                else:
-                    Msg = ""
-                    
-                StrList.append({'acc_id':data['account_id'], 'time': data['time'], 'name': Name, 'code': data['code'], 'msg': Msg})
-        except Exception as e:
             continue
 
     locat += len(list_data)
@@ -176,56 +171,47 @@ def QueryUsrStr(client, locat: int, NameDict: dict):
 
 
 # 向mongo数据库插入数据
-def Insert_List(client, basename: str, tablename: str, data_list: list):
-    db = client.get_database(basename)
-    table = db.get_collection(tablename)
-
+def Insert_List(Table, data_list: list):
     InSertNum = 0
     for item in data_list:
         try:
-            table.insert_one(item)
+            Table.insert_one(item)
             InSertNum += 1
         except:
             continue
-    PrintLog("Insert {} usr_ord".format(InSertNum))
+    PrintLog(f"Insert {InSertNum} usr_ord")
 
 
 # 每天清除报单
-def Clear_UsrOrd(client, basename: str, tablename: str):
-    db = client.get_database(basename)
-    table = db.get_collection(tablename)
+def Clear_UsrOrd(Table):
 
     # 判断数据表是否存在
-    if table.estimated_document_count() > 0:
-        table.delete_many({})
-        print("delete data in {}-{}".format(basename, tablename))
+    if Table.estimated_document_count() > 0:
+        Table.delete_many({})
+        print(f"delete data in {Table}")
     else:
-        print("{}-{} not exsit or no data".format(basename, tablename))
+        print(f"{Table} not exsit or no data")
 
 
 def main():
     # 登陆redis
     _config = './config.ini'
-    redis_sec_120 = 'redis-120'
-    client_r = RedisLogin(_config, redis_sec_120)
 
-    redis_sec_8 = 'redis-8'
-    client_r_8 = RedisLogin(_config, redis_sec_8)
+    _sec_8 = 'redis-8'
+    Rclient_8 = RedisLogin(_config, _sec_8)
 
-    redis_sec_bj = 'redis-bj'
-    client_r_bj = RedisLogin(_config, redis_sec_bj)
+    # _sec_bj = 'redis-bj'
+    # Rclient_bj = RedisLogin(_config, _sec_bj)
 
     # 登陆mongo
-    mongod_sec = 'mongo'
-    client_m = MongoLogin(_config, mongod_sec)
+    mongod_sec = 'mongo_47'
+    Mclient = MongoLogin(_config, mongod_sec)
 
     # 获取namedict
-    NameDict = GetNameDict(client_m)
+    NameDict = GetNameDict(Mclient)
 
-    basename  = 'REM_Cloud'
-    tablename = 'Usr_Str_Code'
+    Table = Mclient['Front_Info']['Usr_Str_Code']
 
-    locat_120 = 0
     locat_8   = 0
     locat_bj  = 0
 
@@ -236,20 +222,19 @@ def main():
 
     while now < _end:
         try:
-            list_data_120, locat_120 = QueryUsrStr(client_r, locat_120, NameDict)
-            list_data_8,   locat_8   = QueryUsrStr(client_r_8, locat_8, NameDict)
-            list_data_bj,  locat_bj  = QueryUsrStr(client_r_bj, locat_bj, NameDict)
-            list_data = list_data_120 + list_data_8 + list_data_bj
+            list_data_8,   locat_8   = QueryUsrStr(Rclient_8, locat_8, NameDict)
+            # list_data_bj,  locat_bj  = QueryUsrStr(Rclient_bj, locat_bj, NameDict)
+            list_data_bj = []
+            list_data = list_data_8 + list_data_bj
             if len(list_data) > 0:
                 # 向mongoDB中插入数据
-                Insert_List(client_m, basename, tablename, list_data)
+                Insert_List(Table, list_data)
 
         except redis.ConnectionError as err:
             # 发起redis重连
             PrintLog(err)
-            client_r = RedisLogin(_config, redis_sec_120)
-            client_r = RedisLogin(_config, redis_sec_8)
-            client_r = RedisLogin(_config, redis_sec_bj)
+            Rclient_8  = RedisLogin(_config, _sec_8)
+            # Rclient_bj = RedisLogin(_config, _sec_bj)
 
         now = datetime.now()
         if now < _close and now > _start:
@@ -260,7 +245,7 @@ def main():
             time.sleep(30 * 60)
     
     # 程序结束后清除当天报单
-    Clear_UsrOrd(client_m, basename, tablename)
+    Clear_UsrOrd(Table)
 
 
 if __name__ == '__main__':

@@ -21,7 +21,7 @@ def MongoLogin(config: str, sec: str):
 
 def GetNameDict(client):
     namedict = {}
-    Table = client["REM_Cloud"]["CustomList"]
+    Table = client["Front_Info"]["CustomList"]
 
     for data in Table.find():
         namedict[data["acc_no"]] = {"name": data["name"], "acc": data["acc_id"]}
@@ -32,11 +32,11 @@ def GetNameDict(client):
     return namedict
 
 
-def UpdatePastHold(client_120, client_47, NameDict: dict):
+def UpdatePastHold(client_47, NameDict: dict):
     HoldDict = {}
-    Table_3 = client_120["REM_Cloud"]["totalposition"]
+    Table = client_47["Front_Info"]["totalposition"]
 
-    for data in Table_3.find():
+    for data in Table.find():
         if data['init_vol'] <= 0:
             continue
         AccNo = data["account_no"] if len(data["account_no"]) < 14 else data['account_no'][:-2]
@@ -51,30 +51,30 @@ def UpdatePastHold(client_120, client_47, NameDict: dict):
         else:
             HoldDict[AccNo]["HoldDict"][data['code']] = data['init_vol']
 
-    Table_2 = client_47["UST_Cloud"]["totalposition"]
+    # Table_2 = client_47["UST_Cloud"]["totalposition"]
 
-    for data in Table_2.find():
-        if data['init_vol'] <= 0:
-            continue
-        # 构造用户名
-        AccNo = data["account_no"] if len(data["account_no"]) < 14 else data['account_no'][:-2]
-        if AccNo in NameDict.keys():
-            Name = NameDict[AccNo]["name"]
-            AccId = NameDict[AccNo]["acc"]
-        else:
-            Name = AccNo
-            AccId = int(AccNo)
-        # 添加昨持仓
-        if AccNo not in HoldDict.keys():
-            HoldDict[AccNo] = {"Name": Name, "acc_no": AccNo, "acc_id": AccId, "HoldList": [{data['code']: data["init_vol"]}]}
-        else:
-            HoldDict[AccNo]["HoldList"].append({data['code']: data['init_vol']})
+    # for data in Table_2.find():
+    #     if data['init_vol'] <= 0:
+    #         continue
+    #     # 构造用户名
+    #     AccNo = data["account_no"] if len(data["account_no"]) < 14 else data['account_no'][:-2]
+    #     if AccNo in NameDict.keys():
+    #         Name = NameDict[AccNo]["name"]
+    #         AccId = NameDict[AccNo]["acc"]
+    #     else:
+    #         Name = AccNo
+    #         AccId = int(AccNo)
+    #     # 添加昨持仓
+    #     if AccNo not in HoldDict.keys():
+    #         HoldDict[AccNo] = {"Name": Name, "acc_no": AccNo, "acc_id": AccId, "HoldList": [{data['code']: data["init_vol"]}]}
+    #     else:
+    #         HoldDict[AccNo]["HoldList"].append({data['code']: data['init_vol']})
         
     return HoldDict
 
 
 def ToPastHold(client, HoldDict: dict):
-    Table = client["REM_Cloud"]["PastHold"]
+    Table = client["Front_Info"]["PastHold"]
 
     HoldList = list(HoldDict.values())
 
@@ -86,16 +86,14 @@ def ToPastHold(client, HoldDict: dict):
 def main():
     # 登陆120mongo
     _config = './script/config.ini'
-    sec_120 = 'mongo-120'
-    client_120 = MongoLogin(_config, sec_120)
     sec_47 = 'mongo-47'
     client_47  = MongoLogin(_config, sec_47)
 
-    NameDict = GetNameDict(client_120)
+    NameDict = GetNameDict(client_47)
 
-    HoldDict = UpdatePastHold(client_120, client_47, NameDict)
+    HoldDict = UpdatePastHold(client_47, NameDict)
 
-    ToPastHold(client_120, HoldDict)
+    ToPastHold(client_47, HoldDict)
 
 
 if __name__ == '__main__':
