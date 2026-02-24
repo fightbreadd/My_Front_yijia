@@ -519,7 +519,7 @@ def Get_UsrBuyStrCode(StrDict: dict, SymbolDict: dict):
 
 # 更新成交量
 def Get_SellTradeVol(client, HoldDict: dict):
-    Table_Trade = client["Front_Info"]["totolposition"]
+    Table_Trade = client["Front_Info"]["totalposition"]
 
     for data in Table_Trade.find():
         if data["init_vol"] <= 0:
@@ -1256,7 +1256,7 @@ def GetBoardData(stream_id: int, BoardDict: dict):
 
     stream_id, BoardDict = GetBoardStreamData(client_r_47, StreamKey, stream_id, BoardDict)
 
-    # 昨仓
+    # # 昨仓
     # for key, value in BoardDict[b'position']["PastHold"].items():
     #     print(key, value)
 
@@ -1290,6 +1290,9 @@ def GetPastHold(HoldDict: dict):
             HoldDict[key]['EndTime']   = 0
             HoldDict[key]['TradeVol']  = 0
             HoldDict[key]['msg']       = {}
+
+    # for key, value in HoldDict.items():
+    #     print(key, value)
 
     # 更新成交量
     HoldDict = Get_SellTradeVol(client_47, HoldDict)
