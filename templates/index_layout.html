@@ -902,6 +902,13 @@
                         <span class="sidebar-text">交易终端</span>
                     </button>
                 </li>
+
+                <li>
+                    <button class="w-full flex items-center px-3 py-2 text-left rounded-md hover:bg-gray-50 transition-colors" data-tab="msg-list">
+                        <i class="fa fa-comments w-5 text-center mr-3"></i>
+                        <span class="sidebar-text">消息列表</span>
+                    </button>
+                </li>
                 {% endif %}
             </ul>
         </nav>
@@ -1293,10 +1300,10 @@
                                         <thead>
                                             <tr>
                                                 <th>Symbol-Time</th>
-                                                <th>UST </th>
-                                                <th>SJ  </th>
-                                                <th>FGN </th>
-                                                <th>HXF </th>
+                                                <th>UST  </th>
+                                                <th>SJ   </th>
+                                                <th>YF_1 </th>
+                                                <th>HXF  </th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -1304,10 +1311,10 @@
                                                 {% for symbol, values in item.items() %}
                                                 <tr>
                                                     <td>{{ symbol }}</td>
-                                                    <td {% if values.ust > 0 and values.ust == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
-                                                    <td {% if values.sj >  0 and values.sj  == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.sj  }}</td>
-                                                    <td {% if values.fgn > 0 and values.fgn == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.fgn }}</td>
-                                                    <td {% if values.hxf > 0 and values.hxf == [values.ust, values.sj, values.fgn, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.hxf }}</td>
+                                                    <td {% if values.ust > 0 and values.ust == [values.ust, values.sj, values.yf1, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.ust }}</td>
+                                                    <td {% if values.sj >  0 and values.sj  == [values.ust, values.sj, values.yf1, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.sj  }}</td>
+                                                    <td {% if values.yf1 > 0 and values.yf1 == [values.ust, values.sj, values.yf1, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.yf1 }}</td>
+                                                    <td {% if values.hxf > 0 and values.hxf == [values.ust, values.sj, values.yf1, values.hxf]|select('gt', 0)|min %}style="background-color: yellow;"{% endif %}>{{ values.hxf }}</td>
                                                 </tr>
                                                 {% endfor %}
                                             {% endfor %}
@@ -2262,7 +2269,7 @@
 
         <!-- 页脚 -->
         <footer class="text-center text-gray-500 text-sm py-2 border-t border-gray-200 bg-white">
-            <p>© 2025 数据监控平台 | 由麦高极速设计与开发</p>
+            <p>© 2026 数据监控平台 | 麦高极速设计与开发</p>
         </footer>
 
     </div>
@@ -5130,7 +5137,7 @@
             const rows = table.getElementsByTagName('tr');
             let ustCount    = 0;
             let sjCount     = 0;
-            let fgnCount    = 0;
+            let yf1Count    = 0;
             let hxfCount    = 0;
 
             // 从第二行开始遍历，跳过表头
@@ -5139,7 +5146,7 @@
                 if (cells.length >= 4) {
                     const ustCell   = cells[1];
                     const sjCell    = cells[2];
-                    const fgnCell   = cells[3];
+                    const yf1Cell   = cells[3];
                     const hxfCell   = cells[4];
 
                     if (ustCell.style.backgroundColor === 'yellow') {
@@ -5148,8 +5155,8 @@
                     if (sjCell.style.backgroundColor === 'yellow') {
                         sjCount++;
                     }
-                    if (fgnCell.style.backgroundColor === 'yellow') {
-                        fgnCount++;
+                    if (yf1Cell.style.backgroundColor === 'yellow') {
+                        yf1Count++;
                     }
                     if (hxfCell.style.backgroundColor === 'yellow') {
                         hxfCount++;
@@ -5157,15 +5164,15 @@
                 }
             }
 
-            return { ust: ustCount, sj: sjCount, fgn: fgnCount, hxf: hxfCount };
+            return { ust: ustCount, sj: sjCount, yf1: yf1Count, hxf: hxfCount };
         }
 
         // 在表头上方插入统计行
         function insertStatRow() {
             const statContainer = document.getElementById('stat-container');
             const counts = countYellowCells();
-            const total = counts.ust + counts.sj + counts.fgn + counts.hxf;
-            const statText = `Total = ${total}   UST: SJ: FGN: HXF =  ${counts.ust}: ${counts.sj}: ${counts.fgn}: ${counts.hxf}`;
+            const total = counts.ust + counts.sj + counts.yf1 + counts.hxf;
+            const statText = `Total = ${total}   UST: SJ: YF_1: HXF =  ${counts.ust}: ${counts.sj}: ${counts.yf1}: ${counts.hxf}`;
             statContainer.textContent = statText;
         }
 
@@ -5493,28 +5500,28 @@
 
                             const ustCell = document.createElement('td');
                             ustCell.textContent = values.ust;
-                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
+                            if (values.ust > 0 && values.ust === Math.min(...[values.ust, values.sj, values.yf1, values.hxf].filter(val => val > 0))) {
                                 ustCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(ustCell);
 
                             const sjCell = document.createElement('td');
                             sjCell.textContent = values.sj;
-                            if (values.sj > 0 && values.sj === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
+                            if (values.sj > 0 && values.sj === Math.min(...[values.ust, values.sj, values.yf1, values.hxf].filter(val => val > 0))) {
                                 sjCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(sjCell);
 
-                            const fgnCell = document.createElement('td');
-                            fgnCell.textContent = values.fgn;
-                            if (values.fgn > 0 && values.fgn === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
-                                fgnCell.style.backgroundColor = 'yellow';
+                            const yf1Cell = document.createElement('td');
+                            yf1Cell.textContent = values.yf1;
+                            if (values.yf1 > 0 && values.yf1 === Math.min(...[values.ust, values.sj, values.yf1, values.hxf].filter(val => val > 0))) {
+                                yf1Cell.style.backgroundColor = 'yellow';
                             }
-                            row.appendChild(fgnCell);
+                            row.appendChild(yf1Cell);
 
                             const hxfCell = document.createElement('td');
                             hxfCell.textContent = values.hxf;
-                            if (values.hxf > 0 && values.hxf === Math.min(...[values.ust, values.sj, values.fgn, values.hxf].filter(val => val > 0))) {
+                            if (values.hxf > 0 && values.hxf === Math.min(...[values.ust, values.sj, values.yf1, values.hxf].filter(val => val > 0))) {
                                 hxfCell.style.backgroundColor = 'yellow';
                             }
                             row.appendChild(hxfCell);
@@ -5624,6 +5631,7 @@
             updateUplimitNum();                 // 更新涨停次数数据
             updateStockListStatus();            // 更新代码表按钮状态
             updateUplimitSnapshot();            // 更新涨停切片数据
+                                                // 更新用户msg
         }
 
 

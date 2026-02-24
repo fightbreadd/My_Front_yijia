@@ -69,20 +69,24 @@ def str2hhmmss(datetimestr: str):
 
 # 获取AccNo 和 FrontID对应字典
 def GetNameDict(client):
-    NameDict = {}
+    NameDict    = {}
+    AccNameDict = {}
     Table = client["Front_Info"]["CustomList"]
 
     for data in Table.find():
-        NameDict[data['acc_no']] = {"name": data["name"], "acc": data['acc_id']}
+        NameDict[data['acc_no']]    = {"name": data["name"], "acc": data['acc_id']}
+        AccNameDict[data['acc_id']] = data["name"]
 
     if "1600001039" not in NameDict.keys():
         NameDict["1600001039"] = {"name": "UST", "acc": 96}
 
-    return NameDict
+    AccNameDict[96] = "UST"
+
+    return NameDict, AccNameDict
 
 
 # 查询客户最新调用策略
-def QueryUsrStr(client, locat: int, NameDict: dict):
+def QueryUsrStr(client, locat: int, AccNameDict: dict):
     ListName = 'userconfig'
     StrList  = []
     list_data = client.lrange(ListName, locat, -1)
@@ -90,8 +94,8 @@ def QueryUsrStr(client, locat: int, NameDict: dict):
         try:
             JsonData = json.loads(item)
             if JsonData['strategy'] == 1 and JsonData['open'] == 1:
-                if JsonData['account_id'] in NameDict.keys():
-                    Name = NameDict[JsonData['account_id']]
+                if JsonData['account_id'] in AccNameDict.keys():
+                    Name = AccNameDict[JsonData['account_id']]
                 else:
                     Name = JsonData['account_id']
                 if JsonData['type'] == 5:
@@ -177,8 +181,45 @@ def GetPosData(ClientDict: dict, HoldDict: dict, NameDict: dict):
     return HoldDict
 
 
-def ToPastHold(client, namedict: dict, HoldDict: dict):
+def GetBoardData(client, StreamKey:str, NameDict: dict, HoldDict: dict):
+    '''
+        查询Stream数据
+    '''
+    read_data  = client.xread({StreamKey: 0})
+    messages = read_data[0][1]
+    for msg_id, msg_data in messages:
+        try:
+            msg_key = next(iter(msg_data.keys()))
+            Value   = json.loads(msg_data[msg_key].decode('utf-8'))
+            if msg_key == b'position':
+                AccID    = Value["acc_id"]
+                AccNo    = Value["acc_no"][:-2] if len(Value["acc_no"]) >= 14 else Value["acc_no"]
+                UsrName  = NameDict[AccNo]['name'] if AccNo in NameDict.keys() else AccNo
+                Code     = Value["code"]
+
+                # 剔除今仓不足
+                if Value["cur_vol"] <= 0:
+                    continue
+                    
+                if AccNo not in HoldDict.keys():
+                    HoldDict[AccNo] = {"Name": UsrName, "acc_no": AccNo, "acc_id": AccID, "HoldDict": {Code: Value["cur_vol"]}}
+                else:
+                    HoldDict[AccNo]["HoldDict"][Code] = Value["cur_vol"]
+
+        except UnicodeDecodeError as err:
+            print("UnicodeDecodeError:{}".format(err))
+            continue
+        except json.JSONDecodeError as errjson:
+            print("Problematic JSON:{}".format(errjson.doc[errjson.pos:errjson.pos+50]))  # 打印出错的 JSON 部分
+            continue
+
+    return HoldDict
+
+
+def ToPastHold(Mclient, Rclient, namedict: dict, HoldDict: dict):
     PastHold = {}
+
+    # 本系统中pasthold
     for key, value in HoldDict.items():
         if value['cur_vol'] > 0:
             AccNo = value["account_no"] if len(value["account_no"]) < 14 else value["account_no"][:-2]
@@ -197,10 +238,14 @@ def ToPastHold(client, namedict: dict, HoldDict: dict):
             else:
                 PastHold[AccNo]["HoldDict"][value["code"]] = value["cur_vol"]
 
+    # 获取redis系统中pasthold
+    StreamKey = "pp_data"
+    PastHold = GetBoardData(Rclient, StreamKey, namedict, PastHold)
+
     if len(PastHold) <= 0:
         return
 
-    Table = client["REM_Cloud"]["PastHold"]
+    Table = Mclient["Front_Info"]["PastHold"]
     # 判断数据表是否存在
     if Table.estimated_document_count() > 0:
         Table.delete_many({})
@@ -323,19 +368,19 @@ def Clear_UsrData(client, basename: str, TableList: list):
 def main():
     # 登陆mongod
     _config = './MongoDB/config.ini'
-    sec_8   = 'mongo_8'
-    # sec_bj  = 'mongo_bj'
-    sec_47  = 'mongo_47'
+    Msec_8  = 'mongo_8'
+    # Msec_bj  = 'mongo_bj'
+    Rsec_47 = 'mongo_47'
 
-    Mclient_8  = MongoLogin(_config, sec_8)
-    # Mclient_bj = MongoLogin(_config, sec_bj)
-    Mclient_47 = MongoLogin(_config, sec_47)
+    Mclient_8  = MongoLogin(_config, Msec_8)
+    # Mclient_bj = MongoLogin(_config, Msec_bj)
+    Mclient_47 = MongoLogin(_config, Rsec_47)
 
     # 登录redis
-    r_sec_8    = 'redis-8'
-    Rclient_8  = RedisLogin(_config, r_sec_8)
+    Rsec_8     = 'redis-8'
+    Rclient_8  = RedisLogin(_config, Rsec_8)
 
-    NameDict   = GetNameDict(Mclient_47)
+    NameDict, AccNameDict = GetNameDict(Mclient_47)
     HoldDict    = {}
     MClientDict = {
         "8"   : Mclient_8,
@@ -350,12 +395,12 @@ def main():
     now = datetime.now()
     _start = datetime(now.year, now.month, now.day, 9,  15)        # 设置交易时间
     _close = datetime(now.year, now.month, now.day, 17, 35)        # 设置收盘时间
-    _end   = datetime(now.year, now.month, now.day, 23, 30)
+    _end   = datetime(now.year, now.month, now.day, 22, 45)
 
     while now < _end:
         # 获取3期老中台策略启动信号
-        list_data_8, locat_8 = QueryUsrStr(Rclient_8, locat_8, NameDict)
-        # list_data_bj,  locat_bj  = QueryUsrStr(Rclient_bj, locat_bj, NameDict)
+        list_data_8, locat_8 = QueryUsrStr(Rclient_8, locat_8, AccNameDict)
+        # list_data_bj,  locat_bj  = QueryUsrStr(Rclient_bj, locat_bj, AccNameDict)
         list_data_bj = []
         list_data = list_data_8 + list_data_bj
 
@@ -375,11 +420,15 @@ def main():
         else:
             time.sleep(60)
     
+
+    Rsec_47    = "redis-47"
+    Rclient_47 = RedisLogin(_config, Rsec_47)
+
     # 程序结束后将今持仓写入昨持仓表
-    ToPastHold(Mclient_47, NameDict, HoldDict)
+    ToPastHold(Mclient_47, Rclient_47, NameDict, HoldDict)
     # 程序结束后清除当天报单
     basename  = 'Front_Info'
-    TableList = ['totalposition', 'totalSendOrd', 'totalSellOrd', 'GT_Data']
+    TableList = ['totalposition', 'totalSendOrd', 'totalSellOrd', 'GT_Data', 'Usr_Str_Code']
     # 删除昨数据
     Clear_UsrData(Mclient_47, basename, TableList)
 

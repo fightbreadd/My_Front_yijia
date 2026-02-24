@@ -7,12 +7,44 @@ import redis
 import json
 
 
-REDIS_STREAMKEY_DICT = {
-    b'config'  : [],
-    b'log'     : [], 
-    b'position': {"PastHold": {}, "Hold": {}},
-    b'asset'   : [],
+# 用户策略字典
+USRSTR_DICT = {
+    "B#1#"  : "集合竞价",
+    "B#2#"  : "破板回封",
+    "B#3#"  : "压单扫板",
+    "B#4#"  : "买一量",
+    "B#5#"  : "手动买入",
+    "B#6#"  : "定时定量跟价",
+    "B#7#"  : "定时定比例跟价",
+    "B#8#"  : "一键涨停买",
+    "B#9#"  : "条件单",
+    "B#10#" : "跌停买",
+    "B#11#" : "快慢单",
 }
+
+
+def NanoWithoutNs_to_HHMMSS(Nano):
+    nanoseconds = Nano * 1000000000
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    formatted_time = dt.strftime('%H:%M:%S')
+    return formatted_time
+
+
+def NanoWithoutNs_to_HHMMSSINT(Nano):
+    nanoseconds = Nano * 1000000000
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    formatted_time = dt.strftime('%H%M%S')
+    return int(formatted_time)
+
+
+def NanoWithoutNs_to_DateTime(Nano):
+    nanoseconds = Nano * 1000000000
+    seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(seconds)
+    formatted_time = dt.strftime('%Y-%m-%d %H:%M:%S')
+    return formatted_time
 
 
 # 登陆MongoDB
@@ -64,6 +96,231 @@ def RedisLogin(config: str, sec: str):
     return client
 
 
+def GetNameDict(Table):
+    Acc_Dict = {}
+    NameDict = {}
+    for data in Table.find():
+        NameDict[data['acc_no']] = {'acc_id': data['acc_id'], 'name': data['name']}
+        Acc_Dict[data['acc_id']] = data['name']
+
+    if "1600001039" not in NameDict.keys():
+        NameDict["1600001039"] = {'acc_id': 96, 'name': 'UST'}
+        Acc_Dict[96] = 'UST'
+    
+    if "10708888" not in NameDict.keys():
+        NameDict["10708888"] = {'acc_id': 98, 'name': 'LC'}
+        Acc_Dict[98] = 'LC'
+
+    return Acc_Dict, NameDict
+
+
+
+def GetBoardStreamData(client, StreamKey: str, BoardDict: dict, NameDict: dict, AccNameDict: dict):
+    '''
+        查询Stream数据
+    '''
+    read_data  = client.xread({StreamKey: 0})
+    TestSymbol = ["000001", "600000"]
+    messages = read_data[0][1]
+    for msg_id, msg_data in messages:
+        try:
+            msg_key = next(iter(msg_data.keys()))
+            Value   = json.loads(msg_data[msg_key].decode('utf-8'))
+            if msg_key == b'position':
+                AccID    = Value["acc_id"]
+                AccNo    = Value["acc_no"][:-2] if len(Value["acc_no"]) >= 14 else Value["acc_no"]
+                UsrName  = NameDict[AccNo]['name'] if AccNo in NameDict.keys() else AccNo
+                Code     = Value["code"]
+                HoldKey  = str(AccID) + "_" + Code
+                InitVol  = int(Value["init_vol"])                                                                   # 初始持仓
+                TradeVol = max(InitVol - int(Value["sellable_vol"]) - int(Value["frozen_vol"]), 0)                  # 剩余昨仓
+                CurVol   = int(Value["cur_vol"]) - int(Value["sellable_vol"]) - int(Value["frozen_vol"])            # 今仓值
+                    
+                # 构造昨仓
+                if InitVol > 0:
+                    if HoldKey not in BoardDict[msg_key]['PastHold'].keys():        
+                        BoardDict[msg_key]['PastHold'][HoldKey] = {"user": UsrName, "code": Code, "vol": InitVol, 
+                                                               "StartTime": 0, "EndTime": 0, "TradeVol": 0}
+                    else:
+                        BoardDict[msg_key]['PastHold'][HoldKey]["TradeVol"] = TradeVol
+                # 构造今仓
+                if CurVol > 0:
+                    BoardDict[msg_key]['Hold'][HoldKey] = {"acc_id": AccID, "code": Code, "vol": CurVol}
+
+                # 剔除掉成交完成的今仓
+                if HoldKey in BoardDict[msg_key]['Hold'].keys() and CurVol <= 0:
+                    del BoardDict[msg_key]['Hold'][HoldKey]
+            elif msg_key == b'order':
+                AccID   = Value["acc_id"]
+                AccNo   = Value["acc_no"][:-2] if len(Value["acc_no"]) >= 14 else Value["acc_no"]
+                UsrName = NameDict[AccNo]['name'] if AccNo in NameDict.keys() else AccNo
+                Code    = Value['code']
+                Side    = Value['side']
+                State   = Value['order_state']
+
+                # 卖出
+                if Side == 2:
+                    SellKey = str(AccID) + "_" + Code
+                    PastHoldDict = BoardDict[b'position']['PastHold']
+                    if SellKey in PastHoldDict.keys() and Value["trade_vol"] > 0:
+                        TradeTime = NanoWithoutNs_to_HHMMSS(Value["trade_time"])
+                        # 没有卖出过:
+                        if PastHoldDict[SellKey]["StartTime"] == 0:
+                            PastHoldDict[SellKey]["StartTime"] = TradeTime
+                        PastHoldDict[SellKey]["EndTime"] = TradeTime
+                # 买入(剔除测试单,拒绝单)
+                elif Side == 1 and Code not in TestSymbol and State != 8:
+                    OrdTime = NanoWithoutNs_to_HHMMSSINT(Value["order_time"])
+                    BuyKey = Code + "-" + str(OrdTime)
+                    # 构造用户报单list,转化为手
+                    if BuyKey in BoardDict[msg_key].keys() and UsrName in BoardDict[msg_key][BuyKey].keys():
+                        BoardDict[msg_key][BuyKey][UsrName].append(int(Value["vol"]/100))
+                    else:
+                        BoardDict[msg_key][BuyKey] = {UsrName: [int(Value["vol"]/100)]}
+                    
+            # 用户启动策略
+            elif msg_key == b'config':
+                AccID   = Value["account_id"]
+                if Value["strategy"] in USRSTR_DICT.keys() and Value["strategy_params"]["open"] == 1:
+                    Time     = NanoWithoutNs_to_HHMMSSINT(Value["time"])
+                    UsrName  = AccNameDict[AccID] if AccID in AccNameDict.keys() else AccID
+                    Code     = Value["strategy_params"]["code"]
+                    ConfKey  = str(AccID) + "_" + str(Time).zfill(6) + "_" + Code
+
+                    if Value["strategy"] == "B#1#":
+                        Conf = f'{Value["strategy_params"]["b2vol"]}万股'
+                    elif Value["strategy"] == "B#4#" or Value["strategy"] == "B#2#":
+                        Conf = f'{Value["strategy_params"]["b1vol"]}万股'
+                    elif Value["strategy"] == "B#10#":
+                        Conf = f'{Value["strategy_params"]["s1vol"]}万股'
+                    elif Value["strategy"] == "B#3#" :
+                        Conf = f'{Value["strategy_params"]["totalaskvol"]}万股'
+                    elif Value["strategy"] == "B#11#":
+                        Conf = f'{Value["strategy_params"]["b1vol_1"]}_{Value["strategy_params"]["b1vol_2"]}万股'
+                    elif Value["strategy"] == "B#6#" or Value["strategy"] == "B#7#":
+                        Conf = f'{Value["strategy_params"]["price"]}'
+                    elif Value["strategy"] == "B#9#":
+                        Conf = f'{Value["strategy_params"]["op"]}_{Value["strategy_params"]["price"]}'
+                    else:
+                        Conf = ""
+
+                    Msg = USRSTR_DICT[Value["strategy"]] + Conf
+                    BoardDict[msg_key][ConfKey] = {"_id": ConfKey, "acc_id": AccID, "code": Code, "msg": Msg, "name": UsrName, 
+                                                   "time": NanoWithoutNs_to_DateTime(Value["time"])}
+            # 用户报单明细
+            elif msg_key == b'log':
+                # if 'stg_cat' in Value.keys() and Value['stg_cat'] == 1:
+                #     print(Value)
+                pass
+            elif msg_key in BoardDict.keys():
+                # print(msg_id, json.loads(msg_data[msg_key].decode('utf-8')))
+                pass
+            else:
+                continue
+        except UnicodeDecodeError as err:
+            print("UnicodeDecodeError:{}".format(err))
+            continue
+        except json.JSONDecodeError as errjson:
+            print("Problematic JSON:{}".format(errjson.doc[errjson.pos:errjson.pos+50]))  # 打印出错的 JSON 部分
+            continue
+
+    return BoardDict
+
+
+# 构造昨仓数据
+def UpDatePastHold(RedisDict: dict, SourseTB, SellTB, TargetTB, NameDict: dict):
+    FinalDict = {}
+    try:
+        # 获取昨仓
+        for data in SourseTB.find():
+            for Code, Vol in data['HoldDict'].items():
+                Key  = str(data["acc_id"]) + "_" + Code
+                Name = NameDict[data["acc_no"]]["name"] if data["acc_no"] in NameDict.keys() else data["acc_no"]
+
+                FinalDict[Key] = {'user': Name, "code": Code, "vol": Vol, "StartTime": 0, "EndTime": 0, "TradeVol": 0}
+
+        # 构造卖出队列
+        for data in SellTB.find():
+            AccNo = data["account_no"] if len(data["account_no"]) < 14 else data["account_no"][:-2]
+            if AccNo not in NameDict.keys():
+                continue
+            Key = str(NameDict[AccNo]["acc_id"]) + "_" + data['code']
+            if Key not in FinalDict.keys():
+                continue
+            if FinalDict[Key]["StartTime"] == 0:
+                FinalDict[Key]["StartTime"] = data["order_time"]
+            FinalDict[Key]["EndTime"] = data["order_time"]
+            FinalDict[Key]["TradeVol"] += data["vol"]
+
+        # 加入redis信息
+        for key, value in RedisDict.items():
+            FinalDict[key] = value
+
+        FinalList = list(FinalDict.values())
+        FinalList = sorted(FinalList, key=lambda x: x['user'])
+
+        if TargetTB.estimated_document_count() > 0:
+            TargetTB.delete_many({})
+
+        TargetTB.insert_many(FinalList)
+
+        return True, ""
+    except Exception as err:
+        print(err)
+        return False, err
+    
+
+# 构造今仓数据
+def UpDateHold(RedisDict: dict, SourseTB, TargetTB):
+    FinalDict = {}
+    try:
+        for data in SourseTB.find():
+            Vol  = data['cur_vol'] - data['sellable_vol'] - data['frozen_vol']
+            if Vol > 0:
+                Key  = str(data['account_id']) + "_" + data["code"]
+                FinalDict[Key] = {"acc_id": data["account_id"], "code": data["code"], "vol": Vol}
+
+        for key, value in RedisDict.items():
+            if key not in FinalDict.keys():
+                FinalDict[key] = value
+
+        FinalList = list(FinalDict.values())
+        FinalList = sorted(FinalList, key=lambda x: x['acc_id'])
+
+        if TargetTB.estimated_document_count() > 0:
+            TargetTB.delete_many({})
+
+        TargetTB.insert_many(FinalList)
+            
+        return True, ""
+    except Exception as err:
+        return False, err
+
+
+# 构造全体用户策略
+def UpDateStrOrd(RedisDict: dict, SourseTB, TargetTB):
+    FinalDict = {}
+    try:
+        for data in SourseTB.find():
+            FinalDict[data["_id"]] = data
+
+        for key, value in RedisDict.items():
+            if key not in FinalDict.keys():
+                FinalDict[key] = value
+
+        FinalList = list(FinalDict.values())
+        FinalList = sorted(FinalList, key=lambda x: x['time'])
+
+        if TargetTB.estimated_document_count() > 0:
+            TargetTB.delete_many({})
+
+        TargetTB.insert_many(FinalList)
+
+        return True, ""
+    except Exception as err:
+        return False, err
+
+
 def CopyDataBase(SourceTB, db, TBName: str):
     try:
         DataList = []
@@ -113,38 +370,33 @@ def Upper20Close(SymbolList, SourceTB, db):
     client_17   本地数据库
     client_47   47数据库
 '''
-def DownLoadMongoData(client_17, client_47, Today):
+def DownLoadMongoData(Mclient_17, Mclient_47, Rclient_47, Today):
     '''
-    获取需要复制的表
+        源表
     '''
-    CustomListTB = client_47['Front_Info']['CustomList']                  # 用户列表
-    PastHoldTB   = client_47['Front_Info']['PastHold']                    # 昨仓表
-    HoldTB       = client_47['Front_Info']['totalposition']               # 今仓表
-    UsrStr       = client_47['Front_Info']['Usr_Str_Code']                # 用户策略统计表
-    TotalOrd     = client_47['Front_Info']['totalSendOrd']                # 用户报单统计表
-    TotalSell    = client_47['Front_Info']['totalSellOrd']                # 用户卖单统计表
-    MonitorCode  = client_47['Front_Info']['MonitorCode']                 # 策略信号
-    EagData      = client_47['Front_Info']["GT_Data"]
+    CustomListTB = Mclient_47['Front_Info']['CustomList']                  # 用户列表
+    PastHoldTB   = Mclient_47['Front_Info']['PastHold']                    # 昨仓表
+    HoldTB       = Mclient_47['Front_Info']['totalposition']               # 今仓表
+    UsrStrTB     = Mclient_47['Front_Info']['Usr_Str_Code']                # 用户策略统计表
+    TotalOrd     = Mclient_47['Front_Info']['totalSendOrd']                # 用户报单统计表
+    TotalSellTB  = Mclient_47['Front_Info']['totalSellOrd']                # 用户卖单统计表
+    MonitorCode  = Mclient_47['Front_Info']['MonitorCode']                 # 策略信号
+    EagData      = Mclient_47['Front_Info']["GT_Data"]
     
-    SymbolList   = client_47['Stock_Info']['StockFactor']                 # 股票列表+20日收
-    JHBuy2       = client_47['Stock_Info']['CallauctionUplimitStock']     # 集合买二表
-    JHBuy2List   = client_47['Stock_Info']['JHBuy2List']
+    SymbolList   = Mclient_47['Stock_Info']['StockFactor']                 # 股票列表+20日收
+    JHBuy2       = Mclient_47['Stock_Info']['CallauctionUplimitStock']     # 集合买二表
+    JHBuy2List   = Mclient_47['Stock_Info']['JHBuy2List']
     
-    TickLevel    = client_47['UST_Cloud']['ticklevel']
-    UserOrd2     = client_47['UST_Cloud']['userorder']                    # 2期用户报单表(Rank)
-    SnapShot     = client_47['UST_Cloud']['uplimit_snapshot']             # 涨停切片
+    TickLevel    = Mclient_47['UST_Cloud']['ticklevel']
+    UserOrd2     = Mclient_47['UST_Cloud']['userorder']                    # 2期用户报单表(Rank)
+    SnapShot     = Mclient_47['UST_Cloud']['uplimit_snapshot']             # 涨停切片
     
-
     '''
-    源列表和目标列表对应字典
+        直接复制的源表和目标列表对应字典
     '''
-    # 源表和目标表对应dict
     SourceTBDict = {'CustomList':                   CustomListTB,
-                    'PastHold':                     PastHoldTB,
-                    'totalposition':                HoldTB,
-                    'Usr_Str_Code':                 UsrStr,
                     'totalSendOrd':                 TotalOrd,
-                    'totalSellOrd':                 TotalSell,
+                    'totalSellOrd':                 TotalSellTB,
                     'StockFactor':                  SymbolList,
                     'CallauctionUplimitStock':      JHBuy2, 
                     'JHBuy2List':                   JHBuy2List,
@@ -154,13 +406,47 @@ def DownLoadMongoData(client_17, client_47, Today):
                     'MonitorCode':                  MonitorCode,
                     }
     
+
+    # 初始化存储表格
+    BoardData         = {
+        b'config'     : {},
+        b'log'        : [], 
+        b'position'   : {"PastHold": {}, "Hold": {}},
+        b'asset'      : [],
+        b'order'      : {},
+    }
+
     # 错误信息
     err_msg = ''
 
     # 指定dbname
     Today = datetime.now().strftime("%Y%m%d")
-    db = client_17[Today]
-    
+    db = Mclient_17[Today]
+
+    # 加工表(加入redis数据)
+    # 1.获取Redis数据
+    AccNameDict, NameDict = GetNameDict(CustomListTB)
+    BoardData
+    StreamName = "pp_data"
+    BoardData  = GetBoardStreamData(Rclient_47, StreamName, BoardData, NameDict, AccNameDict)
+
+    # 1.合并昨持仓
+    PastHoldRet, PastHoldErrMsg = UpDatePastHold(BoardData[b'position']["PastHold"], PastHoldTB, TotalSellTB, db['PastHold'], NameDict)
+    if not PastHoldRet:
+        err_msg += f"Update {UsrStrTB} Err, msg = {PastHoldErrMsg}"
+
+    # 2.合并今持仓
+    HoldRet, HoldErrMsg = UpDateHold(BoardData[b'position']["Hold"], HoldTB, db['totalposition'])
+    if not HoldRet:
+        err_msg += f"Update {UsrStrTB} Err, msg = {HoldErrMsg}"
+
+    # 3.合并用户启动策略
+    UsrStrRet, UsrStrErrMsg = UpDateStrOrd(BoardData[b'config'], UsrStrTB, db['Usr_Str_Code'])
+    if not UsrStrRet:
+        err_msg += f"Update {UsrStrTB} Err, msg = {UsrStrErrMsg}"
+
+    # 4.合并报单
+
     # 复制表
     for key, value in SourceTBDict.items():
         ret, errmsg = CopyDataBase(value, db, key)
@@ -241,24 +527,25 @@ def DownLoadRedisData(client_17, client_47):
 
 
 def main():
-    _config = './config.ini'
+    _config    = './config.ini'
     # 登陆47mongo
-    sec_47 = 'mongo-47'
-    mongo47 = MongoLogin(_config, sec_47)
+    sec_47     = 'mongo-47'
+    Mclient_47 = MongoLogin(_config, sec_47)
 
     # 登陆本地mongo
-    sec_17 = 'mongo-17'
-    mongo17 = MongoLogin(_config, sec_17)
+    sec_17     = 'mongo-17'
+    Mclient_17 = MongoLogin(_config, sec_17)
 
     # 登陆120redis/47redis
-    redis_sec_47 = 'redis-47'
-    redis47 = RedisLogin(_config, redis_sec_47)
+    r_sec_47   = 'redis-47'
+    Rclient_47 = RedisLogin(_config, r_sec_47)
 
     Today = datetime.now().strftime("%Y%m%d")
-    db = mongo17[Today]
+    db = Mclient_17[Today]
 
-    err_mongod = DownLoadMongoData(mongo17, mongo47, Today)
-    err_redis  = DownLoadRedisData(mongo17, redis47)
+    err_mongod = DownLoadMongoData(Mclient_17, Mclient_47, Rclient_47, Today)
+    err_redis  = DownLoadRedisData(Mclient_17, Rclient_47)
+    err_redis  = ""
 
     err_list = [err_mongod, err_redis]
 
@@ -294,7 +581,7 @@ def main():
     size_info['total_size'] = _bytes_to_human(size_info['total_size_bytes'])
 
     if size_info:
-        msg = "今日 {} 历史数据 {} 下载完毕, 共下载 {} 个集合, 总大小为 {}".format(Today, db, size_info['collections'], size_info['total_size'])
+        msg = f"今日 {Today} 历史数据 {db} 下载完毕, 共下载 {size_info['collections']} 个集合, 总大小为 {size_info['total_size']}"
         print(msg)
         # print(f"数据库 '{db}' 的大小信息:")
         # print(f"数据大小: {size_info['data_size']}")
@@ -309,7 +596,7 @@ def main():
 
     # 登陆redis向redis写出结果
     ListName = 'systemlog'
-    To_Redis(redis47, ListName, msg, err_list)
+    To_Redis(Rclient_47, ListName, msg, err_list)
 
 
 if __name__ == '__main__':

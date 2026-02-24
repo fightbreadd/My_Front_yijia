@@ -1,7 +1,7 @@
 from pymongo import MongoClient
 from pymongo.errors import BulkWriteError
 import configparser
-from datetime import datetime
+from datetime import datetime,timezone,timedelta
 import timeit
 import time
 import bcrypt
@@ -66,11 +66,11 @@ def NanoToHHMMSS(nanoseconds):
 
 
 def NanoWithoutNs_to_yyyymmddHHMMSS(Nano):
-    nanoseconds = Nano * 1000000000
-    seconds = nanoseconds / 1e9
-    dt = datetime.fromtimestamp(seconds)
-    formatted_time = dt.strftime('%Y%m%d %H:%M:%S')
-    return formatted_time
+    # nanoseconds = Nano * 1000000000
+    # seconds = nanoseconds / 1e9
+    dt = datetime.fromtimestamp(Nano)
+    # formatted_time = dt.strftime('%Y%m%d %H:%M:%S')
+    return dt
 
 
 def date_Meth(nanoseconds):
@@ -117,11 +117,37 @@ def InsertUsrInfo(client):
         client.close()
 
 
+def format_datetime(timestamp):
+    try:
+        if isinstance(timestamp, bytes):
+            timestamp = timestamp.decode()
+
+        ts = float(str(timestamp))
+        if ts > 1_000_000_000_000:
+            ts = ts / 1000.0
+
+        # UTC 时间
+        utc_dt = datetime.fromtimestamp(ts, tz=timezone.utc)
+        # 转北京时间 UTC+8
+        bj_dt = utc_dt.astimezone(timezone(timedelta(hours=8)))
+
+        # 👉 打印 datetime 类型
+        # print(
+        #     f"[TIME DEBUG] value={bj_dt} | type={type(bj_dt)} | format=datetime(+08:00)"
+        # )
+
+        return bj_dt   # ✅ 直接返回 datetime 对象
+
+    except Exception as e:
+        # print(f"[format_datetime error] value={timestamp}, err={e}")
+        return None
+
+
 def main():
     # 配置MongoDB连接
     _config = './config.ini'
     sec_47  = 'mongo-47'
-    Client47 = MongoLogin(_config, sec_47)
+    # Client47 = MongoLogin(_config, sec_47)
 
     # print(NanoToHHMMSS(1753755521647076947))
     # print(date_Meth(1753755521647076947))
@@ -131,9 +157,11 @@ def main():
 
     # print("usetime = {} {}".format(use_time, met_time))
 
-    print(NanoWithoutNs_to_yyyymmddHHMMSS(1766453476))
+    # start = time.perf_counter_ns()
 
-    # check_passwd('123456')
+    Code = "131810"
+
+    print(Code.startswith("204"), Code[-3:])
 
 
 if __name__ == '__main__':

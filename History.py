@@ -248,37 +248,42 @@ def GetPastHold(Table, SellTable, Past_Hold: dict, NameDict: dict, SymbolDict):
     return HoldList
 
 
-def GetHold(Table, NameDict, SymbolDict):
+def GetPastHoldDirect(Table, SymbolDict: dict):
     HoldList = []
-    # 设置查询条件,cur_vol大于frozen + sellable为今仓
-    query = {
-        "$expr": {
-            "$gt": [
-                "$cur_vol", 
-                {'$add': ["$frozen_vol", "$sellable_vol"]}
-            ]
-        }
-    }
-    for data in Table.find(query):
-        if len(data['account_no']) >= 14:
-            acc_no = data['account_no'][:-2]
-        else:
-            acc_no = data['account_no']
-        if acc_no in NameDict.keys():
-            Name = NameDict[acc_no]['name']
-        else:
-            Name = acc_no
-        # 匹配代码名称
-        if data['code'] in SymbolDict.keys():
-            CodeName = SymbolDict[data['code']]['CodeName']
-        else:
-            CodeName = data['code']
+    for data in Table.find():
+        CodeName = SymbolDict[data['code']]['CodeName'] if data['code'] in SymbolDict.keys() else data["code"]
+        HoldList.append({"用户名称": data["user"], "股票代码": data["code"], "股票名称": CodeName, "持仓数量": data["vol"],
+                         "开始时间": data["StartTime"], "结束时间": data["EndTime"], "成交数量": data["TradeVol"]})
         
-        # 计算今仓数量
-        Vol = data['cur_vol'] - data['sellable_vol']
-        # 构造持仓list
-        HoldList.append({'用户名称': Name, '股票代码':data['code'], '股票名称': CodeName, '持仓数量': Vol})
-        HoldList = sorted(HoldList, key=lambda x: x['用户名称'], reverse=True)
+    return HoldList
+
+
+def GetHold(Table, AccDict: dict, NameDict: dict, SymbolDict: dict):
+    HoldList = []
+    for data in Table.find():
+        # 原版持仓数据
+        if "account_no" in data.keys():
+            Vol = data['cur_vol'] - data['sellable_vol'] - data['frozen_vol']
+            if Vol > 0:
+                acc_no = data['account_no'][:-2] if len(data['account_no']) >= 14 else data['account_no']
+                # 匹配用户名称
+                Name = NameDict[acc_no]['name'] if acc_no in NameDict.keys() else acc_no
+                # 匹配代码名称
+                CodeName = SymbolDict[data['code']]['CodeName']  if data['code'] in SymbolDict.keys() else data['code']
+
+                # 构造持仓list
+                HoldList.append({'用户名称': Name, '股票代码':data['code'], '股票名称': CodeName, '持仓数量': Vol})
+                HoldList = sorted(HoldList, key=lambda x: x['用户名称'], reverse=True)
+        
+        # 新版持仓数据
+        else:
+            # 匹配用户名称
+            Name = AccDict[data['acc_id']] if data["acc_id"] in AccDict.keys() else data["acc_id"]
+            # 匹配代码名称
+            CodeName = SymbolDict[data['code']]['CodeName']  if data['code'] in SymbolDict.keys() else data['code']
+
+            # 构造持仓list
+            HoldList.append({'用户名称': Name, '股票代码':data['code'], '股票名称': CodeName, '持仓数量': data["vol"]})
 
     return HoldList
 
@@ -1163,9 +1168,12 @@ def index():
         # 获取用户列表
         AccDict, NameDict, Past_Hold = GetNameDict(ClientLocal[inputDB]['CustomList'], SymbolDict)
         # 获取昨仓
-        Past_Hold = GetPastHold(ClientLocal[inputDB]['PastHold'], ClientLocal[inputDB]['totalSellOrd'], Past_Hold, NameDict, SymbolDict)
+        if "PastHold" in ClientLocal[inputDB].list_collection_names() and ClientLocal[inputDB]["PastHold"].count_documents({"code": {"$exists": True}}):
+            Past_Hold = GetPastHoldDirect(ClientLocal[inputDB]["PastHold"], SymbolDict)
+        else:
+            Past_Hold = GetPastHold(ClientLocal[inputDB]['PastHold'], ClientLocal[inputDB]['totalSellOrd'], Past_Hold, NameDict, SymbolDict)
         # 获取今仓
-        Hold = GetHold(ClientLocal[inputDB]['totalposition'], NameDict, SymbolDict)
+        Hold = GetHold(ClientLocal[inputDB]['totalposition'], AccDict, NameDict, SymbolDict)
         # 获取策略统计
         UsrStr = Get_UsrBuyStrCode(ClientLocal[inputDB]['Usr_Str_Code'], SymbolDict)
         # 获取策略信号

@@ -41,9 +41,9 @@ def main():
     sec_47 = 'mongo-47'
     client_47 = MongoLogin(_config, sec_47)
 
-    SourcTB = client_47['UST_Cloud']["uplimit_snapshot"]
+    SourcTB   = client_47['UST_Cloud']["stocklist"]
     # SourcTB = client_120['REM_Record'][Date]
-    BaseTB  = client_17[Date]["uplimit_snapshot"]
+    BaseTB  = client_47['UST_Test']["stocklist"]
     # BaseTB = client_120['REM_Record'][Date]
     
     DataList = []
