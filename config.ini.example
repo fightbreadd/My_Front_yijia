@@ -1,0 +1,19 @@
+[main]
+Is_Test=1
+
+[mongo-47]
+server=47.107.144.129
+port=27017
+user=writer
+pwd=YOUR_MONGO_PASSWORD
+
+[redis-47]
+server=47.107.144.129
+port=6370
+db_num=1
+use_ssl=1
+cert_auth=./ssl/ca.crt
+cert=./ssl/redis.crt
+key=./ssl/redis.key
+
+# 其余节参考 config.ini 格式，填入对应密码

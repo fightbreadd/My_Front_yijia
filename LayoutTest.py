@@ -14,7 +14,7 @@ import os
 import time
 import random
 import json
-
+from parse_stg_log import parseUserMsg
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)  # 替换原固定 secret_key
@@ -530,7 +530,9 @@ def process_csv_file(period, df):
             return False, 'csv has no data'
     else:
         return False, f'no keynamed{Key}'
-
+# ---- 策略日志(消息列表)全局变量 ----
+StgLogList = []                        # 解析后的策略日志列表
+StgLogList_lock = threading.Lock()     # 线程锁保护
 
 _config = './config.ini'
 # 连接到 47-MongoDB
@@ -546,6 +548,41 @@ basename   = "Stock_Info"
 tablename  = "StockFactor"
 SymbolDict = GetSymbolDict(client_47, basename, tablename)
 
+# 构建 account_id → 用户名 映射（供 parseUserMsg 使用）
+# AccInfo 的 key 是 int，需要转为 str
+AccountDict = {str(k): v for k, v in AccInfo.items()}
+
+
+def update_stg_log():
+    """后台线程：从Redis usr_log Stream读取策略日志并解析"""
+    global StgLogList
+    last_id = '0-0'  # 从头开始读取
+    
+    while True:
+        try:
+            # 每次读取最近500条（xrevrange 倒序读最新的）
+            entries = client_r_47.xrevrange('usr_log', '+', '-', count=500)
+            
+            if entries:
+                raw_data = []
+                for entry_id, fields in entries:
+                    # Redis返回的 field name 可能是 bytes
+                    user_log_key = b'user_log' if b'user_log' in fields else 'user_log'
+                    raw_json = fields.get(user_log_key, b'{}')
+                    if isinstance(raw_json, bytes):
+                        raw_json = raw_json.decode('utf-8')
+                    raw_data.append(raw_json)
+                
+                # 解析策略日志
+                parsed = parseUserMsg(raw_data, SymbolDict, AccountDict)
+                
+                with StgLogList_lock:
+                    StgLogList = parsed
+        
+        except Exception as e:
+            print(f"[update_stg_log] Error: {e}")
+        
+        time.sleep(5)  # 每5秒刷新
 
 def update_ordmsginline():
     global OrdMsgInLine
@@ -604,7 +641,9 @@ def update_usrasset():
     return UsrAsset
 
 def update_msglist():
-    return MsgList
+    """返回策略日志列表（从Redis usr_log解析）"""
+    with StgLogList_lock:
+        return list(StgLogList)  # 返回副本避免并发问题s
 
 threads = [
     # 线程1 更新基础数据(股票名称字典/20日收高/用户名称字典)
@@ -636,6 +675,8 @@ threads = [
     threading.Thread(target=update_tradehold),
     # 线程13: 交易用户资金
     threading.Thread(target=update_usrasset),
+    # 线程N：策略日志(消息列表)从Redis usr_log读取
+    threading.Thread(target=update_stg_log),ss
 ]
 
 
@@ -732,10 +773,10 @@ def index():
     sell_ordin_all = SellOrdinList + SellOrdnotCancel
     sell_ordin_data = [item for item in sell_ordin_all if item['sysid'] in user_syslist]
     
-    # - 消息列表：MsgList（syslist与用户syslist有交集）
+    # - 消息列表：策略日志（按account_id过滤，匹配用户syslist权限）
     msg_list_data = [
-        item for item in update_msglist() 
-        if any(sysid in user_syslist for sysid in item['syslist'])
+        item for item in update_msglist()
+        if item.get('account_id') in user_syslist
     ]
 
     return render_template('index_layout.html',
@@ -1167,6 +1208,16 @@ def auto_sell():
 def manual_sell():
     # 手动卖业务逻辑
     pass
+
+# 路由: 策略日志(消息列表)数据接口
+@app.route('/get_stg_log')
+@login_required_with_activity
+def get_stg_log():
+    """返回最新策略日志数据（供前端AJAX刷新）"""
+    with StgLogList_lock:
+        return jsonify(list(StgLogList))
+    
+
 
 
 if __name__ == '__main__':

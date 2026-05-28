@@ -5,6 +5,7 @@ from pymongo.errors import PyMongoError
 from datetime import datetime, timedelta
 from enum import IntEnum
 from io import BytesIO
+from parse_stg_log import parseUserMsg, parseMpInstStream
 import bcrypt
 import os
 import threading
@@ -16,6 +17,7 @@ import pandas as pd
 import numpy as np
 import uuid
 import random
+import json
 
 
 '''
@@ -258,28 +260,73 @@ def MongoLogin(config: str, sec: str):
 
 # 登录redis
 def RedisLogin(config: str, sec: str):
+    """
+    修复后的 Redis 连接函数：支持 SSL+密码组合，并增加了连接超时设置
+    """
+    import configparser
+    import redis
+    import os
+
     conf = configparser.ConfigParser()
     conf.read(config)
+    
+    # 1. 获取基础信息
     server = conf.get(sec, "server")
     port = conf.getint(sec, "port")
     db = conf.get(sec, "db_num")
-    use_ssl = conf.getint(sec, "use_ssl")
-    if not use_ssl:
-        client = redis.Redis(host=server, port=port, db=db)
-        print("{}:{} db={}".format(server, port, db))
-    else:
-        # 定义证书文件路径
-        ca_file = conf.get(sec, "cert_auth")
-        cert_file = conf.get(sec, "cert")
-        key_file = conf.get(sec, "key")
-        
-        # 连接到Redis服务器，指定SSL上下文和端口
-        client = redis.Redis(host=server, port=port, db=db, ssl=True, ssl_cert_reqs='required', 
-                                ssl_ca_certs=ca_file, ssl_certfile=cert_file, ssl_keyfile=key_file)
-        print("{}:{} db={} using ssl".format(server, port, db))
+    
+    # 2. 获取密码 (如果存在)
+    pwd = None
+    if conf.has_option(sec, "pwd"):
+        pwd = conf.get(sec, "pwd")
 
-    return client
+    # 3. 获取 SSL 配置 (默认为 0/False)
+    use_ssl = 0
+    if conf.has_option(sec, "use_ssl"):
+        use_ssl = conf.getint(sec, "use_ssl")
 
+    # 4. 建立连接
+    try:
+        if not use_ssl:
+            # === 普通 TCP 连接 ===
+            client = redis.Redis(
+                host=server, 
+                port=port, 
+                db=db, 
+                password=pwd,
+                socket_connect_timeout=10, # 10秒超时，防止卡死
+                socket_keepalive=True
+            )
+            print(f"Connecting to {server}:{port} db={db} pwd={'***' if pwd else 'None'} (Mode: Plain TCP)")
+        else:
+            # === SSL 加密连接 ===
+            # 读取证书路径（如果有配置的话）
+            ca_file = conf.get(sec, "cert_auth") if conf.has_option(sec, "cert_auth") else None
+            cert_file = conf.get(sec, "cert") if conf.has_option(sec, "cert") else None
+            key_file = conf.get(sec, "key") if conf.has_option(sec, "key") else None
+            
+            # 如果没有证书文件但开启了 use_ssl，通常意味着不需要客户端证书，只需由 ssl=True 触发
+            ssl_reqs = 'required' if ca_file else 'none'
+
+            client = redis.Redis(
+                host=server, 
+                port=port, 
+                db=db, 
+                password=pwd,
+                ssl=True, 
+                ssl_cert_reqs=ssl_reqs,
+                ssl_ca_certs=ca_file, 
+                ssl_certfile=cert_file, 
+                ssl_keyfile=key_file,
+                socket_connect_timeout=10
+            )
+            print(f"Connecting to {server}:{port} db={db} pwd={'***' if pwd else 'None'} (Mode: SSL/TLS)")
+            
+        return client
+
+    except Exception as e:
+        print(f"Error initializing Redis connection for [{sec}]: {e}")
+        raise e
 
 def GetUsrInfo(Table):
     UsrInfo = {}
@@ -2077,11 +2124,32 @@ client_47 = MongoLogin(_config, mongo_sec)
 # 连接到 47-redis
 redis_sec = 'redis-47'
 client_r_47 = RedisLogin(_config, redis_sec)
+# 连接到 120-redis
+redis_sec_16380 = 'redis-47-16380'
+client_r_16380 = RedisLogin(_config, redis_sec_16380)
+# 连接到 redis-5-26380
+#redis_sec_26380 = 'redis-5-26380'
+#client_r_26380 = RedisLogin(_config, redis_sec_26380)
 
 # 初始化用户列表/股票列表/20日收高以及用户Name
 Usr_Info   = GetUsrInfo(client_47["Front_Info"]["Usr_Info"])
 SymbolDict = GetSymbolDict(client_47["Stock_Info"]['StockFactor'])
 AccNameDict, NameDict = GetNameDict(client_47["Front_Info"]["CustomList"])
+
+
+def init_stream_group():
+    try:
+        client_r_16380.xgroup_create(
+            name='usr_log',
+            groupname='stg_group',
+            id='$',
+            mkstream=True
+        )
+        
+        print("consumer group 创建成功")
+    except redis.exceptions.ResponseError as e:
+        if "BUSYGROUP" not in str(e):
+            raise
 
 
 # 更新股票列表/20日收高以及用户name
@@ -2301,8 +2369,8 @@ def update_upper20close():
     }
 
     while True:
-        _start   = datetime(now.year, now.month, now.day, 9, 12)        # 设置交易时间
-        _end     = datetime(now.year, now.month, now.day, 15,10)
+        _start = datetime(now.year, now.month, now.day, 9, 12)        # 设置交易时间
+        _end   = datetime(now.year, now.month, now.day, 15,10)
 
         Upper20Close, CYB_PriceDict, KCB_PriceDict, UpTimesDict = GetTickLevel(CYB_PriceDict, KCB_PriceDict, UpTimesDict)
 
@@ -2311,7 +2379,7 @@ def update_upper20close():
 
         UpRateRank = {
             "CYB": UpRateRank_CYB, 
-            "KCB": UpRateRank_KCB
+            "KCB": UpRateRank_KCB,
         }
 
         # 判断是否在交易时间
@@ -2330,7 +2398,7 @@ def update_upper20close():
         else:
             if now > _start and now < _end: 
                 for key, value in UpTimesDict.items():
-                    if value['uptimes'] >= 3 and 'ST' not in value['codename']:
+                    if value['uptimes'] >= 3:
                         FilterUptimeDict[key] = value
 
                 if len(FilterUptimeDict) > 0 and not IsTest:
@@ -2922,5 +2990,142 @@ def get_upload_status(task_id):
             })
 
 
+# 全局变量：保存当天所有已消费的消息
+today_consumed_msgs = []
+today_consumed_codes = []
+today_date = None
+today_history_loaded = False  # 标记当天历史消息是否已加载过，避免重复加载
+# mp_inst Stream 缓存
+mp_inst_cached_ids = set()
+mp_inst_cached_date = None
+mp_inst_raw_entries  = []  
+@app.route('/get_stg_log')
+def get_stg_log():
+    global today_consumed_msgs, today_consumed_codes, today_date, today_history_loaded
+    global mp_inst_cached_ids, mp_inst_cached_date, mp_inst_raw_entries
+    stream_key = "usr_log"
+    group_name = "dyjgroup"
+    consumer_name = "consumer1"
+
+    now = datetime.now()
+    today_str = now.strftime("%Y%m%d 000000")
+    fmt = "%Y%m%d %H%M%S"
+    dt = datetime.strptime(today_str, fmt)
+    today_zero_ts = int(dt.timestamp())
+
+    if today_date != today_str:
+        today_consumed_msgs = []
+        today_consumed_codes = []
+        today_date = today_str
+        today_history_loaded = False
+
+    try:
+        try:
+            client_r_16380.xgroup_create(
+                name=stream_key,
+                groupname=group_name,
+                id="0",
+                mkstream=True
+            )
+        except Exception as e:
+            if "BUSYGROUP" not in str(e):
+                raise e
+
+        if not today_history_loaded:
+            min_id = str(today_zero_ts * 1000) + "-0"
+            history_entries = client_r_16380.xrange(stream_key, min=min_id, max="+")
+            existing_set = set()
+            for msg_id, msg_data in history_entries:
+                for field_key, field_value in msg_data.items():
+                    try:
+                        decoded = field_value.decode('utf-8') if isinstance(field_value, bytes) else field_value
+                        data = json.loads(decoded)
+                        msg_time = data.get('time')
+                        if msg_time is not None and int(msg_time) >= today_zero_ts:
+                            msg_id_str = msg_id.decode('utf-8') if isinstance(msg_id, bytes) else msg_id
+                            if msg_id_str not in existing_set:
+                                existing_set.add(msg_id_str)
+                                today_consumed_msgs.append(decoded)
+                                today_consumed_codes.append(data.get('code', ''))
+                    except (json.JSONDecodeError, UnicodeDecodeError):
+                        continue
+            today_history_loaded = True
+            print(f"[get_stg_log] 历史补读完成，加载 {len(today_consumed_msgs)} 条")
+
+        # block 去掉，改成非阻塞，避免超时导致异常
+        msgs = client_r_16380.xreadgroup(
+                groupname=group_name,
+                consumername=consumer_name,
+                streams={stream_key: ">"},
+                count=500,
+            )
+        if msgs:
+            for stream, msg_list in msgs:
+                for msg_id, msg_data in msg_list:
+                    for field_key, field_value in msg_data.items():
+                        try:
+                            decoded = field_value.decode('utf-8') if isinstance(field_value, bytes) else field_value
+                            data = json.loads(decoded)
+                            msg_time = data.get('time')
+                            if msg_time is not None and int(msg_time) >= today_zero_ts:
+                                today_consumed_msgs.append(decoded)
+                                today_consumed_codes.append(data.get('code', ''))
+                            client_r_16380.xack(stream_key, group_name, msg_id)
+                        except (json.JSONDecodeError, UnicodeDecodeError):
+                            continue
+
+    except Exception as e:
+        import traceback
+        print(f"[get_stg_log] usr_log 读取失败: {e}")
+        traceback.print_exc()
+
+    simple_symbol_dict = {k: v['name'] for k, v in SymbolDict.items()}
+    account_dict = {str(v['acc_id']): v['name'] for k, v in NameDict.items()}
+
+    stg_log_list = parseUserMsg(
+        today_consumed_msgs,
+        simple_symbol_dict,
+        account_dict,
+        today_consumed_codes
+    )
+
+    # mp_inst 部分
+    try:
+        today_check = now.strftime("%Y%m%d")
+        if mp_inst_cached_date != today_check:
+            mp_inst_cached_ids  = set()
+            mp_inst_cached_date = today_check
+            mp_inst_raw_entries = []
+
+        # user_id → 多账户展开映射（资金划转/组合策略用）
+        user_accounts_dict = {
+            "1002": {
+                "acc_ids":    [3, 22, 23, 24, 30],
+                "acc_titles": ["苏劲", "付广南", "何晓风", "北京挚盟", "源飞一号"],
+            }
+        }
+
+        new_mp_inst_list, mp_inst_cached_ids = parseMpInstStream(
+            client_r_16380,
+            simple_symbol_dict,
+            account_dict,
+            stream_key="mp_inst",
+            cached_ids=mp_inst_cached_ids,
+            user_accounts_dict=user_accounts_dict      # ← 新增
+        )
+        if new_mp_inst_list:
+            mp_inst_raw_entries.extend(new_mp_inst_list)
+
+        stg_log_list.extend(mp_inst_raw_entries)
+        stg_log_list.sort(key=lambda x: x['time'], reverse=True)
+
+    except Exception as e:
+        import traceback
+        print(f"[get_stg_log] mp_inst 读取失败: {e}")
+        traceback.print_exc()
+        # 确保始终有返回值
+    return jsonify(stg_log_list)
+
 if __name__ == '__main__':
+    init_stream_group()
     app.run(debug=True, port=6001)

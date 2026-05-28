@@ -1,8 +1,11 @@
-# ssl文件
-ssl/*
-# log文件
-log/*
-# csv文件
-script/*.csv
-script/GT_Data/*
-script/StrLog/*
+venv/
+__pycache__/
+*.pyc
+*.pyo
+log/
+ssl/
+dump.rdb
+config.ini
+.flask_session/
+.vscode/
+*.log

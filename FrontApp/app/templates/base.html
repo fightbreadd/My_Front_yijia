@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}交易管理系统{% endblock %}</title>
+    <!-- 现代UI框架 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 自定义样式 -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="bg-light">
+    <!-- 导航栏（登录后显示） -->
+    {% if current_user.is_authenticated %}
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('dashboard.index') }}">
+                <i class="fas fa-chart-line me-2"></i>交易管理系统
+            </a>
+            <div class="collapse navbar-collapse">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('dashboard.index') }}">综合数据</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('orders.index') }}">订单展示</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('trading.index') }}">交易数据</a>
+                    </li>
+                </ul>
+                <div class="navbar-nav">
+                    <span class="nav-link text-light">欢迎, {{ current_user.username }}</span>
+                    <a class="nav-link" href="{{ url_for('auth.logout') }}">
+                        <i class="fas fa-sign-out-alt me-1"></i>登出
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+    {% endif %}
+
+    <!-- 内容区域 -->
+    <div class="container py-4">
+        {% if not current_user.is_authenticated %}
+            <!-- 未登录时显示登录页 -->
+            {% include 'auth/login.html' %}
+        {% else %}
+            {% block content %}{% endblock %}
+        {% endif %}
+    </div>
+
+    <!-- 浮窗组件（全局复用） -->
+    {% include 'components/modal.html' %}
+
+    <!-- 脚本 -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.5.0/dist/axios.min.js"></script>
+    <script>
+        // 全局配置
+        const AUTO_REFRESH_INTERVAL = {{ config.AUTO_REFRESH_INTERVAL }};
+        const csrfToken = "{{ csrf_token() if 'csrf_token' in locals() else '' }}";
+    </script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

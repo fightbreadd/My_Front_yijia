@@ -2263,6 +2263,131 @@
                 </div>
                 {% endif %}
             </div>
+            <!-- ==================== 消息列表页面 ==================== -->
+            <div id="msg-list" class="tab-content hidden animate-fade">
+                <!-- 统计卡片 -->
+                <div class="grid grid-cols-5 gap-3 mb-3">
+                    <div class="bg-white rounded-lg shadow-sm p-3" style="border-left:4px solid #16a34a;">
+                        <div class="text-xs text-gray-400 mb-1">买入</div>
+                        <div class="text-xl font-bold" style="color:#16a34a;" id="msg-count-buy">0</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-sm p-3" style="border-left:4px solid #2563eb;">
+                        <div class="text-xs text-gray-400 mb-1">卖出</div>
+                        <div class="text-xl font-bold" style="color:#2563eb;" id="msg-count-sell">0</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-sm p-3" style="border-left:4px solid #d97706;">
+                        <div class="text-xs text-gray-400 mb-1">撤单</div>
+                        <div class="text-xl font-bold" style="color:#d97706;" id="msg-count-cancel">0</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-sm p-3" style="border-left:4px solid #dc2626;">
+                        <div class="text-xs text-gray-400 mb-1">错误</div>
+                        <div class="text-xl font-bold" style="color:#dc2626;" id="msg-count-error">0</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-sm p-3" style="border-left:4px solid #7c3aed;">
+                         <div class="text-xs text-gray-400 mb-1">资金划转</div>
+                         <div class="text-xl font-bold" style="color:#7c3aed;" id="msg-count-transfer">0</div>
+                    </div>
+                </div>
+
+                <!-- 筛选栏 -->
+                <div class="bg-white rounded-lg shadow-sm p-3 mb-3">
+                    <div class="filter-container" style="margin-bottom:0;">
+                        <div>
+                            <label class="filter-label">股票代码:</label>
+                            <input type="text" id="msgCodeFilter" placeholder="输入股票代码 ..." class="search-input">
+                        </div>
+                        <div>
+                            <label class="filter-label">用户:</label>
+                            <select id="msgUserFilter" class="filter-select">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="filter-label">消息类型:</label>
+                            <select id="msgTypeFilter" class="filter-select">
+                                <option value="">全部</option>
+                                <option value="前端消息">前端消息</option>
+                                <option value="后端消息">后端消息</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="filter-label">操作类型:</label>
+                            <select id="msgOpFilter" class="filter-select">
+                                <option value="">全部</option>
+                                <option value="错误">错误</option>
+                                <option value="买入">买入</option>
+                                <option value="卖出">卖出</option>
+                                <option value="撤单">撤单</option>
+                                <option value="资金划转">资金划转</option>
+                            </select>
+                        </div>
+                        <button id="msgFilterBtn">筛选</button>
+                        <button id="msgResetBtn" style="background-color:#f3f4f6; color:#1D2129;">重置</button>
+                        <span id="msgTotalCount" style="margin-left:auto; font-size:12px; color:#94a3b8;"></span>
+                    </div>
+                </div>
+
+                <!-- 消息表格 -->
+                <div class="table-container" style="max-height:calc(100vh - 260px);">
+                    <table class="data-table" id="msgTable">
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>用户</th>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>消息来源</th>
+                                <th>操作类型</th>
+                                <th style="min-width:340px;">内容</th>
+                            </tr>
+                        </thead>
+                        <tbody id="msgTableBody">
+                            {% for item in stg_log_list %}
+                            <tr class="{% if item.op_type == '错误' %}bg-red-50{% endif %}"
+                                data-code="{{ item.code }}"
+                                data-user="{{ item.user }}"
+                                data-source="{{ item.source_type }}"
+                                data-op="{{ item.op_type }}">
+                                <td style="font-family:monospace; font-size:12px; color:#64748b; white-space:nowrap;">{{ item.time }}</td>
+                                <td style="font-weight:500;">{{ item.user }}</td>
+                                <td style="font-family:monospace; font-weight:600;">{{ item.code }}</td>
+                                <td>{{ item.code_name }}</td>
+                                <td>
+                                    {% if item.source_type == '前端消息' %}
+                                        <span class="px-2 py-0.5 rounded text-xs font-medium" style="background:#ede9fe; color:#7c3aed;">前端消息</span>
+                                    {% else %}
+                                        <span class="px-2 py-0.5 rounded text-xs font-medium" style="background:#e0f2fe; color:#0369a1;">后端消息</span>
+                                    {% endif %}
+                                </td>
+                                    {% if item.op_type == '买入' %}
+                                        <span class="px-2 py-0.5 rounded text-xs font-semibold" style="background:#dcfce7; color:#16a34a; border:1px solid #bbf7d0;">买入</span>
+                                    {% elif item.op_type == '卖出' %}
+                                        <span class="px-2 py-0.5 rounded text-xs font-semibold" style="background:#dbeafe; color:#2563eb; border:1px solid #bfdbfe;">卖出</span>
+                                    {% elif item.op_type == '撤单' %}
+                                        <span class="px-2 py-0.5 rounded text-xs font-semibold" style="background:#fef3c7; color:#d97706; border:1px solid #fde68a;">撤单</span>
+                                    {% elif item.op_type == '错误' %}
+                                        <span class="px-2 py-0.5 rounded text-xs font-semibold" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca;">错误</span>
+                                    {% elif item.op_type == '资金划转' %}
+                                        <span class="px-2 py-0.5 rounded text-xs font-semibold" style="background:#f3e8ff; color:#7c3aed; border:1px solid #e9d5ff;">资金划转</span>
+                                    {% else %}
+                                        <span class="px-2 py-0.5 rounded text-xs font-semibold" style="background:#f1f5f9; color:#64748b; border:1px solid #e2e8f0;">{{ item.op_type }}</span>
+                                    {% endif %}
+                                </td>
+                                <td style="font-size:12px; max-width:480px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;
+                                    {% if item.op_type == '错误' %}color:#dc2626; font-weight:500;{% else %}color:#475569;{% endif %}">
+                                    {{ item.content }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div class="no-result" id="msgNoResult">
+                        <i class="fa fa-search-minus" style="font-size:36px; margin-bottom:10px; color:#999;"></i>
+                        <p>无匹配的消息记录</p>
+                    </div>
+                </div>
+            </div>
+
             {% endif %}
 
         </main>
@@ -2335,7 +2460,7 @@
         const currentTabTitle = document.getElementById('current-tab-title');
         const tabTitleContainer = currentTabTitle.parentNode; 
         let orderDetailsInterval = null; // 报单明细定时刷新的定时器
-
+        let msgListInterval = null;      // 消息列表定时刷新的定时器
         navButtons.forEach(button => {
             button.addEventListener('click', () => {
                 // 1. 导航按钮激活状态切换
@@ -2385,7 +2510,18 @@
                         orderDetailsInterval = null;
                     }
                 }
-
+                 // ===== 消息列表定时刷新逻辑 =====
+                if (tabId === 'msg-list') {
+                    initMsgFilters();
+                    updateStgLogData();
+                    if (msgListInterval) clearInterval(msgListInterval);
+                    msgListInterval = setInterval(updateStgLogData, 3000);
+                } else {
+                    if (msgListInterval) {
+                        clearInterval(msgListInterval);
+                        msgListInterval = null;
+                    }
+                }
                 // 交易终端页面定时器控制
                 if (tabId === 'trading-terminal') {
                     // 切换到交易终端时，通过DOM获取内部状态变量
@@ -5652,7 +5788,211 @@
         // 为刷新按钮添加点击事件监听器
         // const refreshButton = document.getElementById('refreshButton');
         // refreshButton.addEventListener('click', updateAllGroups);
-        
+
+        // ============================================================
+        //  消息列表 - JS逻辑（筛选、统计、异步刷新）
+        // ============================================================
+
+        // 操作类型颜色配置
+        const MSG_OP_STYLES = {
+        '买入':    { bg: '#dcfce7', color: '#16a34a', border: '#bbf7d0' },
+        '卖出':    { bg: '#dbeafe', color: '#2563eb', border: '#bfdbfe' },
+        '撤单':    { bg: '#fef3c7', color: '#d97706', border: '#fde68a' },
+        '错误':    { bg: '#fee2e2', color: '#dc2626', border: '#fecaca' },
+        '资金划转': { bg: '#f3e8ff', color: '#7c3aed', border: '#e9d5ff' }
+        };
+
+        // 初始化筛选器（收集用户列表 + 更新统计卡片）
+        function initMsgFilters() {
+            const tbody = document.getElementById('msgTableBody');
+            const userFilter = document.getElementById('msgUserFilter');
+            if (!tbody || !userFilter) return;
+
+            const users = new Set();
+            tbody.querySelectorAll('tr').forEach(row => {
+                const user = row.getAttribute('data-user');
+                if (user) users.add(user);
+            });
+
+            const currentVal = userFilter.value;
+            while (userFilter.options.length > 1) userFilter.remove(1);
+            users.forEach(u => {
+                const opt = document.createElement('option');
+                opt.value = u;
+                opt.textContent = u;
+                userFilter.appendChild(opt);
+            });
+            if (currentVal) userFilter.value = currentVal;
+
+            updateMsgStats();
+        }
+
+        // 筛选消息表格
+        function filterMsgTable() {
+            const codeVal   = (document.getElementById('msgCodeFilter')?.value || '').trim().toLowerCase();
+            const userVal   = document.getElementById('msgUserFilter')?.value || '';
+            const typeVal   = document.getElementById('msgTypeFilter')?.value || '';
+            const opVal     = document.getElementById('msgOpFilter')?.value || '';
+            const noResult  = document.getElementById('msgNoResult');
+            const tbody     = document.getElementById('msgTableBody');
+            if (!tbody) return;
+
+            let visible = 0;
+            tbody.querySelectorAll('tr').forEach(row => {
+                const code   = (row.getAttribute('data-code') || '').toLowerCase();
+                const user   = row.getAttribute('data-user') || '';
+                const source = row.getAttribute('data-source') || '';
+                const op     = row.getAttribute('data-op') || '';
+
+                const show = (!codeVal || code.startsWith(codeVal))
+                          && (!userVal || user === userVal)
+                          && (!typeVal || source === typeVal)
+                          && (!opVal   || op === opVal);
+
+                row.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+
+            if (noResult) noResult.style.display = visible === 0 ? 'block' : 'none';
+            const countEl = document.getElementById('msgTotalCount');
+            if (countEl) countEl.textContent = '共 ' + visible + ' 条记录';
+        }
+
+        // 重置筛选
+        function resetMsgFilters() {
+            document.getElementById('msgCodeFilter').value = '';
+            document.getElementById('msgUserFilter').value = '';
+            document.getElementById('msgTypeFilter').value = '';
+            document.getElementById('msgOpFilter').value = '';
+            filterMsgTable();
+        }
+
+        // 更新统计卡片数字
+        function updateMsgStats() {
+            const tbody = document.getElementById('msgTableBody');
+            if (!tbody) return;
+
+            const counts = { '买入': 0, '卖出': 0, '撤单': 0, '错误': 0, '资金划转': 0 };
+        tbody.querySelectorAll('tr').forEach(row => {
+            const op = row.getAttribute('data-op') || '买入';
+            if (counts.hasOwnProperty(op)) counts[op]++;
+            else counts['买入']++;
+        });
+
+            document.getElementById('msg-count-buy').textContent    = counts['买入'];
+            document.getElementById('msg-count-sell').textContent   = counts['卖出'];
+            document.getElementById('msg-count-cancel').textContent = counts['撤单'];
+            document.getElementById('msg-count-error').textContent  = counts['错误'];
+            document.getElementById('msg-count-transfer').textContent = counts['资金划转'];
+            const total = Object.values(counts).reduce((s, v) => s + v, 0);
+            const countEl = document.getElementById('msgTotalCount');
+            if (countEl) countEl.textContent = '共 ' + total + ' 条记录';
+        }
+
+        // 异步刷新消息列表（从 /get_stg_log 接口拉取最新数据）
+        function updateStgLogData() {
+            fetch('/get_stg_log')
+                .then(response => {
+                    if (!response.ok) throw new Error('获取策略日志失败');
+                    return response.json();
+                })
+                .then(data => {
+                    const tbody = document.getElementById('msgTableBody');
+                    if (!tbody) return;
+
+                    // 保存当前筛选状态和滚动位置
+                    const codeVal = document.getElementById('msgCodeFilter')?.value || '';
+                    const userVal = document.getElementById('msgUserFilter')?.value || '';
+                    const typeVal = document.getElementById('msgTypeFilter')?.value || '';
+                    const opVal   = document.getElementById('msgOpFilter')?.value || '';
+                    const container = document.querySelector('#msg-list .table-container');
+                    const scrollPos = container?.scrollTop || 0;
+
+                    tbody.innerHTML = '';
+
+                    data.forEach(item => {
+                        const tr = document.createElement('tr');
+                        if (item.op_type === '错误') tr.classList.add('bg-red-50');
+
+                        tr.setAttribute('data-code',   item.code);
+                        tr.setAttribute('data-user',   item.user);
+                        tr.setAttribute('data-source', item.source_type);
+                        tr.setAttribute('data-op',     item.op_type);
+
+                        // 消息类型标签
+                        const srcStyle = item.source_type === '前端消息'
+                            ? 'background:#ede9fe; color:#7c3aed;'
+                            : 'background:#e0f2fe; color:#0369a1;';
+
+                        // 操作类型标签
+                        const opS = MSG_OP_STYLES[item.op_type] || MSG_OP_STYLES['其他'];
+                        const opStyle = 'background:' + opS.bg + '; color:' + opS.color + '; border:1px solid ' + opS.border + ';';
+
+                        // 内容颜色
+                        const contentStyle = item.op_type === '错误'
+                            ? 'color:#dc2626; font-weight:500;'
+                            : 'color:#475569;';
+
+                        tr.innerHTML =
+                            '<td style="font-family:monospace; font-size:12px; color:#64748b; white-space:nowrap;">' + item.time + '</td>' +
+                            '<td style="font-weight:500;">' + item.user + '</td>' +
+                            '<td style="font-family:monospace; font-weight:600;">' + item.code + '</td>' +
+                            '<td>' + item.code_name + '</td>' +
+                             '<td><span class="px-2 py-0.5 rounded text-xs font-medium" style="' + srcStyle + '">' + item.source_type + '</span></td>' +
+                            '<td><span class="px-2 py-0.5 rounded text-xs font-semibold" style="' + opStyle + '">' + item.op_type + '</span></td>' +
+                            '<td style="font-size:12px; max-width:480px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; ' + contentStyle + '">' + item.content + '</td>';
+
+                        tbody.appendChild(tr);
+                    });
+
+                    // 恢复筛选状态
+                    document.getElementById('msgCodeFilter').value = codeVal;
+                    document.getElementById('msgUserFilter').value = userVal;
+                    document.getElementById('msgTypeFilter').value = typeVal;
+                    document.getElementById('msgOpFilter').value   = opVal;
+
+                    initMsgFilters();
+                    filterMsgTable();
+
+                    // 恢复滚动位置
+                    if (container) container.scrollTop = scrollPos;
+                })
+                .catch(error => console.error('更新消息列表失败:', error));
+        }
+
+        // 绑定消息列表UI事件
+        document.addEventListener('DOMContentLoaded', function() {
+            const msgFilterBtn = document.getElementById('msgFilterBtn');
+            const msgResetBtn  = document.getElementById('msgResetBtn');
+            if (msgFilterBtn) msgFilterBtn.addEventListener('click', filterMsgTable);
+            if (msgResetBtn)  msgResetBtn.addEventListener('click', resetMsgFilters);
+
+            // 回车触发筛选
+            ['msgCodeFilter', 'msgUserFilter', 'msgTypeFilter', 'msgOpFilter'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('keypress', e => { if (e.key === 'Enter') filterMsgTable(); });
+            });
+
+            // 点击表格行展开/收起内容列
+            const msgTBody = document.getElementById('msgTableBody');
+            if (msgTBody) {
+                msgTBody.addEventListener('click', function(e) {
+                    const row = e.target.closest('tr');
+                    if (!row) return;
+                    const contentTd = row.querySelector('td:last-child');
+                    if (contentTd) {
+                        const expanded = contentTd.style.whiteSpace === 'normal';
+                        contentTd.style.whiteSpace   = expanded ? 'nowrap'  : 'normal';
+                        contentTd.style.overflow     = expanded ? 'hidden'  : 'visible';
+                        contentTd.style.textOverflow = expanded ? 'ellipsis' : 'unset';
+                    }
+                });
+            }
+
+            // 初始化
+            initMsgFilters();
+        });
     </script>
+    
 </body>
 </html>
